@@ -61,6 +61,44 @@ body {
   outline-offset: 2px;
 }
 
+.sidebar-user {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.sidebar .sidebar-user-name {
+  margin: 0;
+  color: #0f172a;
+  font-weight: bold;
+}
+
+.sidebar .sidebar-user-email {
+  margin: 4px 0 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.sidebar-signout {
+  width: 100%;
+  padding: 10px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sidebar-signout:hover {
+  background: #f1f5f9;
+}
+
+.sidebar-signout:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
 .main-content {
   flex: 1;
   min-width: 0;
