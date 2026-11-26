@@ -1,6 +1,15 @@
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useNavigate } from 'react-router'
+import { useAuth } from '../../auth/useAuth'
 
 export default function AppLayout() {
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+
+  function handleSignOut() {
+    signOut()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <div className="app-layout">
       <aside className="sidebar">
@@ -11,6 +20,19 @@ export default function AppLayout() {
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/timetable">Timetable</NavLink>
         </nav>
+
+        <div className="sidebar-user">
+          <p className="sidebar-user-name">{user?.fullName}</p>
+          <p className="sidebar-user-email">{user?.email}</p>
+
+          <button
+            type="button"
+            className="sidebar-signout"
+            onClick={handleSignOut}
+          >
+            Sign out
+          </button>
+        </div>
       </aside>
 
       <main className="main-content">
