@@ -1,9 +1,28 @@
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Timetable.Api.Data.Conventions;
+using Timetable.Api.Domain.Academic;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Models;
 
 namespace Timetable.Api.Data;
 
+/// <summary>
+/// The shared DbContext (owned by Member 2; Member 2 reviews every migration).
+///
+/// Conventions applied to every entity that derives from BaseEntity (all module tables):
+///  - snake_case table and column names (C# DegreeProgrammeId -> degree_programme_id)
+///  - UUID primary key, created_at, updated_at
+///  - soft delete through deleted_at, hidden by a global query filter
+///    (call IgnoreQueryFilters() to see deleted rows)
+///  - enums stored as UPPER_SNAKE text
+/// The ASP.NET Identity tables (AspNet*) keep their default names and are not affected.
+///
+/// To add your module's tables: add DbSets here, put an IEntityTypeConfiguration per entity
+/// under Data/Configurations/&lt;Module&gt;/, then pull main and run dotnet ef migrations add.
+/// </summary>
 public class ApplicationDbContext
     : IdentityDbContext<ApplicationUser>
 {
@@ -11,5 +30,71 @@ public class ApplicationDbContext
         DbContextOptions<ApplicationDbContext> options)
         : base(options)
     {
+    }
+
+    // Member 2: academic data
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<DegreeProgramme> DegreeProgrammes => Set<DegreeProgramme>();
+    public DbSet<Batch> Batches => Set<Batch>();
+    public DbSet<Subject> Subjects => Set<Subject>();
+    public DbSet<Semester> Semesters => Set<Semester>();
+    public DbSet<AcademicCalendarEvent> AcademicCalendarEvents => Set<AcademicCalendarEvent>();
+    public DbSet<Lecturer> Lecturers => Set<Lecturer>();
+    public DbSet<Offering> Offerings => Set<Offering>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Needed by the exclusion constraints on occurrences (added with Member 3's migration).
+        modelBuilder.HasPostgresExtension("btree_gist");
+
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+        ApplyBaseEntityConventions(modelBuilder);
+    }
+
+    private static void ApplyBaseEntityConventions(ModelBuilder modelBuilder)
+    {
+        var entityTypes = modelBuilder.Model.GetEntityTypes()
+            .Where(t => typeof(BaseEntity).IsAssignableFrom(t.ClrType) && t.BaseType is null)
+            .ToList();
+
+        foreach (var entityType in entityTypes)
+        {
+            var clrType = entityType.ClrType;
+
+            // Table name from the DbSet name (plural), e.g. DegreeProgrammes -> degree_programmes.
+            var tableName = entityType.GetTableName() ?? clrType.Name;
+            entityType.SetTableName(NameCase.ToSnakeCase(tableName));
+
+            foreach (var property in entityType.GetProperties())
+            {
+                property.SetColumnName(NameCase.ToSnakeCase(property.Name));
+
+                var enumType = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;
+                if (enumType.IsEnum && property.GetValueConverter() is null)
+                {
+                    var converter = (ValueConverter)Activator.CreateInstance(
+                        typeof(UpperSnakeEnumConverter<>).MakeGenericType(enumType))!;
+                    property.SetValueConverter(converter);
+                    property.SetMaxLength(32);
+                }
+            }
+
+            var builder = modelBuilder.Entity(clrType);
+            builder.Property(nameof(BaseEntity.Id)).ValueGeneratedNever();
+            builder.Property(nameof(BaseEntity.CreatedAt)).HasDefaultValueSql("now()");
+            builder.Property(nameof(BaseEntity.UpdatedAt)).HasDefaultValueSql("now()");
+
+            // Soft delete: e => e.DeletedAt == null
+            var parameter = Expression.Parameter(clrType, "e");
+            var filter = Expression.Lambda(
+                Expression.Equal(
+                    Expression.Property(parameter, nameof(BaseEntity.DeletedAt)),
+                    Expression.Constant(null, typeof(DateTimeOffset?))),
+                parameter);
+            builder.HasQueryFilter(filter);
+        }
     }
 }
