@@ -16,6 +16,7 @@ Requirements: .NET 10 SDK and Docker Desktop.
    cd backend/Timetable.Api
    dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=timetable;Username=timetable;Password=timetable_dev"
    dotnet user-secrets set "Jwt:Key" "<a base64 string of at least 32 random bytes>"
+   dotnet user-secrets set "Seed:AdminPassword" "<password for the dev admin, admin@uom.example>"
    ```
    To make a key in PowerShell: `[Convert]::ToBase64String((1..64 | % { Get-Random -Max 256 }))`
 3. **Run the API**: `dotnet run` (http://localhost:5289). In Development it applies migrations and loads the seed data

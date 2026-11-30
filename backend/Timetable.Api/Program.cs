@@ -13,6 +13,7 @@ using Timetable.Api.Data;
 using Timetable.Api.Data.Interceptors;
 using Timetable.Api.Data.Seed;
 using Timetable.Api.Models;
+using Timetable.Api.Services;
 using Timetable.Api.Services.Academic;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -55,6 +56,16 @@ if (string.IsNullOrWhiteSpace(jwtKey))
         "JWT signing key is missing.");
 }
 
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+
+if (string.IsNullOrWhiteSpace(jwtIssuer) ||
+    string.IsNullOrWhiteSpace(jwtAudience))
+{
+    throw new InvalidOperationException(
+        "JWT issuer or audience is missing.");
+}
+
 var signingKey = new SymmetricSecurityKey(
     Convert.FromBase64String(jwtKey));
 
@@ -72,14 +83,19 @@ builder.Services
         options.TokenValidationParameters =
             new TokenValidationParameters
             {
-                ValidateIssuer = false,
-                ValidateAudience = false,
+                ValidateIssuer = true,
+                ValidIssuer = jwtIssuer,
+                ValidateAudience = true,
+                ValidAudience = jwtAudience,
                 ValidateLifetime = true,
                 ValidateIssuerSigningKey = true,
                 IssuerSigningKey = signingKey,
                 ClockSkew = TimeSpan.FromMinutes(1)
             };
     });
+
+// Application services
+builder.Services.AddScoped<TokenService>();
 
 // Controllers and OpenAPI
 builder.Services
@@ -114,9 +130,10 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 
-    // Apply migrations and load the development seed data.
+    // Development only: apply migrations, then seed roles + test admin user, then academic data.
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+    await DbSeeder.SeedAsync(app.Services);
     await scope.ServiceProvider.GetRequiredService<AcademicSeeder>().SeedAsync();
 }
 
@@ -128,3 +145,6 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// Lets the integration tests (WebApplicationFactory<Program>) find this class.
+public partial class Program;
