@@ -1,8 +1,8 @@
-@Timetable.Api_HostAddress = http://localhost:5289
+@host = http://localhost:5289
 
 # Sign in. The dev admin password is in user secrets (Seed:AdminPassword).
 # @name login
-POST {{Timetable.Api_HostAddress}}/api/auth/login
+POST {{host}}/api/auth/login
 Content-Type: application/json
 
 {
@@ -12,13 +12,67 @@ Content-Type: application/json
 
 ###
 
+@token = {{login.response.body.$.token}}
+
 # Current user (uses the token from the login request above).
-GET {{Timetable.Api_HostAddress}}/api/auth/me
-Authorization: Bearer {{login.response.body.$.token}}
+GET {{host}}/api/auth/me
+Authorization: Bearer {{token}}
 
 ###
 
 # Should return 401.
-GET {{Timetable.Api_HostAddress}}/api/auth/me
+GET {{host}}/api/auth/me
 
-###
+### Departments
+GET {{host}}/api/v1/departments
+Authorization: Bearer {{token}}
+
+### Subjects: paging, search and department filter
+GET {{host}}/api/v1/subjects?page=1&pageSize=5&search=data
+Authorization: Bearer {{token}}
+
+### Active semester
+GET {{host}}/api/v1/semesters?status=ACTIVE
+Authorization: Bearer {{token}}
+
+### Calendar events of a semester (id of 2026/2027 S1 from the seed)
+GET {{host}}/api/v1/calendar-events?semesterId=2b3768d7-2cab-4840-0c7c-f765d40bcc0e
+Authorization: Bearer {{token}}
+
+### Offerings of a batch
+GET {{host}}/api/v1/offerings?search=IT%202024
+Authorization: Bearer {{token}}
+
+### Create a subject (Admin)
+POST {{host}}/api/v1/subjects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "IN2131",
+  "name": "Object Oriented Analysis and Design",
+  "departmentId": "00000000-0000-0000-0000-000000000000",
+  "credits": 3,
+  "weeklyHours": 3
+}
+
+### Bad subject code -> 400 VALIDATION
+POST {{host}}/api/v1/subjects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "IN21", "name": "x", "departmentId": "00000000-0000-0000-0000-000000000000", "credits": 3, "weeklyHours": 3 }
+
+### Create a semester
+POST {{host}}/api/v1/semesters
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "academicYear": "2027/2028",
+  "number": 1,
+  "startDate": "2027-09-06",
+  "endDate": "2027-12-24",
+  "weekPattern": "WEEKLY",
+  "status": "DRAFT"
+}
