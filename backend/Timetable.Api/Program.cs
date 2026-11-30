@@ -4,9 +4,17 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using FluentValidation;
+using Timetable.Api.Common.Errors;
+using Timetable.Api.Common.Validation;
 using Timetable.Api.Data;
+using Timetable.Api.Data.Interceptors;
+using Timetable.Api.Data.Seed;
 using Timetable.Api.Models;
 using Timetable.Api.Services;
+using Timetable.Api.Services.Academic;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,8 +28,10 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "Database connection string is missing.");
 }
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(connectionString));
+builder.Services.AddSingleton<TimestampSoftDeleteInterceptor>();
+builder.Services.AddDbContext<ApplicationDbContext>((services, options) =>
+    options.UseNpgsql(connectionString)
+        .AddInterceptors(services.GetRequiredService<TimestampSoftDeleteInterceptor>()));
 
 // ASP.NET Core Identity
 builder.Services
@@ -88,18 +98,43 @@ builder.Services
 builder.Services.AddScoped<TokenService>();
 
 // Controllers and OpenAPI
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers(options => options.Filters.Add<FluentValidationFilter>())
+    .AddJsonOptions(options =>
+        // Enums in JSON as UPPER_SNAKE, matching the database: "DRAFT", "EXAM_WEEK"
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper)));
 builder.Services.AddOpenApi();
+
+// Errors as ProblemDetails with a "code" (VALIDATION, NOT_FOUND, DUPLICATE, IN_USE, ...)
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
+// Academic data module (Member 2)
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+builder.Services.AddScoped<DepartmentService>();
+builder.Services.AddScoped<DegreeProgrammeService>();
+builder.Services.AddScoped<BatchService>();
+builder.Services.AddScoped<SubjectService>();
+builder.Services.AddScoped<SemesterService>();
+builder.Services.AddScoped<CalendarEventService>();
+builder.Services.AddScoped<LecturerService>();
+builder.Services.AddScoped<OfferingService>();
+builder.Services.AddScoped<AcademicSeeder>();
 
 var app = builder.Build();
 
 // HTTP pipeline
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 
-    // Development only: create roles and a test admin user.
+    // Development only: apply migrations, then seed roles + test admin user, then academic data.
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
     await DbSeeder.SeedAsync(app.Services);
+    await scope.ServiceProvider.GetRequiredService<AcademicSeeder>().SeedAsync();
 }
 
 app.UseHttpsRedirection();
