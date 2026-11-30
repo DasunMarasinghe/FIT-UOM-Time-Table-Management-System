@@ -1,11 +1,16 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router'
-import { demoSignIn } from '../services/demoAuth'
+import { Navigate, useLocation, useNavigate } from 'react-router'
+import { useAuth } from '../auth/useAuth'
+import { AuthError } from '../services/authService'
 import './LoginPage.css'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const { user, signIn } = useAuth()
+  const redirectTo =
+    (location.state as { from?: string } | null)?.from ?? '/dashboard'
   const errorDialog = useRef<HTMLDialogElement>(null)
   const helpDialog = useRef<HTMLDialogElement>(null)
   const passwordInput = useRef<HTMLInputElement>(null)
@@ -14,6 +19,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [signInError, setSignInError] = useState({
+    title: '',
+    message: '',
+  })
   const [errors, setErrors] = useState({
     email: '',
     password: '',
@@ -49,16 +58,33 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      const success = await demoSignIn(trimmedEmail, password)
-
-      if (success) {
-        navigate('/dashboard', { replace: true })
+      await signIn(trimmedEmail, password)
+      navigate(redirectTo, { replace: true })
+    } catch (error) {
+      if (error instanceof AuthError && error.kind === 'invalid-credentials') {
+        setSignInError({
+          title: 'Unable to sign in',
+          message:
+            'The email or password is incorrect. Check your details and try again.',
+        })
       } else {
-        errorDialog.current?.showModal()
+        setSignInError({
+          title: 'Sign-in is unavailable',
+          message:
+            error instanceof AuthError
+              ? error.message
+              : 'Something went wrong. Please try again.',
+        })
       }
+
+      errorDialog.current?.showModal()
     } finally {
       setLoading(false)
     }
+  }
+
+  if (user) {
+    return <Navigate to={redirectTo} replace />
   }
 
   return (
@@ -220,10 +246,6 @@ export default function LoginPage() {
               </p>
             </form>
           </div>
-
-          <p className="login-demo-note">
-            Demo mode — use the test credentials provided in the guide.
-          </p>
         </div>
       </section>
 
@@ -234,12 +256,9 @@ export default function LoginPage() {
         aria-describedby="login-error-description"
         onClose={() => passwordInput.current?.focus()}
       >
-        <h2 id="login-error-title">Unable to sign in</h2>
+        <h2 id="login-error-title">{signInError.title}</h2>
 
-        <p id="login-error-description">
-          The email or password is incorrect. Check your details and try
-          again.
-        </p>
+        <p id="login-error-description">{signInError.message}</p>
 
         <form method="dialog">
           <button type="submit" autoFocus>
@@ -256,8 +275,8 @@ export default function LoginPage() {
         <h2 id="login-help-title">Password reset unavailable</h2>
 
         <p>
-          Password recovery is not connected yet. For this demo, use
-          demo@uom.example and password Demo123!
+          Password recovery is not available yet. Please contact the
+          faculty system administrator to reset your password.
         </p>
 
         <form method="dialog">
