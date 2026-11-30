@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Timetable.Api.Auth;
+using Timetable.Api.Data;
 using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Academic;
 using Timetable.Api.Services.Academic;
@@ -8,7 +8,7 @@ using Timetable.Api.Services.Academic;
 namespace Timetable.Api.Controllers.Academic;
 
 /// <summary>
-/// Shared CRUD endpoints for academic data: anyone signed in can read, only ADMIN can write.
+/// Shared CRUD endpoints for academic data: anyone signed in can read, only Admin can write.
 /// Request bodies are validated by FluentValidationFilter before the action runs.
 /// </summary>
 [ApiController]

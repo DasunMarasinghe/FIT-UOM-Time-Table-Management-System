@@ -1,6 +1,27 @@
 @host = http://localhost:5289
-# Paste a JWT here (from POST /api/v1/auth/login once Member 1's endpoint is in). Writes need the ADMIN role.
-@token = paste-token-here
+
+# Sign in. The dev admin password is in user secrets (Seed:AdminPassword).
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@uom.example",
+  "password": "REPLACE_WITH_SEED_ADMIN_PASSWORD"
+}
+
+###
+
+@token = {{login.response.body.$.token}}
+
+# Current user (uses the token from the login request above).
+GET {{host}}/api/auth/me
+Authorization: Bearer {{token}}
+
+###
+
+# Should return 401.
+GET {{host}}/api/auth/me
 
 ### Departments
 GET {{host}}/api/v1/departments
@@ -22,7 +43,7 @@ Authorization: Bearer {{token}}
 GET {{host}}/api/v1/offerings?search=IT%202024
 Authorization: Bearer {{token}}
 
-### Create a subject (ADMIN)
+### Create a subject (Admin)
 POST {{host}}/api/v1/subjects
 Authorization: Bearer {{token}}
 Content-Type: application/json
