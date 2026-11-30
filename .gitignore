@@ -1,5 +1,24 @@
+# Node.js / React
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
 
-# Visual Studio temporary files
+# .NET build files
+**/bin/
+**/obj/
 .vs/
-bin/
-obj/
+
+# IDE files
+.idea/
+.vscode/
+*.user
+*.suo
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
