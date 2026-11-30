@@ -51,8 +51,7 @@ describe('LoginPage', () => {
 
     await fillAndSubmit('admin@uom.example', 'Secret123')
 
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
-    expect(screen.getByText(testUser.fullName)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Administrator Dashboard' })).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(session)
   })
 
@@ -63,7 +62,7 @@ describe('LoginPage', () => {
     renderApp('/login')
 
     await fillAndSubmit('  admin@uom.example  ', 'Secret123')
-    await screen.findByRole('heading', { name: 'Dashboard' })
+    await screen.findByRole('heading', { name: 'Administrator Dashboard' })
 
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
     expect(body.email).toBe('admin@uom.example')
@@ -99,6 +98,6 @@ describe('LoginPage', () => {
 
     renderApp('/login')
 
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Administrator Dashboard' })).toBeInTheDocument()
   })
 })

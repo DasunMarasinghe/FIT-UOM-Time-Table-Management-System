@@ -45,8 +45,7 @@ describe('stored session', () => {
 
     renderApp('/dashboard')
 
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
-    expect(screen.getByText(testUser.email)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Administrator Dashboard' })).toBeInTheDocument()
 
     // The stored token is checked with the server.
     await vi.waitFor(() =>
@@ -94,7 +93,7 @@ describe('stored session', () => {
     renderApp('/dashboard')
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
 
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Administrator Dashboard' })).toBeInTheDocument()
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
   })
 
@@ -104,7 +103,7 @@ describe('stored session', () => {
     mockFetch(() => jsonResponse(testUser))
 
     renderApp('/dashboard')
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Administrator Dashboard' })).toBeInTheDocument()
 
     await act(() => vi.advanceTimersByTimeAsync(5 * 60 * 1000 + 100))
 

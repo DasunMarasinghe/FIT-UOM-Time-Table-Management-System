@@ -1,9 +1,22 @@
 import { Navigate, Route, Routes } from 'react-router'
 import AppLayout from '../components/layout/AppLayout'
+import PageHeader from '../components/layout/PageHeader'
 import ProtectedRoute from '../auth/ProtectedRoute'
+import { Roles } from '../auth/roles'
+import ComingSoonPage from '../pages/ComingSoonPage'
 import DashboardPage from '../pages/DashboardPage'
 import TimetablePage from '../pages/TimetablePage'
 import LoginPage from '../pages/LoginPage'
+
+const adminPages = [
+  { path: 'users', title: 'Users & Access' },
+  { path: 'academic-data', title: 'Academic Data' },
+  { path: 'lecturers', title: 'Lecturers' },
+  { path: 'halls', title: 'Halls & Buildings' },
+  { path: 'calendar', title: 'Academic Calendar' },
+  { path: 'reports', title: 'Reports' },
+  { path: 'audit-log', title: 'Audit Log' },
+]
 
 export default function AppRoutes() {
   return (
@@ -15,14 +28,30 @@ export default function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/timetable" element={<TimetablePage />} />
+          <Route
+            path="/account"
+            element={<ComingSoonPage title="Account & notifications" />}
+          />
+
+          <Route path="/admin" element={<ProtectedRoute role={Roles.Admin} />}>
+            {adminPages.map((page) => (
+              <Route
+                key={page.path}
+                path={page.path}
+                element={<ComingSoonPage title={page.title} />}
+              />
+            ))}
+          </Route>
 
           <Route
             path="*"
             element={
-              <section>
-                <h1>Page not found</h1>
-                <p>Please choose a page from the navigation.</p>
-              </section>
+              <>
+                <PageHeader title="Page not found" />
+                <div className="page-body">
+                  <p>Please choose a page from the navigation.</p>
+                </div>
+              </>
             }
           />
         </Route>
