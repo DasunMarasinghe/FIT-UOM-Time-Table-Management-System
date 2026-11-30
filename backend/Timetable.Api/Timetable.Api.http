@@ -1,6 +1,24 @@
 @Timetable.Api_HostAddress = http://localhost:5289
 
-GET {{Timetable.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+# Sign in. The dev admin password is in user secrets (Seed:AdminPassword).
+# @name login
+POST {{Timetable.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@uom.example",
+  "password": "REPLACE_WITH_SEED_ADMIN_PASSWORD"
+}
+
+###
+
+# Current user (uses the token from the login request above).
+GET {{Timetable.Api_HostAddress}}/api/auth/me
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+
+# Should return 401.
+GET {{Timetable.Api_HostAddress}}/api/auth/me
 
 ###

@@ -1,8 +1,12 @@
+import PageHeader from '../components/layout/PageHeader'
+
 export default function TimetablePage() {
   return (
-    <section>
-      <h1>Timetable</h1>
-      <p>Your semester timetable will appear here.</p>
-    </section>
+    <>
+      <PageHeader title="Timetable" />
+      <div className="page-body">
+        <p>Your semester timetable will appear here.</p>
+      </div>
+    </>
   )
 }

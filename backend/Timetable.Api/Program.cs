@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Timetable.Api.Data;
 using Timetable.Api.Models;
+using Timetable.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,6 +46,16 @@ if (string.IsNullOrWhiteSpace(jwtKey))
         "JWT signing key is missing.");
 }
 
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+
+if (string.IsNullOrWhiteSpace(jwtIssuer) ||
+    string.IsNullOrWhiteSpace(jwtAudience))
+{
+    throw new InvalidOperationException(
+        "JWT issuer or audience is missing.");
+}
+
 var signingKey = new SymmetricSecurityKey(
     Convert.FromBase64String(jwtKey));
 
@@ -62,14 +73,19 @@ builder.Services
         options.TokenValidationParameters =
             new TokenValidationParameters
             {
-                ValidateIssuer = false,
-                ValidateAudience = false,
+                ValidateIssuer = true,
+                ValidIssuer = jwtIssuer,
+                ValidateAudience = true,
+                ValidAudience = jwtAudience,
                 ValidateLifetime = true,
                 ValidateIssuerSigningKey = true,
                 IssuerSigningKey = signingKey,
                 ClockSkew = TimeSpan.FromMinutes(1)
             };
     });
+
+// Application services
+builder.Services.AddScoped<TokenService>();
 
 // Controllers and OpenAPI
 builder.Services.AddControllers();
@@ -81,6 +97,9 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    // Development only: create roles and a test admin user.
+    await DbSeeder.SeedAsync(app.Services);
 }
 
 app.UseHttpsRedirection();
@@ -91,3 +110,6 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// Lets the integration tests (WebApplicationFactory<Program>) find this class.
+public partial class Program;
