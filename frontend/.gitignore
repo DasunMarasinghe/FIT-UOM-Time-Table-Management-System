@@ -22,3 +22,15 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+# Visual Studio temporary files
+.vs/
+
+# Build output
+bin/
+obj/
+
+# Visual Studio user files
+*.user
+*.suo
