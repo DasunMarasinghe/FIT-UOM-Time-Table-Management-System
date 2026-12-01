@@ -20,5 +20,10 @@ public sealed record Occurrence
 
     public required Guid BatchId { get; init; }
 
+    /// <summary>The lab or tutorial group (1 = G1). Null means the whole batch.</summary>
+    public int? GroupNumber { get; init; }
+
+    public bool IsOnline { get; init; }
+
     public OccurrenceStatus Status { get; init; } = OccurrenceStatus.Scheduled;
 }
