@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Timetable.Api.Data.Conventions;
 using Timetable.Api.Domain.Academic;
 using Timetable.Api.Domain.Common;
+using Timetable.Api.Domain.Notifications;
 using Timetable.Api.Models;
 
 namespace Timetable.Api.Data;
@@ -41,6 +42,10 @@ public class ApplicationDbContext
     public DbSet<AcademicCalendarEvent> AcademicCalendarEvents => Set<AcademicCalendarEvent>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
     public DbSet<Offering> Offerings => Set<Offering>();
+
+    // Member 5: notifications
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

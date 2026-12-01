@@ -15,6 +15,7 @@ using Timetable.Api.Data.Seed;
 using Timetable.Api.Models;
 using Timetable.Api.Services;
 using Timetable.Api.Services.Academic;
+using Timetable.Api.Services.Notifications;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -120,6 +121,10 @@ builder.Services.AddScoped<CalendarEventService>();
 builder.Services.AddScoped<LecturerService>();
 builder.Services.AddScoped<OfferingService>();
 builder.Services.AddScoped<AcademicSeeder>();
+
+// Notifications module (Member 5). Other modules inject INotificationService.
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
 
 var app = builder.Build();
 
