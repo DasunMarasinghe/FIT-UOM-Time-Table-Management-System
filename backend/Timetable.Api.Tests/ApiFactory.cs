@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Timetable.Api.Data;
+using Timetable.Api.Data.Interceptors;
 using Timetable.Api.Models;
 
 namespace Timetable.Api.Tests;
@@ -48,8 +49,11 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             // Replace the PostgreSQL registration with SQLite.
             services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
-            services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlite(_connection));
+            // Keep the timestamp/soft-delete interceptor, as Program.cs does, so team tables
+            // (BaseEntity) get created_at/updated_at; SQLite has no now() default to fall back on.
+            services.AddDbContext<ApplicationDbContext>((sp, options) =>
+                options.UseSqlite(_connection)
+                    .AddInterceptors(sp.GetRequiredService<TimestampSoftDeleteInterceptor>()));
         });
     }
 
