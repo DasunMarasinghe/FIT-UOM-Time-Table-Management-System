@@ -19,6 +19,12 @@ public sealed record ProposedClass
 
     public IReadOnlyCollection<Guid> RequiredEquipmentIds { get; init; } = [];
 
+    /// <summary>The lab or tutorial group (1 = G1). Null means the whole batch.</summary>
+    public int? GroupNumber { get; init; }
+
+    /// <summary>Online classes need no gap before or after them.</summary>
+    public bool IsOnline { get; init; }
+
     /// <summary>Set when an existing class is being changed, so it cannot clash with itself.</summary>
     public Guid? OccurrenceId { get; init; }
 }
@@ -36,7 +42,8 @@ public enum HardClashType
     Batch,
     GapRequired,
     OutsideTeachingHours,
-    LunchInterval
+    LunchInterval,
+    UnionHour
 }
 
 /// <summary>What two classes have in common.</summary>
@@ -67,6 +74,7 @@ public sealed record HardClash(
         HardClashType.GapRequired => "GAP_REQUIRED",
         HardClashType.OutsideTeachingHours => "OUTSIDE_TEACHING_HOURS",
         HardClashType.LunchInterval => "LUNCH_INTERVAL",
+        HardClashType.UnionHour => "UNION_HOUR",
         _ => throw new InvalidOperationException($"No error code for {Type}.")
     };
 }
