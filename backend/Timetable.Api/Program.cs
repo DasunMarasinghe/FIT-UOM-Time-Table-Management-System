@@ -17,6 +17,8 @@ using Timetable.Api.Services;
 using Timetable.Api.Services.Academic;
 using Timetable.Api.Services.Notifications;
 
+using Timetable.Api.Services.Timetable;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Database connection
@@ -125,6 +127,9 @@ builder.Services.AddScoped<AcademicSeeder>();
 // Notifications module (Member 5). Other modules inject INotificationService.
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
+
+// Timetable module (Member 3): sessions, dated classes and clash checks
+builder.Services.AddTimetableModule();
 
 var app = builder.Build();
 

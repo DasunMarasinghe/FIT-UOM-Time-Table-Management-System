@@ -6,6 +6,8 @@ using Timetable.Api.Data.Conventions;
 using Timetable.Api.Domain.Academic;
 using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Notifications;
+
+using Timetable.Api.Domain.Timetable;
 using Timetable.Api.Models;
 
 namespace Timetable.Api.Data;
@@ -46,6 +48,10 @@ public class ApplicationDbContext
     // Member 5: notifications
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+
+    // Member 3: timetable
+    public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<Occurrence> Occurrences => Set<Occurrence>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -32,7 +32,9 @@ public sealed class OccurrenceGenerator(IAcademicCalendar calendar)
                 EndsAt = SriLankaTime.ToUtc(date, session.EndTime),
                 HallId = session.HallId,
                 LecturerId = context.LecturerId,
-                BatchId = context.BatchId
+                BatchId = context.BatchId,
+                GroupNumber = session.GroupNumber,
+                IsOnline = session.IsOnline
             })
             .ToList();
     }
