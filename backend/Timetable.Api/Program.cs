@@ -15,6 +15,7 @@ using Timetable.Api.Data.Seed;
 using Timetable.Api.Models;
 using Timetable.Api.Services;
 using Timetable.Api.Services.Academic;
+using Timetable.Api.Services.Timetable;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -120,6 +121,9 @@ builder.Services.AddScoped<CalendarEventService>();
 builder.Services.AddScoped<LecturerService>();
 builder.Services.AddScoped<OfferingService>();
 builder.Services.AddScoped<AcademicSeeder>();
+
+// Timetable module (Member 3): sessions, dated classes and clash checks
+builder.Services.AddTimetableModule();
 
 var app = builder.Build();
 

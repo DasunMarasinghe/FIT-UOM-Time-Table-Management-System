@@ -71,6 +71,23 @@ public class GenerationTests
     }
 
     [Fact]
+    public async Task Classes_copy_the_group_and_online_flag()
+    {
+        var session = new Session(
+            SessionId, Guid.NewGuid(), Guid.NewGuid(), HallA, DayOfWeek.Monday,
+            new TimeOnly(15, 30), new TimeOnly(17, 30), SessionType.Lab, Recurrence.Weekly,
+            isOnline: true, groupNumber: 2);
+
+        var classes = await Generate(session, Mondays);
+
+        Assert.All(classes, c =>
+        {
+            Assert.Equal(2, c.GroupNumber);
+            Assert.True(c.IsOnline);
+        });
+    }
+
+    [Fact]
     public async Task No_dates_means_no_classes()
     {
         Assert.Empty(await Generate(CreateSession()));

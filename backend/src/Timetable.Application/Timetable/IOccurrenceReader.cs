@@ -31,4 +31,6 @@ public sealed record ScheduledClass(
     Guid BatchId,
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
-    OccurrenceStatus Status = OccurrenceStatus.Scheduled);
+    OccurrenceStatus Status = OccurrenceStatus.Scheduled,
+    int? GroupNumber = null,
+    bool IsOnline = false);

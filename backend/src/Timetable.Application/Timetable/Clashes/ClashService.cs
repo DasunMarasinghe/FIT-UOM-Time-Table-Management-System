@@ -70,16 +70,28 @@ public sealed class ClashService(
         var start = SriLankaTime.ToLocal(candidate.Time.Start);
         var end = SriLankaTime.ToLocal(candidate.Time.End);
         var startTime = TimeOnly.FromDateTime(start);
+        var endTime = TimeOnly.FromDateTime(end);
 
-        if (TeachingDayRules.StartsTooEarly(startTime) || start.Date != end.Date)
+        if (!TeachingDayRules.IsTeachingDay(start.DayOfWeek) ||
+            TeachingDayRules.StartsTooEarly(startTime) ||
+            start.Date != end.Date ||
+            TeachingDayRules.EndsTooLate(endTime))
         {
             hardClashes.Add(new HardClash(
                 HardClashType.OutsideTeachingHours,
                 candidate.Class,
-                $"{Describe(candidate)} is outside teaching hours: classes start at " +
-                $"{TeachingDayRules.DayStart:HH\\:mm} or later and end the same day."));
+                $"{Describe(candidate)} is outside teaching hours: classes run Monday to " +
+                $"Friday, {TeachingDayRules.DayStart:HH\\:mm}–{TeachingDayRules.DayEnd:HH\\:mm}."));
         }
-        else if (TeachingDayRules.OverlapsLunch(startTime, TimeOnly.FromDateTime(end)))
+        else if (TeachingDayRules.OverlapsUnionHour(start.DayOfWeek, startTime, endTime))
+        {
+            hardClashes.Add(new HardClash(
+                HardClashType.UnionHour,
+                candidate.Class,
+                $"{Describe(candidate)} overlaps Guest Talk / Union Hour " +
+                $"({TeachingDayRules.UnionHourStart:HH\\:mm}–{TeachingDayRules.UnionHourEnd:HH\\:mm})."));
+        }
+        else if (TeachingDayRules.OverlapsLunch(startTime, endTime))
         {
             hardClashes.Add(new HardClash(
                 HardClashType.LunchInterval,
@@ -110,6 +122,8 @@ public sealed class ClashService(
                     other.HallId,
                     other.LecturerId,
                     other.BatchId,
+                    other.GroupNumber,
+                    other.IsOnline,
                     new TimeRange(other.StartsAt, other.EndsAt));
 
                 AddConflicts(candidate, otherClass, other.OccurrenceId, facts, hardClashes);
@@ -137,6 +151,8 @@ public sealed class ClashService(
                     other.Class.HallId,
                     other.Class.LecturerId,
                     other.Class.BatchId,
+                    other.Class.GroupNumber,
+                    other.Class.IsOnline,
                     other.Time);
 
                 AddConflicts(proposed[j], otherClass, null, facts, hardClashes);
@@ -152,10 +168,11 @@ public sealed class ClashService(
         List<HardClash> hardClashes)
     {
         var overlaps = candidate.Time.Overlaps(other.Time);
+        var eitherOnline = candidate.Class.IsOnline || other.IsOnline;
 
         var lacksGap =
-            TeachingDayRules.LacksRequiredGap(candidate.Time, other.Time) ||
-            TeachingDayRules.LacksRequiredGap(other.Time, candidate.Time);
+            TeachingDayRules.LacksRequiredGap(candidate.Time, other.Time, eitherOnline) ||
+            TeachingDayRules.LacksRequiredGap(other.Time, candidate.Time, eitherOnline);
 
         if (!overlaps && !lacksGap)
         {
@@ -172,7 +189,7 @@ public sealed class ClashService(
             {
                 SharedResource.Hall => facts.Halls[proposed.HallId].Name,
                 SharedResource.Lecturer => facts.Lecturers[proposed.LecturerId].Name,
-                _ => "The batch"
+                _ => proposed.GroupNumber is { } group ? $"Group G{group} of the batch" : "The batch"
             };
 
             var (type, message) = overlaps
@@ -204,7 +221,11 @@ public sealed class ClashService(
             yield return SharedResource.Lecturer;
         }
 
-        if (proposed.BatchId == other.BatchId)
+        // Different groups of one batch can meet at the same time; a whole-batch class
+        // (no group) involves every group.
+        if (proposed.BatchId == other.BatchId &&
+            (proposed.GroupNumber is null || other.GroupNumber is null ||
+             proposed.GroupNumber == other.GroupNumber))
         {
             yield return SharedResource.Batch;
         }
@@ -357,5 +378,7 @@ public sealed class ClashService(
         Guid HallId,
         Guid LecturerId,
         Guid BatchId,
+        int? GroupNumber,
+        bool IsOnline,
         TimeRange Time);
 }
