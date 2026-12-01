@@ -125,6 +125,105 @@ public class ClashServiceTests
         Assert.Equal(code, Assert.Single(result.HardClashes).Code);
     }
 
+    [Theory]
+    [InlineData("2027-01-07", "10:30", "11:30", "UNION_HOUR")]          // Thursday
+    [InlineData("2027-01-07", "11:30", "12:30", "UNION_HOUR")]
+    [InlineData("2027-01-09", "08:15", "09:15", "OUTSIDE_TEACHING_HOURS")] // Saturday
+    [InlineData("2027-01-04", "18:30", "19:45", "OUTSIDE_TEACHING_HOURS")] // after 19:30
+    public async Task Union_hour_weekends_and_late_classes_are_blocked(
+        string date, string start, string end, string code)
+    {
+        var result = await Check(Proposed(start, end, DateOnly.Parse(date)));
+
+        Assert.Equal(code, Assert.Single(result.HardClashes).Code);
+    }
+
+    [Theory]
+    [InlineData("2027-01-07", "09:15", "10:15")] // Thursday, before Union Hour
+    [InlineData("2027-01-07", "13:15", "15:15")] // Thursday afternoon
+    [InlineData("2027-01-04", "17:30", "19:30")] // ends exactly at 19:30
+    public async Task Times_just_outside_the_limits_are_allowed(string date, string start, string end)
+    {
+        var result = await Check(Proposed(start, end, DateOnly.Parse(date)));
+
+        Assert.False(result.HasHardClashes);
+    }
+
+    [Fact]
+    public async Task Different_groups_of_a_batch_can_meet_at_the_same_time()
+    {
+        _reader.Classes.Add(Saved("08:15", "10:15") with
+        {
+            HallId = HallB, LecturerId = LecturerB, GroupNumber = 1
+        });
+
+        var result = await Check(Proposed("08:15", "10:15") with { GroupNumber = 2 });
+
+        Assert.False(result.HasHardClashes);
+    }
+
+    [Theory]
+    [InlineData(1, null)]
+    [InlineData(null, 1)]
+    [InlineData(3, 3)]
+    public async Task A_group_clashes_with_its_own_group_and_the_whole_batch(int? saved, int? proposed)
+    {
+        _reader.Classes.Add(Saved("08:15", "10:15") with
+        {
+            HallId = HallB, LecturerId = LecturerB, GroupNumber = saved
+        });
+
+        var result = await Check(Proposed("08:15", "10:15") with { GroupNumber = proposed });
+
+        var clash = Assert.Single(result.HardClashes);
+        Assert.Equal("BATCH_CLASH", clash.Code);
+    }
+
+    [Fact]
+    public async Task Groups_also_need_the_gap_after_a_two_hour_class()
+    {
+        _reader.Classes.Add(Saved("08:15", "10:15") with
+        {
+            HallId = HallB, LecturerId = LecturerB, GroupNumber = 1
+        });
+
+        var result = await Check(Proposed("10:15", "11:15") with { GroupNumber = 1 });
+
+        var clash = Assert.Single(result.HardClashes);
+        Assert.Equal("GAP_REQUIRED", clash.Code);
+        Assert.StartsWith("Group G1 of the batch needs a 15-minute gap", clash.Message);
+    }
+
+    [Fact]
+    public async Task No_gap_is_needed_when_the_next_class_is_online()
+    {
+        _reader.Classes.Add(Saved("15:30", "17:30"));
+
+        var result = await Check(Proposed("17:30", "19:30") with { IsOnline = true });
+
+        Assert.False(result.HasHardClashes);
+    }
+
+    [Fact]
+    public async Task No_gap_is_needed_after_an_online_class()
+    {
+        _reader.Classes.Add(Saved("08:15", "10:15") with { IsOnline = true });
+
+        var result = await Check(Proposed("10:15", "11:15"));
+
+        Assert.False(result.HasHardClashes);
+    }
+
+    [Fact]
+    public async Task An_online_class_still_cannot_overlap()
+    {
+        _reader.Classes.Add(Saved("08:15", "10:15"));
+
+        var result = await Check(Proposed("09:15", "10:15") with { IsOnline = true });
+
+        Assert.Equal(3, result.HardClashes.Count);
+    }
+
     [Fact]
     public async Task A_cancelled_class_does_not_block_its_slot()
     {

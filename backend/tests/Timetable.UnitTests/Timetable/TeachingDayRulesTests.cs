@@ -45,9 +45,49 @@ public class TeachingDayRulesTests
     [InlineData("08:15", "09:45")]  // 90-minute lecture
     [InlineData("08:15", "11:15")]  // 3-hour lecture
     [InlineData("10:15", "09:15")]  // ends before it starts
+    [InlineData("18:30", "19:45")]  // ends after 19:30
     public void A_lecture_that_breaks_a_rule_is_rejected(string start, string end)
     {
         Assert.Throws<ArgumentException>(() => CreateSession(start, end));
+    }
+
+    [Theory]
+    [InlineData(DayOfWeek.Saturday, "08:15", "10:15")]
+    [InlineData(DayOfWeek.Sunday, "08:15", "10:15")]
+    [InlineData(DayOfWeek.Thursday, "10:30", "11:30")] // Union Hour
+    [InlineData(DayOfWeek.Thursday, "09:15", "11:15")] // runs into Union Hour
+    public void Weekends_and_union_hour_are_rejected(DayOfWeek day, string start, string end)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            CreateSession(start, end, type: SessionType.Lab, day: day));
+    }
+
+    [Theory]
+    [InlineData(DayOfWeek.Thursday, "08:15", "10:15")]
+    [InlineData(DayOfWeek.Wednesday, "10:30", "12:30")]
+    [InlineData(DayOfWeek.Friday, "17:30", "19:30")]
+    public void Times_inside_the_limits_are_accepted(DayOfWeek day, string start, string end)
+    {
+        Assert.Equal(day, CreateSession(start, end, day: day).DayOfWeek);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(21)]
+    public void The_group_number_must_be_between_1_and_20(int group)
+    {
+        Assert.Throws<ArgumentException>(() => CreateSession("08:15", "09:15", group: group));
+        Assert.Equal(1, CreateSession("08:15", "09:15", group: 1).GroupNumber);
+    }
+
+    [Fact]
+    public void FindProblems_lists_every_broken_rule()
+    {
+        var problems = Session.FindProblems(
+            DayOfWeek.Saturday, new(8, 0), new(13, 0), SessionType.Lecture,
+            Recurrence.Weekly, null, null).ToList();
+
+        Assert.Equal(4, problems.Count); // weekend, too early, lunch, lecture length
     }
 
     [Theory]
@@ -86,15 +126,18 @@ public class TeachingDayRulesTests
         string end,
         SessionType type = SessionType.Lecture,
         Recurrence recurrence = Recurrence.Weekly,
-        DateOnly? onceDate = null) => new(
+        DateOnly? onceDate = null,
+        DayOfWeek day = DayOfWeek.Monday,
+        int? group = null) => new(
         Guid.NewGuid(),
         Guid.NewGuid(),
         Guid.NewGuid(),
         HallA,
-        DayOfWeek.Monday,
+        day,
         TimeOnly.Parse(start),
         TimeOnly.Parse(end),
         type,
         recurrence,
-        onceDate: onceDate);
+        onceDate: onceDate,
+        groupNumber: group);
 }

@@ -25,6 +25,12 @@ public sealed class ApiExceptionHandler : IExceptionHandler
                 (StatusCodes.Status409Conflict, "Related record problem", "IN_USE",
                     $"The change breaks a link between records ({pg.ConstraintName})."),
 
+            // Member 3: the occurrences exclusion constraints. The API checks clashes first,
+            // so this only happens when two people save at the same moment.
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation } pg } =>
+                (StatusCodes.Status409Conflict, "Timetable clash", ClashCode(pg.ConstraintName),
+                    "Another class was saved for the same time just now. Check the timetable and try again."),
+
             _ => (0, "", "", "")
         };
 
@@ -43,6 +49,14 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         await httpContext.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json", cancellationToken);
         return true;
     }
+
+    private static string ClashCode(string? constraint) => constraint switch
+    {
+        "ex_occurrences_hall" => "HALL_CLASH",
+        "ex_occurrences_lecturer" => "LECTURER_CLASH",
+        "ex_occurrences_batch" => "BATCH_CLASH",
+        _ => "CLASH"
+    };
 
     private static string DuplicateHint(string? constraint) =>
         constraint == "ux_semesters_single_active" ? " Only one semester can be ACTIVE." : string.Empty;
