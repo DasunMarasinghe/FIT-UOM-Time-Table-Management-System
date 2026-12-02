@@ -167,22 +167,25 @@ public sealed class ClashService(
         ResourceFacts facts,
         List<HardClash> hardClashes)
     {
-        var overlaps = candidate.Time.Overlaps(other.Time);
-        var eitherOnline = candidate.Class.IsOnline || other.IsOnline;
+        var proposed = candidate.Class;
 
-        var lacksGap =
-            TeachingDayRules.LacksRequiredGap(candidate.Time, other.Time, eitherOnline) ||
-            TeachingDayRules.LacksRequiredGap(other.Time, candidate.Time, eitherOnline);
+        var conflict = ClassConflictRules.Find(
+            new TimetableSlot(
+                proposed.HallId, proposed.LecturerId, proposed.BatchId,
+                proposed.GroupNumber, proposed.IsOnline, candidate.Time),
+            new TimetableSlot(
+                other.HallId, other.LecturerId, other.BatchId,
+                other.GroupNumber, other.IsOnline, other.Time));
 
-        if (!overlaps && !lacksGap)
+        if (conflict is null)
         {
             return;
         }
 
-        var proposed = candidate.Class;
+        var overlaps = conflict.Overlaps;
         var description = Describe(other.SubjectCode, other.Time);
 
-        foreach (var resource in SharedResources(proposed, other))
+        foreach (var resource in conflict.Resources)
         {
             // Only the requested halls and lecturers are in the facts, and a shared one is.
             var name = resource switch
@@ -206,28 +209,6 @@ public sealed class ClashService(
                     $"gap between this class and {description}.");
 
             hardClashes.Add(new HardClash(type, proposed, message, resource, otherOccurrenceId));
-        }
-    }
-
-    private static IEnumerable<SharedResource> SharedResources(ProposedClass proposed, Slot other)
-    {
-        if (proposed.HallId == other.HallId)
-        {
-            yield return SharedResource.Hall;
-        }
-
-        if (proposed.LecturerId == other.LecturerId)
-        {
-            yield return SharedResource.Lecturer;
-        }
-
-        // Different groups of one batch can meet at the same time; a whole-batch class
-        // (no group) involves every group.
-        if (proposed.BatchId == other.BatchId &&
-            (proposed.GroupNumber is null || other.GroupNumber is null ||
-             proposed.GroupNumber == other.GroupNumber))
-        {
-            yield return SharedResource.Batch;
         }
     }
 
