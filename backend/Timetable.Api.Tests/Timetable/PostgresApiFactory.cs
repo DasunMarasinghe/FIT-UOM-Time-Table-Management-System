@@ -23,6 +23,8 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string StudentEmail = "student@test.local";
     public const string StudentPassword = "TestStudent123";
+    public const string CoordinatorEmail = "coordinator@test.local";
+    public const string CoordinatorPassword = "TestCoordinator123";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17")
         .Build();
@@ -60,6 +62,11 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             var student = new ApplicationUser { UserName = StudentEmail, Email = StudentEmail, FullName = "Test Student" };
             await users.CreateAsync(student, StudentPassword);
             await users.AddToRoleAsync(student, Roles.Student);
+
+            var coordinator = new ApplicationUser
+                { UserName = CoordinatorEmail, Email = CoordinatorEmail, FullName = "Test Coordinator" };
+            await users.CreateAsync(coordinator, CoordinatorPassword);
+            await users.AddToRoleAsync(coordinator, Roles.Coordinator);
         }
     }
 
