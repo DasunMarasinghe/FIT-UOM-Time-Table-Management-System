@@ -35,7 +35,7 @@ public sealed class SessionService(
     private static readonly Expression<Func<SessionRow, SessionDto>> ToDto = s => new SessionDto(
         s.Id, s.OfferingId, s.Offering.SemesterId, s.Offering.Subject.Code, s.Offering.Subject.Name,
         s.Offering.BatchId, s.Offering.Batch.Name, s.LecturerId, s.Lecturer.Title + " " + s.Lecturer.FullName,
-        s.HallId, s.DayOfWeek, s.StartTime, s.EndTime, s.SessionType, s.Recurrence, s.OnceDate, s.Source,
+        s.HallId, s.Hall.Name, s.DayOfWeek, s.StartTime, s.EndTime, s.SessionType, s.Recurrence, s.OnceDate, s.Source,
         s.IsOnline, s.GroupNumber,
         s.Occurrences.Count(o => o.Status != OccurrenceStatus.Cancelled),
         s.CreatedAt, s.UpdatedAt);
@@ -75,6 +75,7 @@ public sealed class SessionService(
     public async Task<ClashCheckDto> ValidateAsync(SessionRequest request, CancellationToken ct)
     {
         var offering = await LoadOfferingAsync(request.OfferingId, ct);
+        await TimetableGuards.EnsureAllocatedAsync(db, request.OfferingId, request.LecturerId, ct);
         var classes = await FutureClassesAsync(Guid.NewGuid(), request, offering, ct);
         var result = await clashes.CheckAsync(new ClashCheckRequest(ToProposed(classes, offering)), ct);
 
@@ -85,6 +86,7 @@ public sealed class SessionService(
     {
         var offering = await LoadOfferingAsync(request.OfferingId, ct);
         EnsureOpen(offering);
+        await TimetableGuards.EnsureAllocatedAsync(db, request.OfferingId, request.LecturerId, ct);
 
         var sessionId = Guid.CreateVersion7();
         var classes = await FutureClassesAsync(sessionId, request, offering, ct);
@@ -131,6 +133,7 @@ public sealed class SessionService(
 
         var offering = await LoadOfferingAsync(session.OfferingId, ct);
         EnsureOpen(offering);
+        await TimetableGuards.EnsureAllocatedAsync(db, session.OfferingId, request.LecturerId, ct);
 
         var existing = session.Occurrences.Select(ToRules).ToList();
         var fresh = await AllClassesAsync(session.Id, request, offering, ct);
@@ -192,7 +195,7 @@ public sealed class SessionService(
                 SubjectCode = o.Session.Offering.Subject.Code, o.Session.SessionType,
                 o.BatchId, BatchName = o.Batch.Name, o.GroupNumber,
                 o.LecturerId, LecturerName = o.Lecturer.Title + " " + o.Lecturer.FullName,
-                o.HallId, o.IsOnline, o.Status
+                o.HallId, HallName = o.Hall.Name, o.IsOnline, o.Status
             })
             .ToListAsync(ct);
 
@@ -201,7 +204,7 @@ public sealed class SessionService(
                 TimeOnly.FromDateTime(SriLankaTime.ToLocal(o.StartsAt)),
                 TimeOnly.FromDateTime(SriLankaTime.ToLocal(o.EndsAt)),
                 o.StartsAt, o.EndsAt, o.SubjectCode, o.SessionType, o.BatchId, o.BatchName,
-                o.GroupNumber, o.LecturerId, o.LecturerName, o.HallId, o.IsOnline, o.Status))
+                o.GroupNumber, o.LecturerId, o.LecturerName, o.HallId, o.HallName, o.IsOnline, o.Status))
             .ToList();
     }
 

@@ -8,8 +8,11 @@ namespace Timetable.Api.Contracts.Timetable;
 // Enums are sent as UPPER_SNAKE text, e.g. "MONDAY", "LECTURE", "ODD_WEEKS".
 // Times of day are Sri Lanka time ("08:15:00"); StartsAt/EndsAt are UTC instants.
 
-/// <summary>Used for POST /sessions, PUT /sessions/{id} and POST /sessions/validate.</summary>
-/// <param name="HallId">TEMPORARY: any id until Member 4's halls exist.</param>
+/// <summary>
+/// Used for POST /sessions, PUT /sessions/{id} and POST /sessions/validate.
+/// The lecturer must be allocated (MAIN or ASSISTANT) to the offering.
+/// </summary>
+/// <param name="HallId">A hall from /api/v1/halls (Member 4).</param>
 /// <param name="GroupNumber">Lab or tutorial group (1 = G1); null for the whole batch.</param>
 public record SessionRequest(
     Guid OfferingId,
@@ -35,6 +38,7 @@ public record SessionDto(
     Guid LecturerId,
     string LecturerName,
     Guid HallId,
+    string HallName,
     DayOfWeek DayOfWeek,
     TimeOnly StartTime,
     TimeOnly EndTime,
@@ -89,6 +93,7 @@ public record OccurrenceDto(
     Guid LecturerId,
     string LecturerName,
     Guid HallId,
+    string HallName,
     bool IsOnline,
     OccurrenceStatus Status);
 

@@ -1,16 +1,23 @@
-# Timetable module (Member 3): sessions and their dated classes.
+# Timetable module (Member 3): sessions, their dated classes, free slots and unallocated offerings.
 # Run the API first (see README "Backend: local setup"), then run these requests in order.
-# Ids below are the fixed seed ids (SeedIds.For(...)) from Member 2's academic seed.
+# Ids are the fixed seed ids (SeedIds.For(...)) from the academic and halls seeds.
+#
+# The dev seed already gives IT 2024 a sample timetable (StudentTimetableSeeder), e.g.
+# Monday 08:15 IN2101, Tuesday 10:30 IN2121, Wednesday 08:15 CM2111, so these examples use
+# Tuesday morning, which is free.
 
 @host = http://localhost:5289
 @offeringIN2101 = ce3da324-2c56-21d7-b4b7-8626d3b1fce8
 @offeringIN2111 = 5b0b0df8-dd7b-87ec-2153-170029cdf6eb
+# Allocated to IN2101 (main) and IN2111 (main) in the halls seed.
 @drPerera = 2af240b9-0947-c49f-54ef-025bc2e50e6f
 @drWijesinghe = 23292500-4801-b57a-1dc3-b0b989d69661
 @batchIT2024 = b626d75c-7914-ccd0-6e55-93513bb03a0c
 @semester = 2b3768d7-2cab-4840-0c7c-f765d40bcc0e
-# Halls do not exist yet (Member 4), so any id works as a hall.
-@hall03 = 00000000-0000-0000-0000-000000000003
+# Seeded halls (Member 4): Lecture Hall 01, 02, 03.
+@hallL1 = f0796dec-1f52-09d4-0916-c3598fa5555e
+@hallL2 = 3d1af358-0e3f-4091-e135-9e2106c88dcc
+@hallL3 = 97f8d277-2155-9378-f34f-3fe16c1cc8e7
 
 # @name login
 POST {{host}}/api/auth/login
@@ -33,15 +40,15 @@ Content-Type: application/json
 {
   "offeringId": "{{offeringIN2101}}",
   "lecturerId": "{{drPerera}}",
-  "hallId": "{{hall03}}",
-  "dayOfWeek": "MONDAY",
+  "hallId": "{{hallL3}}",
+  "dayOfWeek": "TUESDAY",
   "startTime": "08:15:00",
   "endTime": "10:15:00",
   "sessionType": "LECTURE",
   "recurrence": "WEEKLY"
 }
 
-### 2. Create it -> 201, with one class for every remaining teaching Monday
+### 2. Create it -> 201, with one class for every remaining teaching Tuesday
 # @name created
 POST {{host}}/api/v1/sessions
 Authorization: Bearer {{token}}
@@ -50,8 +57,8 @@ Content-Type: application/json
 {
   "offeringId": "{{offeringIN2101}}",
   "lecturerId": "{{drPerera}}",
-  "hallId": "{{hall03}}",
-  "dayOfWeek": "MONDAY",
+  "hallId": "{{hallL3}}",
+  "dayOfWeek": "TUESDAY",
   "startTime": "08:15:00",
   "endTime": "10:15:00",
   "sessionType": "LECTURE",
@@ -62,7 +69,7 @@ Content-Type: application/json
 
 @sessionId = {{created.response.body.$.id}}
 
-### 3. Same hall, overlapping time -> 409 HALL_CLASH, with every clashing date
+### 3. Same hall, overlapping time -> 409 HALL_CLASH, naming Lecture Hall 03 and every clashing date
 POST {{host}}/api/v1/sessions
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -70,15 +77,15 @@ Content-Type: application/json
 {
   "offeringId": "{{offeringIN2111}}",
   "lecturerId": "{{drWijesinghe}}",
-  "hallId": "{{hall03}}",
-  "dayOfWeek": "MONDAY",
+  "hallId": "{{hallL3}}",
+  "dayOfWeek": "TUESDAY",
   "startTime": "09:15:00",
   "endTime": "10:15:00",
   "sessionType": "LECTURE",
   "recurrence": "WEEKLY"
 }
 
-### 4. Same batch straight after a 2-hour class -> 409 GAP_REQUIRED
+### 4. Same batch straight after Wednesday's 2-hour CM2111 (08:15-10:15) -> 409 GAP_REQUIRED
 POST {{host}}/api/v1/sessions
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -86,8 +93,8 @@ Content-Type: application/json
 {
   "offeringId": "{{offeringIN2111}}",
   "lecturerId": "{{drWijesinghe}}",
-  "hallId": "00000000-0000-0000-0000-000000000004",
-  "dayOfWeek": "MONDAY",
+  "hallId": "{{hallL2}}",
+  "dayOfWeek": "WEDNESDAY",
   "startTime": "10:15:00",
   "endTime": "11:15:00",
   "sessionType": "LECTURE",
@@ -102,8 +109,8 @@ Content-Type: application/json
 {
   "offeringId": "{{offeringIN2111}}",
   "lecturerId": "{{drWijesinghe}}",
-  "hallId": "00000000-0000-0000-0000-000000000004",
-  "dayOfWeek": "MONDAY",
+  "hallId": "{{hallL2}}",
+  "dayOfWeek": "WEDNESDAY",
   "startTime": "10:15:00",
   "endTime": "11:15:00",
   "sessionType": "LECTURE",
@@ -119,7 +126,7 @@ Content-Type: application/json
 {
   "offeringId": "{{offeringIN2101}}",
   "lecturerId": "{{drPerera}}",
-  "hallId": "{{hall03}}",
+  "hallId": "{{hallL3}}",
   "dayOfWeek": "THURSDAY",
   "startTime": "10:30:00",
   "endTime": "11:30:00",
@@ -127,15 +134,31 @@ Content-Type: application/json
   "recurrence": "WEEKLY"
 }
 
-### 7. Sessions of the IT 2024 batch this semester
+### 7. Dr. Wijesinghe is not allocated to IN2101 -> 400 LECTURER_NOT_ALLOCATED
+POST {{host}}/api/v1/sessions/validate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "offeringId": "{{offeringIN2101}}",
+  "lecturerId": "{{drWijesinghe}}",
+  "hallId": "{{hallL3}}",
+  "dayOfWeek": "FRIDAY",
+  "startTime": "13:15:00",
+  "endTime": "15:15:00",
+  "sessionType": "LECTURE",
+  "recurrence": "WEEKLY"
+}
+
+### 8. Sessions of the IT 2024 batch this semester (with hall names)
 GET {{host}}/api/v1/sessions?semesterId={{semester}}&batchId={{batchIT2024}}
 Authorization: Bearer {{token}}
 
-### 8. The batch's dated classes for December (at most 62 days per request)
+### 9. The batch's dated classes for December (at most 62 days per request)
 GET {{host}}/api/v1/occurrences?from=2026-12-01&to=2026-12-31&batchId={{batchIT2024}}
 Authorization: Bearer {{token}}
 
-### 9. Move the session to the afternoon: future classes follow
+### 10. Move the session to the afternoon in Lecture Hall 01: future classes follow
 PUT {{host}}/api/v1/sessions/{{sessionId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -143,17 +166,13 @@ Content-Type: application/json
 {
   "offeringId": "{{offeringIN2101}}",
   "lecturerId": "{{drPerera}}",
-  "hallId": "{{hall03}}",
-  "dayOfWeek": "MONDAY",
+  "hallId": "{{hallL1}}",
+  "dayOfWeek": "TUESDAY",
   "startTime": "13:15:00",
   "endTime": "15:15:00",
   "sessionType": "LECTURE",
   "recurrence": "WEEKLY"
 }
-
-### 10. Delete it: future classes go, past ones stay as history
-DELETE {{host}}/api/v1/sessions/{{sessionId}}
-Authorization: Bearer {{token}}
 
 ### 11. Best times for a 2-hour IN2101 lecture for IT 2024 with Dr. Perera (highest score first)
 GET {{host}}/api/v1/free-slots?offeringId={{offeringIN2101}}&lecturerId={{drPerera}}&minutes=120&limit=10
@@ -165,4 +184,8 @@ Authorization: Bearer {{token}}
 
 ### 13. Offerings that still need timetable slots this semester
 GET {{host}}/api/v1/offerings/unallocated?semesterId={{semester}}&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### 14. Delete the session from step 2: future classes go, past ones stay as history
+DELETE {{host}}/api/v1/sessions/{{sessionId}}
 Authorization: Bearer {{token}}
