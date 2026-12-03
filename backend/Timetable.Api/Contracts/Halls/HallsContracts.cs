@@ -100,3 +100,13 @@ public class AllocationQuery : PageQuery
     public Guid? LecturerId { get; set; }
     public Guid? SemesterId { get; set; }
 }
+
+// ---------- Lecturer suggestions: /offerings/{offeringId}/lecturer-suggestions ----------
+/// <param name="Score">0 to 100: department (30) + experience (25) + availability (25) + capacity (20).</param>
+/// <param name="CurrentWeeklyHours">Hours already allocated to them in the offering's semester.</param>
+/// <param name="OverLimit">True when taking the subject would pass their weekly maximum.</param>
+public record LecturerSuggestionDto(
+    Guid LecturerId, string LecturerName, string DepartmentCode, int Score,
+    int DepartmentPoints, int ExperiencePoints, int AvailabilityPoints, int CapacityPoints,
+    int PastSemesters, int CurrentWeeklyHours, int MaxWeeklyHours, int FreeWeeklyHours,
+    bool OverLimit, string Reason, string? Warning);
