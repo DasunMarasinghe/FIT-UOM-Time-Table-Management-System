@@ -1,0 +1,306 @@
+/* Student pages: same card language as the administrator dashboard. */
+
+.student-page p,
+.student-page h2,
+.student-page h3,
+.student-page dl,
+.student-page dd {
+  margin: 0;
+}
+
+.student-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.student-card-title {
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.student-error {
+  padding: 12px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.student-page .student-empty {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.student-link {
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.student-link:hover {
+  text-decoration: underline;
+}
+
+.student-link:focus-visible,
+.student-week-buttons button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* ---------- Stat cards ---------- */
+
+.student-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.student-stat {
+  min-height: 106px;
+  padding: 12px 18px;
+}
+
+.student-stat-value {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 40px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.student-page .student-stat-label {
+  margin-top: 14px;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+/* ---------- Sections ---------- */
+
+.student-section {
+  margin-top: 24px;
+  padding: 18px 22px 22px;
+}
+
+.student-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.student-section > .student-card-title {
+  margin-bottom: 16px;
+}
+
+.student-notice p {
+  margin-top: 8px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.student-notice {
+  padding: 18px 22px;
+}
+
+/* ---------- Class table ---------- */
+
+.student-table-wrapper {
+  overflow-x: auto;
+}
+
+.student-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: #475569;
+  line-height: 20px;
+  text-align: left;
+}
+
+.student-table th {
+  height: 44px;
+  padding: 0 8px 0 12px;
+  background: #f1f5f9;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.student-table td {
+  height: 50px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 12px;
+}
+
+.student-table .student-subject {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.student-class-cancelled td {
+  color: #94a3b8;
+}
+
+.student-class-cancelled .student-subject {
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.student-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.student-status-scheduled {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.student-status-cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.student-status-moved {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+/* ---------- My batch ---------- */
+
+.student-details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.student-details dt {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.student-details dd {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+/* ---------- Timetable week ---------- */
+
+.student-week-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.student-week-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.student-week-buttons button {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.student-week-buttons button:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.student-week-buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.student-page .student-day-title {
+  margin-bottom: 12px;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+/* ---------- Notifications ---------- */
+
+.student-notices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.student-notices li {
+  padding: 14px 0;
+  border-bottom: 1px solid #f1f5f9;
+  color: #475569;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.student-notices li:last-child {
+  border-bottom: 0;
+}
+
+.student-page .student-notice-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.student-page .student-notice-date {
+  margin-top: 4px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.student-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .student-stats,
+  .student-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .student-stats,
+  .student-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
