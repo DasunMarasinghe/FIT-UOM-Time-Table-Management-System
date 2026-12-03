@@ -129,3 +129,29 @@ public class AllocationRequestValidator : AbstractValidator<AllocationRequest>
             .WithMessage("Lecturer does not exist.");
     }
 }
+
+public class HallSuggestionQueryValidator : AbstractValidator<HallSuggestionQuery>
+{
+    public HallSuggestionQueryValidator(ApplicationDbContext db)
+    {
+        RuleFor(x => x.Date).NotNull().WithMessage("Date is required, e.g. date=2027-01-11.");
+        RuleFor(x => x.Start).NotNull().WithMessage("Start is required, e.g. start=08:15.");
+        RuleFor(x => x.End).NotNull().WithMessage("End is required, e.g. end=10:15.");
+        RuleFor(x => x.End).GreaterThan(x => x.Start)
+            .When(x => x.Start.HasValue && x.End.HasValue)
+            .WithMessage("End time must be after start time.");
+        RuleFor(x => x.BatchId).NotNull().When(x => x.Students is null)
+            .WithMessage("Give a batch or a number of students.");
+        RuleFor(x => x.BatchId!.Value)
+            .MustAsync((id, ct) => db.Batches.AnyAsync(b => b.Id == id, ct))
+            .WithName("BatchId").WithMessage("Batch does not exist.")
+            .When(x => x.BatchId is not null);
+        RuleFor(x => x.Students).InclusiveBetween(1, 1000).When(x => x.Students is not null);
+        RuleFor(x => x.SessionType).IsInEnum();
+        RuleFor(x => x.Equipment)
+            .MustAsync(async (ids, ct) =>
+                await db.Equipment.CountAsync(e => ids.Contains(e.Id), ct) == ids.Distinct().Count())
+            .WithMessage("Some of the equipment does not exist.")
+            .When(x => x.Equipment.Count > 0);
+    }
+}

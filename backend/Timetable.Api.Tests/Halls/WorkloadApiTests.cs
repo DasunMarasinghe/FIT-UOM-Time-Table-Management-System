@@ -43,7 +43,7 @@ public class WorkloadApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     {
         ["offeringId"] = offeringId ?? s.It2101,
         ["lecturerId"] = lecturerId,
-        ["hallId"] = Guid.NewGuid(),
+        ["hallId"] = s.NextHall(),
         ["dayOfWeek"] = day,
         ["startTime"] = "08:15:00",
         ["endTime"] = "10:15:00",
@@ -52,6 +52,13 @@ public class WorkloadApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         ["isOnline"] = false,
         ["groupNumber"] = null,
     };
+
+    /// <summary>Sessions need the lecturer to be allocated to the offering.</summary>
+    private Task AllocateAsync(Guid offeringId, Guid lecturerId, int hours = 2) => factory.WithDbAsync(async db =>
+    {
+        db.Add(new Allocation { OfferingId = offeringId, LecturerId = lecturerId, WeeklyHours = hours });
+        await db.SaveChangesAsync();
+    });
 
     private async Task<Guid> CreateSessionAsync(Scenario s, Guid lecturerId)
     {
@@ -89,6 +96,7 @@ public class WorkloadApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     {
         var s = await factory.CreateScenarioAsync();
         var lecturer = await NewLecturerAsync(maxHours: 10);
+        await AllocateAsync(s.It2101, lecturer.Id);
         var sessionId = await CreateSessionAsync(s, lecturer.Id);
 
         var before = await WorkloadOfAsync(s, lecturer);
@@ -186,6 +194,8 @@ public class WorkloadApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     {
         var s = await factory.CreateScenarioAsync();
         var lecturer = await NewLecturerAsync(maxHours: 3);
+        await AllocateAsync(s.It2101, lecturer.Id);
+        await AllocateAsync(s.It2111, lecturer.Id);
         await CreateSessionAsync(s, lecturer.Id);
 
         var client = await factory.ClientAsync();
@@ -205,6 +215,7 @@ public class WorkloadApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         var s = await factory.CreateScenarioAsync();
         var busy = await NewLecturerAsync(maxHours: 12);
         var idle = await NewLecturerAsync(maxHours: 6);
+        await AllocateAsync(s.It2101, busy.Id);
         var sessionId = await CreateSessionAsync(s, busy.Id);
 
         Guid firstClass = default;
