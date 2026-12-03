@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Common.Errors;
 using Timetable.Api.Data;
 using Timetable.Application.Academic;
-using Timetable.Application.Halls;
 using Timetable.Application.Timetable;
 using Timetable.Domain.Timetable;
 
@@ -72,55 +71,6 @@ public sealed class EfAcademicCalendar(ApplicationDbContext db) : IAcademicCalen
 
         return TeachingCalendar.GetClassDates(
             semester.StartDate, semester.EndDate, periods, day, recurrence, onceDate);
-    }
-}
-
-/// <summary>
-/// TEMPORARY until Member 4's workload engine: a lecturer's booked hours in a week are the
-/// lengths of their classes that week, and the limit is lecturers.max_weekly_hours.
-/// </summary>
-public sealed class EfWorkloadReader(ApplicationDbContext db) : IWorkloadReader
-{
-    public async Task<IReadOnlyList<LecturerWeekLoad>> GetWeeklyLoadsAsync(
-        IReadOnlySet<Guid> lecturerIds,
-        IReadOnlySet<DateOnly> weekStarts,
-        IReadOnlySet<Guid> excludedOccurrenceIds,
-        CancellationToken cancellationToken = default)
-    {
-        if (lecturerIds.Count == 0 || weekStarts.Count == 0)
-        {
-            return [];
-        }
-
-        var ids = lecturerIds.ToList();
-        var excluded = excludedOccurrenceIds.ToList();
-        var first = weekStarts.Min();
-        var last = weekStarts.Max().AddDays(7);
-
-        var maximums = await db.Lecturers.AsNoTracking()
-            .Where(l => ids.Contains(l.Id))
-            .ToDictionaryAsync(l => l.Id, l => l.MaxWeeklyHours, cancellationToken);
-
-        var classes = await TimetableQueries.LiveOccurrences(db)
-            .Where(o => ids.Contains(o.LecturerId) &&
-                        o.Status != OccurrenceStatus.Cancelled &&
-                        !excluded.Contains(o.Id) &&
-                        o.Date >= first && o.Date < last)
-            .Select(o => new { o.LecturerId, o.Date, o.StartsAt, o.EndsAt })
-            .ToListAsync(cancellationToken);
-
-        var booked = classes
-            .GroupBy(c => (c.LecturerId, Week: SriLankaTime.WeekStart(c.Date)))
-            .ToDictionary(g => g.Key, g => TimeSpan.FromTicks(g.Sum(c => (c.EndsAt - c.StartsAt).Ticks)));
-
-        return (from lecturer in lecturerIds
-                from week in weekStarts
-                select new LecturerWeekLoad(
-                    lecturer,
-                    week,
-                    booked.GetValueOrDefault((lecturer, week)),
-                    TimeSpan.FromHours(maximums.GetValueOrDefault(lecturer, int.MaxValue / 3600))))
-            .ToList();
     }
 }
 
