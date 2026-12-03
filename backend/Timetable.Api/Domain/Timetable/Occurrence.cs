@@ -1,5 +1,6 @@
 using Timetable.Api.Domain.Academic;
 using Timetable.Api.Domain.Common;
+using Timetable.Api.Domain.Halls;
 using Timetable.Domain.Timetable;
 
 namespace Timetable.Api.Domain.Timetable;
@@ -22,7 +23,6 @@ public class Occurrence : BaseEntity
     /// <summary>UTC.</summary>
     public DateTimeOffset EndsAt { get; set; }
 
-    /// <summary>TEMPORARY: no foreign key until Member 4's halls table exists.</summary>
     public Guid HallId { get; set; }
 
     public Guid LecturerId { get; set; }
@@ -36,5 +36,6 @@ public class Occurrence : BaseEntity
 
     public Session Session { get; set; } = null!;
     public Lecturer Lecturer { get; set; } = null!;
+    public Hall Hall { get; set; } = null!;
     public Batch Batch { get; set; } = null!;
 }

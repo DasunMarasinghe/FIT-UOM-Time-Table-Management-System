@@ -215,7 +215,7 @@ public class HallsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
     [Fact]
     public async Task Coordinator_allocates_a_lecturer_once_per_offering()
     {
-        var s = await factory.CreateScenarioAsync();
+        var s = await factory.CreateScenarioAsync(allocate: false);
         var (coordinator, _) = await UserAsync(Roles.Coordinator);
         var (student, _) = await UserAsync(Roles.Student);
         var body = new { offeringId = s.It2101, lecturerId = s.LecturerA, weeklyHours = 3, role = "MAIN" };

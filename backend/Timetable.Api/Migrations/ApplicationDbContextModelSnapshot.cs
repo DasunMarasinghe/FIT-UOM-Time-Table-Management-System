@@ -1647,6 +1647,12 @@ namespace Timetable.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Timetable.Api.Domain.Halls.Hall", "Hall")
+                        .WithMany()
+                        .HasForeignKey("HallId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Timetable.Api.Domain.Academic.Lecturer", "Lecturer")
                         .WithMany()
                         .HasForeignKey("LecturerId")
@@ -1661,6 +1667,8 @@ namespace Timetable.Api.Migrations
 
                     b.Navigation("Batch");
 
+                    b.Navigation("Hall");
+
                     b.Navigation("Lecturer");
 
                     b.Navigation("Session");
@@ -1668,6 +1676,12 @@ namespace Timetable.Api.Migrations
 
             modelBuilder.Entity("Timetable.Api.Domain.Timetable.Session", b =>
                 {
+                    b.HasOne("Timetable.Api.Domain.Halls.Hall", "Hall")
+                        .WithMany()
+                        .HasForeignKey("HallId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Timetable.Api.Domain.Academic.Lecturer", "Lecturer")
                         .WithMany()
                         .HasForeignKey("LecturerId")
@@ -1679,6 +1693,8 @@ namespace Timetable.Api.Migrations
                         .HasForeignKey("OfferingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Hall");
 
                     b.Navigation("Lecturer");
 

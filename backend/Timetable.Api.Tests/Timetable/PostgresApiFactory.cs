@@ -9,6 +9,7 @@ using Testcontainers.PostgreSql;
 using Timetable.Api.Data;
 using Timetable.Api.Data.Seed;
 using Timetable.Api.Domain.Academic;
+using Timetable.Api.Domain.Halls;
 using Timetable.Api.Dtos.Auth;
 using Timetable.Api.Models;
 
@@ -58,6 +59,11 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         using (var scope = Services.CreateScope())
         {
+            await scope.ServiceProvider.GetRequiredService<HallsSeeder>().SeedAsync();
+        }
+
+        using (var scope = Services.CreateScope())
+        {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var student = new ApplicationUser { UserName = StudentEmail, Email = StudentEmail, FullName = "Test Student" };
             await users.CreateAsync(student, StudentPassword);
@@ -87,7 +93,8 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// each other and results don't depend on today's date. It runs 10 weeks from a Monday,
     /// with a holiday on its second Monday and a break in week 6.
     /// </summary>
-    public async Task<Scenario> CreateScenarioAsync()
+    /// <param name="allocate">False for tests that create allocations themselves.</param>
+    public async Task<Scenario> CreateScenarioAsync(bool allocate = true)
     {
         var year = Interlocked.Increment(ref _nextYear);
         var start = new DateOnly(year, 3, 1);
@@ -127,14 +134,44 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         var it2111 = Offer("IN2111", "IT:2024");
         var itm2101 = Offer("IN2101", "ITM:2024");
 
+        // Sessions need an allocated lecturer: Dr. Perera teaches every offering here, and
+        // Dr. Wijesinghe and Mr. Silva assist. Ms. Herath is left unallocated on purpose.
+        var allocations =
+            from offering in new[] { it2101, it2111, itm2101 }
+            from lecturer in new[] { ("Nadeesha Perera", AllocationRole.Main),
+                                     ("Kasun Wijesinghe", AllocationRole.Assistant),
+                                     ("Tharindu Silva", AllocationRole.Assistant) }
+            select new Allocation
+            {
+                Offering = offering,
+                LecturerId = SeedIds.For($"lecturer:{lecturer.Item1}"),
+                WeeklyHours = 2,
+                Role = lecturer.Item2,
+            };
+
+        // Big halls with no opening-hours limits, so tests see no hall warnings unless they add some.
+        var building = new Building { Name = $"Test Building {year}" };
+        var halls = Enumerable.Range(1, 8)
+            .Select(n => new Hall
+            {
+                Name = $"Test Hall {year}-{n}", Capacity = 200,
+                HallType = HallType.LectureHall, Building = building,
+            })
+            .ToList();
+
         db.AddRange(semester, holiday, breakWeek, it2101, it2111, itm2101);
+        if (allocate) db.AddRange(allocations);
+        db.AddRange(halls);
         await db.SaveChangesAsync();
 
         return new Scenario(
             semester.Id, start, it2101.Id, it2111.Id, itm2101.Id,
             SeedIds.For("batch:IT:2024"),
             SeedIds.For("lecturer:Nadeesha Perera"),
-            SeedIds.For("lecturer:Kasun Wijesinghe"));
+            SeedIds.For("lecturer:Kasun Wijesinghe"))
+        {
+            Halls = halls.Select(h => h.Id).ToList()
+        };
     }
 
     public async Task WithDbAsync(Func<ApplicationDbContext, Task> action)
@@ -159,4 +196,19 @@ public record Scenario(
     Guid Itm2101,
     Guid ItBatch2024,
     Guid LecturerA,
-    Guid LecturerB);
+    Guid LecturerB)
+{
+    /// <summary>Eight 200-seat test halls of this scenario.</summary>
+    public IReadOnlyList<Guid> Halls { get; init; } = [];
+
+    /// <summary>Allocated as an assistant to every offering of the scenario.</summary>
+    public Guid LecturerC { get; } = SeedIds.For("lecturer:Tharindu Silva");
+
+    /// <summary>Not allocated to any offering of the scenario.</summary>
+    public Guid Unallocated { get; } = SeedIds.For("lecturer:Dilini Herath");
+
+    private int _nextHall;
+
+    /// <summary>A different test hall on each call, so tests do not clash by accident.</summary>
+    public Guid NextHall() => Halls[Interlocked.Increment(ref _nextHall) % Halls.Count];
+}

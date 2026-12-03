@@ -64,14 +64,6 @@ public sealed class HallResourceFacts(ApplicationDbContext db) : IResourceFacts
                     .Select(m => new MaintenancePeriod(m.StartsAt, m.EndsAt, m.Reason))
                     .ToList()));
 
-        // Sessions do not yet have to point at a real hall, so an unknown id gets a stand-in
-        // with no limits.
-        // TODO(Member 3): once sessions.hall_id is a foreign key to halls, remove this.
-        foreach (var id in ids.Where(id => !facts.ContainsKey(id)))
-        {
-            facts[id] = new HallFacts($"Hall {id.ToString()[..8]}", int.MaxValue, new HashSet<Guid>(), [], []);
-        }
-
         return facts;
     }
 

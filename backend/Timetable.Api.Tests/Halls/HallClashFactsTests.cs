@@ -158,6 +158,8 @@ public class HallClashFactsTests(PostgresApiFactory factory) : IClassFixture<Pos
                 EndTime = new TimeOnly(9, 0),
                 Available = false,
             });
+            // Sessions need the lecturer to be allocated to the offering.
+            db.Allocations.Add(new Allocation { OfferingId = s.It2101, LecturerId = lecturer.Id, WeeklyHours = 2 });
             await db.SaveChangesAsync();
         });
 
@@ -217,10 +219,9 @@ public class HallClashFactsTests(PostgresApiFactory factory) : IClassFixture<Pos
             await db.SaveChangesAsync();
         });
 
-        var unknown = Guid.NewGuid();
         using var scope = factory.Services.CreateScope();
         var facts = await scope.ServiceProvider.GetRequiredService<IResourceFacts>().GetAsync(
-            new HashSet<Guid> { hall.Id, unknown },
+            new HashSet<Guid> { hall.Id },
             new HashSet<Guid> { SeedIds.For("lecturer:Nadeesha Perera") },
             At(day, 8),
             At(day, 18));
@@ -231,10 +232,6 @@ public class HallClashFactsTests(PostgresApiFactory factory) : IClassFixture<Pos
         Assert.Equal(working.Id, Assert.Single(real.EquipmentIds));
         Assert.Equal("Inside the window", Assert.Single(real.Maintenance).Reason);
         Assert.Equal(DayOfWeek.Monday, Assert.Single(real.Availability).Day);
-
-        // An id with no hall record gets a stand-in with no limits.
-        Assert.Equal(int.MaxValue, facts.Halls[unknown].Capacity);
-        Assert.StartsWith("Hall ", facts.Halls[unknown].Name);
 
         Assert.Equal("Dr. Nadeesha Perera", Assert.Single(facts.Lecturers.Values).Name);
     }
