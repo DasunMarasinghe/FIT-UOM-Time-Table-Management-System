@@ -13,40 +13,8 @@ public class HallMatcherTests
     private static readonly Guid Batch = Guid.NewGuid();
     private static readonly Guid Projector = Guid.NewGuid();
 
-    private readonly World _world = new();
+    private readonly FakeHallWorld _world = new();
 
-    /// <summary>The halls and classes of one test.</summary>
-    private sealed class World : IHallCatalog, IResourceFacts, IOccurrenceReader
-    {
-        private readonly List<CatalogHall> _halls = [];
-        private readonly Dictionary<Guid, HallFacts> _facts = [];
-        public List<ScheduledClass> Classes { get; } = [];
-
-        public Guid Add(
-            string name, int capacity, bool lab = false, Guid? building = null, Guid[]? equipment = null,
-            AvailabilityWindow[]? open = null, MaintenancePeriod[]? maintenance = null)
-        {
-            var id = Guid.NewGuid();
-            _halls.Add(new CatalogHall(id, building ?? Main, "Building", lab));
-            _facts[id] = new HallFacts(
-                name, capacity, (equipment ?? []).ToHashSet(), open ?? [], maintenance ?? []);
-            return id;
-        }
-
-        public Task<IReadOnlyList<CatalogHall>> GetHallsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<CatalogHall>>(_halls);
-
-        public Task<ResourceFacts> GetAsync(
-            IReadOnlySet<Guid> hallIds, IReadOnlySet<Guid> lecturerIds,
-            DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new ResourceFacts(_facts, new Dictionary<Guid, LecturerFacts>()));
-
-        public Task<IReadOnlyList<ScheduledClass>> GetScheduledAsync(
-            ScheduledClassQuery query, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<ScheduledClass>>(Classes
-                .Where(c => c.StartsAt < query.To && c.EndsAt > query.From)
-                .ToList());
-    }
 
     private static TimeRange At(string start, string end, DateOnly? date = null) => new(
         SriLankaTime.ToUtc(date ?? Monday, TimeOnly.Parse(start)),

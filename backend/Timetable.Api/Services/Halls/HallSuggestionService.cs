@@ -33,11 +33,11 @@ public sealed class HallSuggestionService(ApplicationDbContext db, IHallMatcher 
             ExcludedOccurrenceIds = query.ExcludeOccurrenceId is { } moving ? [moving] : []
         }, ct);
 
-        return matches
-            .Select(m => new HallSuggestionDto(
-                m.HallId, m.Name, m.BuildingId, m.BuildingName,
-                m.IsComputerLab ? HallType.ComputerLab : HallType.LectureHall,
-                m.Capacity, m.SpareSeats, m.SameBuildingAsPreviousClass, m.BookingsThatDay))
-            .ToList();
+        return matches.Select(ToDto).ToList();
     }
+
+    public static HallSuggestionDto ToDto(HallMatch m) => new(
+        m.HallId, m.Name, m.BuildingId, m.BuildingName,
+        m.IsComputerLab ? HallType.ComputerLab : HallType.LectureHall,
+        m.Capacity, m.SpareSeats, m.SameBuildingAsPreviousClass, m.BookingsThatDay);
 }
