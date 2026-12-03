@@ -297,3 +297,17 @@ public class LecturerAvailabilityController(
         Guid lecturerId, LecturerAvailabilityRequest request, CancellationToken ct) =>
         service.ReplaceAsync(lecturerId, request, ct);
 }
+
+/// <summary>Who could teach an offering, best first: for Coordinator and Admin.</summary>
+[ApiController]
+[Authorize(Roles = HallsRoles.AllocationWriters)]
+[Route("api/v1/offerings/{offeringId:guid}/lecturer-suggestions")]
+[Produces("application/json")]
+public class LecturerSuggestionsController(LecturerSuggestionService service) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IReadOnlyList<LecturerSuggestionDto>> Get(Guid offeringId, CancellationToken ct) =>
+        service.GetAsync(offeringId, ct);
+}

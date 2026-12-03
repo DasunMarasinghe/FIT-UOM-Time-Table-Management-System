@@ -141,6 +141,7 @@ builder.Services.AddScoped<HallDetailsService>();
 builder.Services.AddScoped<MaintenanceService>();
 builder.Services.AddScoped<AllocationService>();
 builder.Services.AddScoped<LecturerAvailabilityService>();
+builder.Services.AddScoped<LecturerSuggestionService>();
 builder.Services.AddScoped<HallsSeeder>();
 
 var app = builder.Build();
