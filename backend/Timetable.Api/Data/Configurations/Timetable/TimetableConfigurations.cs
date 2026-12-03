@@ -20,6 +20,8 @@ public class SessionConfiguration : IEntityTypeConfiguration<Session>
             .HasForeignKey(x => x.OfferingId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Lecturer).WithMany()
             .HasForeignKey(x => x.LecturerId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Hall).WithMany()
+            .HasForeignKey(x => x.HallId).OnDelete(DeleteBehavior.Restrict);
 
         b.ToTable(t =>
         {
@@ -44,6 +46,8 @@ public class OccurrenceConfiguration : IEntityTypeConfiguration<Occurrence>
             .HasForeignKey(x => x.LecturerId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Batch).WithMany()
             .HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Hall).WithMany()
+            .HasForeignKey(x => x.HallId).OnDelete(DeleteBehavior.Restrict);
 
         b.ToTable(t =>
         {

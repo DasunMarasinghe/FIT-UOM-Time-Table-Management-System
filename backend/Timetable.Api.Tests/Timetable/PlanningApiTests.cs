@@ -15,7 +15,7 @@ public class PlanningApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     {
         ["offeringId"] = offering ?? s.It2101,
         ["lecturerId"] = lecturer ?? s.LecturerA,
-        ["hallId"] = Guid.NewGuid(),
+        ["hallId"] = s.NextHall(),
         ["dayOfWeek"] = day,
         ["startTime"] = start,
         ["endTime"] = end,
@@ -92,6 +92,23 @@ public class PlanningApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
 
         Assert.NotEmpty(ok.EnumerateArray());
         Assert.All(ok.EnumerateArray(), x => Assert.Equal(1, x.GetProperty("dateCount").GetInt32()));
+    }
+
+    [Fact]
+    public async Task Free_slots_need_an_allocated_lecturer_and_a_real_hall()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+
+        var unallocated = await client.GetAsync(
+            $"/api/v1/free-slots?offeringId={s.It2101}&lecturerId={s.Unallocated}&minutes=120");
+        Assert.Equal(HttpStatusCode.BadRequest, unallocated.StatusCode);
+        Assert.Equal("LECTURER_NOT_ALLOCATED", (await Json(unallocated)).GetProperty("code").GetString());
+
+        var unknownHall = await client.GetAsync(SlotsUrl(s, extra: $"&hallId={Guid.NewGuid()}"));
+        Assert.Equal(HttpStatusCode.BadRequest, unknownHall.StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(SlotsUrl(s, extra: $"&hallId={s.NextHall()}"))).StatusCode);
     }
 
     [Theory]

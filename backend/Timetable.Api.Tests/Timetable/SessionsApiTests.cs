@@ -28,7 +28,7 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     {
         ["offeringId"] = offeringId ?? s.It2101,
         ["lecturerId"] = lecturerId ?? s.LecturerA,
-        ["hallId"] = hallId ?? Guid.NewGuid(),
+        ["hallId"] = hallId ?? s.NextHall(),
         ["dayOfWeek"] = day,
         ["startTime"] = start,
         ["endTime"] = end,
@@ -89,7 +89,7 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     {
         var s = await factory.CreateScenarioAsync();
         var client = await factory.ClientAsync();
-        var hall = Guid.NewGuid();
+        var hall = s.NextHall();
         await Created(await client.PostAsJsonAsync(Sessions, Body(s, hall)));
 
         var response = await client.PostAsJsonAsync(
@@ -97,7 +97,7 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
 
         var problem = await Problem(response, HttpStatusCode.Conflict, "HALL_CLASH");
         Assert.Equal(8, problem.GetProperty("clashes").GetArrayLength());
-        Assert.StartsWith("Hall ", problem.GetProperty("detail").GetString());
+        Assert.Matches(@"^Test Hall \d+-\d is booked for IN2101", problem.GetProperty("detail").GetString());
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         await Created(await client.PostAsJsonAsync(
             Sessions, Body(s, offeringId: s.It2111, lecturerId: s.LecturerB, type: "LAB", group: 2)));
 
-        var wholeBatch = Body(s, offeringId: s.It2111, lecturerId: SeedLecturer("Tharindu Silva"));
+        var wholeBatch = Body(s, offeringId: s.It2111, lecturerId: s.LecturerC);
         await Problem(await client.PostAsJsonAsync(Sessions, wholeBatch), HttpStatusCode.Conflict, "BATCH_CLASH");
     }
 
@@ -162,7 +162,7 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     {
         var s = await factory.CreateScenarioAsync();
         var client = await factory.ClientAsync();
-        var hall = Guid.NewGuid();
+        var hall = s.NextHall();
         await Created(await client.PostAsJsonAsync(Sessions, Body(s, hall)));
 
         var check = await Json(await client.PostAsJsonAsync(
@@ -184,7 +184,7 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         var id = created.GetProperty("id").GetGuid();
         var classIds = await ClassIdsAsync(id);
 
-        var newHall = Guid.NewGuid();
+        var newHall = s.NextHall();
         var update = await client.PutAsJsonAsync($"{Sessions}/{id}", Body(s, newHall, start: "13:15:00", end: "15:15:00"));
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
 
@@ -209,6 +209,64 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         var response = await client.GetAsync("/api/v1/occurrences?from=2040-01-01&to=2040-03-15");
 
         await Problem(response, HttpStatusCode.BadRequest, "VALIDATION");
+    }
+
+    [Fact]
+    public async Task Sessions_and_classes_show_the_real_hall_name()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+        var hall = s.NextHall();
+
+        var created = await Created(await client.PostAsJsonAsync(Sessions, Body(s, hall)));
+        var hallName = created.GetProperty("session").GetProperty("hallName").GetString();
+        Assert.Matches(@"^Test Hall \d+-\d$", hallName);
+
+        var classes = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/v1/occurrences?from={s.FirstMonday:yyyy-MM-dd}&to={s.FirstMonday.AddDays(6):yyyy-MM-dd}&hallId={hall}");
+        Assert.Equal(hallName, Assert.Single(classes.EnumerateArray()).GetProperty("hallName").GetString());
+    }
+
+    [Fact]
+    public async Task A_hall_that_does_not_exist_is_refused()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+
+        var response = await client.PostAsJsonAsync(Sessions, Body(s, hallId: Guid.NewGuid()));
+
+        var problem = await Problem(response, HttpStatusCode.BadRequest, "VALIDATION");
+        Assert.Contains("Hall does not exist.", problem.GetProperty("errors").GetProperty("HallId")[0].GetString());
+    }
+
+    [Fact]
+    public async Task A_lecturer_must_be_allocated_to_the_offering()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+
+        foreach (var url in new[] { Sessions, $"{Sessions}/validate" })
+        {
+            var response = await client.PostAsJsonAsync(url, Body(s, lecturerId: s.Unallocated));
+            var problem = await Problem(response, HttpStatusCode.BadRequest, "LECTURER_NOT_ALLOCATED");
+            Assert.Equal("Ms. Dilini Herath is not allocated to IN2101 for IT 2024 Batch. Allocate them first.",
+                problem.GetProperty("detail").GetString());
+        }
+
+        // An ASSISTANT allocation is enough.
+        await Created(await client.PostAsJsonAsync(Sessions, Body(s, lecturerId: s.LecturerC)));
+    }
+
+    [Fact]
+    public async Task Moving_a_session_to_an_unallocated_lecturer_is_refused()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+        var id = (await Created(await client.PostAsJsonAsync(Sessions, Body(s)))).GetProperty("id").GetGuid();
+
+        var response = await client.PutAsJsonAsync($"{Sessions}/{id}", Body(s, lecturerId: s.Unallocated));
+
+        await Problem(response, HttpStatusCode.BadRequest, "LECTURER_NOT_ALLOCATED");
     }
 
     [Fact]
@@ -240,7 +298,7 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     {
         var s = await factory.CreateScenarioAsync();
         var client = await factory.ClientAsync();
-        var hall = Guid.NewGuid();
+        var hall = s.NextHall();
         var created = await Created(await client.PostAsJsonAsync(Sessions, Body(s, hall)));
         var sessionId = created.GetProperty("id").GetGuid();
 
@@ -250,7 +308,7 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
             Date = s.FirstMonday,
             StartsAt = SriLankaTime.ToUtc(s.FirstMonday, TimeOnly.Parse(start)),
             EndsAt = SriLankaTime.ToUtc(s.FirstMonday, TimeOnly.Parse(start)).AddHours(1),
-            HallId = hallId ?? Guid.NewGuid(),
+            HallId = hallId ?? s.NextHall(),
             LecturerId = lecturer ?? SeedLecturer("Dilini Herath"),
             BatchId = SeedBatch("AI:2024"),
             GroupNumber = group,
@@ -259,6 +317,14 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         await AssertExclusion("ex_occurrences_hall", Row(hallId: hall));
         await AssertExclusion("ex_occurrences_lecturer", Row(lecturer: s.LecturerA));
         await AssertExclusion("ex_occurrences_batch", WithBatch(Row(), s.ItBatch2024, group: 3));
+
+        // A class in a hall that does not exist is refused by the foreign key.
+        await factory.WithDbAsync(async db =>
+        {
+            db.Occurrences.Add(Row(hallId: Guid.NewGuid(), start: "17:30"));
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
+        });
 
         // A cancelled class does not hold its hall, and touching times do not overlap.
         await factory.WithDbAsync(async db =>
