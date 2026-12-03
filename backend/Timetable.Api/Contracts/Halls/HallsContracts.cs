@@ -1,6 +1,7 @@
 using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Academic;
 using Timetable.Api.Domain.Halls;
+using Timetable.Application.Halls.Workload;
 
 namespace Timetable.Api.Contracts.Halls;
 
@@ -110,3 +111,36 @@ public record LecturerSuggestionDto(
     int DepartmentPoints, int ExperiencePoints, int AvailabilityPoints, int CapacityPoints,
     int PastSemesters, int CurrentWeeklyHours, int MaxWeeklyHours, int FreeWeeklyHours,
     bool OverLimit, string Reason, string? Warning);
+
+// ---------- Workload: /workload and /workload/balance ----------
+public class WorkloadQuery : PageQuery
+{
+    /// <summary>Defaults to the ACTIVE semester.</summary>
+    public Guid? SemesterId { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public WorkloadStatus? Status { get; set; }
+}
+
+public class BalanceQuery
+{
+    /// <summary>Defaults to the ACTIVE semester.</summary>
+    public Guid? SemesterId { get; set; }
+    public Guid? DepartmentId { get; set; }
+}
+
+/// <param name="WeekStart">A Monday.</param>
+public record WorkloadWeekDto(DateOnly WeekStart, decimal Hours);
+
+/// <param name="PlannedWeeklyHours">From allocations.</param>
+/// <param name="AverageWeekHours">From dated classes, cancelled ones left out.</param>
+/// <param name="LoadPercent">The planned or average week, whichever is more, against the maximum.</param>
+/// <param name="Status">OVER above the maximum, NEAR from 90% of it, judged on the planned or busiest week.</param>
+public record LecturerWorkloadDto(
+    Guid LecturerId, string LecturerName, string DepartmentCode, int MaxWeeklyHours,
+    int PlannedWeeklyHours, decimal AverageWeekHours, decimal BusiestWeekHours, DateOnly? BusiestWeek,
+    int LoadPercent, WorkloadStatus Status, bool CanTakeMore, IReadOnlyList<WorkloadWeekDto> Weeks);
+
+/// <param name="GapPercent">Percentage points between the most and least loaded lecturer: lower is fairer.</param>
+public record DepartmentBalanceDto(
+    Guid DepartmentId, string DepartmentCode, string DepartmentName, int GapPercent, int CanTakeMoreCount,
+    IReadOnlyList<LecturerWorkloadDto> Lecturers);

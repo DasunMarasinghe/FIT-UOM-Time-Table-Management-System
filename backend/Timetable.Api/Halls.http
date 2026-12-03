@@ -122,3 +122,15 @@ Content-Type: application/json
 ### 8. Suggest lecturers for an offering (Coordinator or Admin), best first
 GET {{host}}/api/v1/offerings/{{offeringIN2111}}/lecturer-suggestions
 Authorization: Bearer {{token}}
+
+### 9. Workload (Coordinator or Admin). Without semesterId, the ACTIVE semester is used
+GET {{host}}/api/v1/workload?semesterId={{semester}}
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/workload?status=OVER
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/workload/balance
+Authorization: Bearer {{token}}

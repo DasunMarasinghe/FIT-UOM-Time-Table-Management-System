@@ -24,3 +24,8 @@ public static class HallsRoles
     /// <summary>Allocating lecturers to offerings, and viewing or editing any lecturer's availability.</summary>
     public const string AllocationWriters = Data.Roles.Admin + "," + Data.Roles.Coordinator;
 }
+
+/// <summary>400 SEMESTER_REQUIRED: no semester was given and none is ACTIVE.</summary>
+public sealed class SemesterRequiredException()
+    : ApiException(StatusCodes.Status400BadRequest, "SEMESTER_REQUIRED", "Semester required",
+        "No semester is ACTIVE. Say which one with ?semesterId=.");
