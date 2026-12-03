@@ -178,8 +178,18 @@ public class HallsController(HallService service, HallDetailsService details, Ha
 [Authorize]
 [Route("api/v1/maintenance")]
 [Produces("application/json")]
-public class MaintenanceController(MaintenanceService service, UserManager<ApplicationUser> users) : ControllerBase
+public class MaintenanceController(
+    MaintenanceService service,
+    MaintenanceImpactService impact,
+    UserManager<ApplicationUser> users) : ControllerBase
 {
+    /// <summary>Proposes a new hall for every class the closure affects. Changes nothing.</summary>
+    [HttpGet("{id:guid}/relocation-plan")]
+    [Authorize(Roles = HallsRoles.MaintenanceWriters)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<RelocationPlanDto> RelocationPlan(Guid id, CancellationToken ct) => impact.PlanAsync(id, ct);
+
     [HttpGet]
     public Task<PagedResult<MaintenanceDto>> List([FromQuery] MaintenanceQuery query, CancellationToken ct) =>
         service.ListAsync(query, ct);

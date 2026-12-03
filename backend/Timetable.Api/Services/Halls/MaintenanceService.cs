@@ -8,11 +8,11 @@ using Timetable.Api.Domain.Halls;
 namespace Timetable.Api.Services.Halls;
 
 /// <summary>
-/// Periods when a hall cannot be used. Finding and moving the classes a closure affects is
-/// Member 4's step 6 (maintenance impact and bulk relocation).
+/// Periods when a hall cannot be used. One record comes back with the classes it affects; see
+/// <see cref="MaintenanceImpactService"/> for where they could go.
 /// </summary>
 // TODO(Member 1): a hall manager may only record maintenance for halls in their own building (CanManageHall).
-public class MaintenanceService(ApplicationDbContext db)
+public class MaintenanceService(ApplicationDbContext db, MaintenanceImpactService impact)
 {
     private IQueryable<MaintenanceDto> Query(IQueryable<HallMaintenance> rows) =>
         rows.Select(m => new MaintenanceDto(
@@ -40,9 +40,16 @@ public class MaintenanceService(ApplicationDbContext db)
         return Query(q.OrderByDescending(m => m.StartsAt)).ToPagedAsync(query, ct);
     }
 
-    public async Task<MaintenanceDto> GetAsync(Guid id, CancellationToken ct) =>
-        await Query(db.HallMaintenance.AsNoTracking().Where(m => m.Id == id)).FirstOrDefaultAsync(ct)
-        ?? throw new NotFoundException("Maintenance", id);
+    public async Task<MaintenanceDto> GetAsync(Guid id, CancellationToken ct)
+    {
+        var record = await Query(db.HallMaintenance.AsNoTracking().Where(m => m.Id == id)).FirstOrDefaultAsync(ct)
+                     ?? throw new NotFoundException("Maintenance", id);
+
+        return record with
+        {
+            AffectedClasses = await impact.AffectedAsync(record.HallId, record.StartsAt, record.EndsAt, ct)
+        };
+    }
 
     public async Task<MaintenanceDto> CreateAsync(MaintenanceRequest request, string? userId, CancellationToken ct)
     {

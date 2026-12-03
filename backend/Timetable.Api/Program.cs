@@ -18,6 +18,7 @@ using Timetable.Api.Services.Academic;
 using Timetable.Api.Services.Notifications;
 using Timetable.Api.Services.Halls;
 using Timetable.Application.Halls.Matching;
+using Timetable.Application.Halls.Relocation;
 
 using Timetable.Api.Services.Timetable;
 
@@ -147,6 +148,8 @@ builder.Services.AddScoped<WorkloadService>();
 builder.Services.AddScoped<IHallCatalog, EfHallCatalog>();
 builder.Services.AddScoped<IHallMatcher, HallMatcher>();
 builder.Services.AddScoped<HallSuggestionService>();
+builder.Services.AddScoped<RelocationPlanner>();
+builder.Services.AddScoped<MaintenanceImpactService>();
 builder.Services.AddScoped<HallsSeeder>();
 
 var app = builder.Build();
