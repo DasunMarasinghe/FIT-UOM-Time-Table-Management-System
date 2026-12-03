@@ -134,7 +134,7 @@ public class LecturerSuggestionsApiTests(PostgresApiFactory factory) : IClassFix
                     Semester = older, SubjectId = s.Subject.Id,
                     BatchId = SeedIds.For("batch:IT:2024"), ExpectedStudents = 100,
                 },
-                LecturerId = veteran.Id, HallId = Guid.NewGuid(), DayOfWeek = DayOfWeek.Monday,
+                LecturerId = veteran.Id, HallId = SeedIds.For("hall:L1"), DayOfWeek = DayOfWeek.Monday,
                 StartTime = new TimeOnly(8, 15), EndTime = new TimeOnly(10, 15),
                 SessionType = SessionType.Lecture, Recurrence = Recurrence.Weekly,
             });

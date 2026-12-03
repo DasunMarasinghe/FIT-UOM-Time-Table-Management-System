@@ -73,9 +73,17 @@ public class EquipmentController(EquipmentService service)
 
 /// <summary>Halls, plus each hall's equipment and opening hours.</summary>
 [Route("api/v1/halls")]
-public class HallsController(HallService service, HallDetailsService details)
+public class HallsController(HallService service, HallDetailsService details, HallSuggestionService suggestions)
     : HallsCrudController<HallDto, HallRequest, HallQuery>(service)
 {
+    /// <summary>Free halls that fit a class, the best first.</summary>
+    [HttpGet("suggestions")]
+    [Authorize(Roles = HallsRoles.SuggestionReaders)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<IReadOnlyList<HallSuggestionDto>> Suggest([FromQuery] HallSuggestionQuery query, CancellationToken ct) =>
+        suggestions.FindAsync(query, ct);
+
     // ----- /halls/{hallId}/equipment -----
 
     [HttpGet("{hallId:guid}/equipment")]
@@ -170,8 +178,18 @@ public class HallsController(HallService service, HallDetailsService details)
 [Authorize]
 [Route("api/v1/maintenance")]
 [Produces("application/json")]
-public class MaintenanceController(MaintenanceService service, UserManager<ApplicationUser> users) : ControllerBase
+public class MaintenanceController(
+    MaintenanceService service,
+    MaintenanceImpactService impact,
+    UserManager<ApplicationUser> users) : ControllerBase
 {
+    /// <summary>Proposes a new hall for every class the closure affects. Changes nothing.</summary>
+    [HttpGet("{id:guid}/relocation-plan")]
+    [Authorize(Roles = HallsRoles.MaintenanceWriters)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<RelocationPlanDto> RelocationPlan(Guid id, CancellationToken ct) => impact.PlanAsync(id, ct);
+
     [HttpGet]
     public Task<PagedResult<MaintenanceDto>> List([FromQuery] MaintenanceQuery query, CancellationToken ct) =>
         service.ListAsync(query, ct);

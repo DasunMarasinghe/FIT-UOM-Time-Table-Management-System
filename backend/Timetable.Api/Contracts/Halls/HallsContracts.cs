@@ -2,6 +2,7 @@ using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Academic;
 using Timetable.Api.Domain.Halls;
 using Timetable.Application.Halls.Workload;
+using Timetable.Domain.Timetable;
 
 namespace Timetable.Api.Contracts.Halls;
 
@@ -60,7 +61,14 @@ public record MaintenanceRequest(Guid HallId, DateTimeOffset StartsAt, DateTimeO
 
 public record MaintenanceDto(
     Guid Id, Guid HallId, string HallName, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason,
-    string? RecordedBy, string? RecordedByName, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt) : IHasId;
+    string? RecordedBy, string? RecordedByName, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt) : IHasId
+{
+    /// <summary>
+    /// Upcoming classes in the hall during this period. Filled when one record is returned,
+    /// not in lists.
+    /// </summary>
+    public IReadOnlyList<AffectedClassDto>? AffectedClasses { get; init; }
+}
 
 public class MaintenanceQuery : PageQuery
 {
@@ -144,3 +152,52 @@ public record LecturerWorkloadDto(
 public record DepartmentBalanceDto(
     Guid DepartmentId, string DepartmentCode, string DepartmentName, int GapPercent, int CanTakeMoreCount,
     IReadOnlyList<LecturerWorkloadDto> Lecturers);
+
+// ---------- Best-fit hall matching: /halls/suggestions ----------
+public class HallSuggestionQuery
+{
+    /// <summary>The batch taking the class. Its size is used unless Students is given.</summary>
+    public Guid? BatchId { get; set; }
+
+    /// <summary>Seats needed, for example the size of a lab group.</summary>
+    public int? Students { get; set; }
+
+    /// <summary>The class date, and its start and end times, in Sri Lanka.</summary>
+    public DateOnly? Date { get; set; }
+    public TimeOnly? Start { get; set; }
+    public TimeOnly? End { get; set; }
+
+    public SessionType SessionType { get; set; } = SessionType.Lecture;
+
+    /// <summary>Equipment ids the hall must have in working order: ?equipment=id&amp;equipment=id.</summary>
+    public List<Guid> Equipment { get; set; } = [];
+
+    /// <summary>A class being moved, so it does not block a hall for itself.</summary>
+    public Guid? ExcludeOccurrenceId { get; set; }
+}
+
+public record HallSuggestionDto(
+    Guid HallId, string HallName, Guid BuildingId, string BuildingName, HallType HallType,
+    int Capacity, int SpareSeats, bool SameBuildingAsPreviousClass, int BookingsThatDay);
+
+// ---------- Maintenance impact: /maintenance/{id}/relocation-plan ----------
+/// <param name="Date">With the times, in Sri Lanka.</param>
+/// <param name="SeatsNeeded">The expected students; for a lab or tutorial group, at most the old hall's seats.</param>
+public record AffectedClassDto(
+    Guid OccurrenceId, DateOnly Date, TimeOnly StartTime, TimeOnly EndTime, string SubjectCode,
+    Guid BatchId, string BatchName, int? GroupNumber, Guid LecturerId, string LecturerName,
+    SessionType SessionType, bool IsOnline, int SeatsNeeded);
+
+public record AlternativeTimeDto(
+    DateOnly Date, TimeOnly StartTime, TimeOnly EndTime, HallSuggestionDto Hall, IReadOnlyList<string> Reasons);
+
+/// <param name="NewHall">A free hall at the same time; null when there is none.</param>
+/// <param name="Alternatives">Other times, only when there is no new hall.</param>
+/// <param name="Note">Says why there is no new hall.</param>
+public record RelocationDto(
+    AffectedClassDto Class, HallSuggestionDto? NewHall, IReadOnlyList<AlternativeTimeDto> Alternatives, string? Note);
+
+/// <summary>A proposal only: nothing in the timetable has changed.</summary>
+public record RelocationPlanDto(
+    Guid MaintenanceId, Guid HallId, string HallName, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason,
+    int AffectedCount, int PlacedCount, int UnplacedCount, IReadOnlyList<RelocationDto> Moves);
