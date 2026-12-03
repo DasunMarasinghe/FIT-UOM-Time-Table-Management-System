@@ -23,13 +23,13 @@ public static class TimetableModule
         services.AddScoped<FreeSlotService>();
         services.AddScoped<UnallocatedService>();
 
-        // TEMPORARY until Member 2's calendar engine and Member 4's workload engine.
-        // Those members replace these lines with their own implementations.
+        // TEMPORARY until Member 2's calendar engine.
+        // Member 2 replaces this line with their own implementation.
         services.AddScoped<IAcademicCalendar, EfAcademicCalendar>();
-        services.AddScoped<IWorkloadReader, EfWorkloadReader>();
 
-        // Member 4: real hall and lecturer data for the clash checker.
+        // Member 4: real hall, lecturer and weekly-hours data for the clash checker.
         services.AddScoped<IResourceFacts, HallResourceFacts>();
+        services.AddScoped<IWorkloadReader, HallWorkloadReader>();
 
         return services;
     }
