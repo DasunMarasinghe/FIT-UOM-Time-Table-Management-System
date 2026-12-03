@@ -134,3 +134,8 @@ Authorization: Bearer {{token}}
 ###
 GET {{host}}/api/v1/workload/balance
 Authorization: Bearer {{token}}
+
+### 10. Free halls for a class, best first (times are Sri Lanka time).
+### Give batchId or students; add &sessionType=LAB for labs and &equipment=<id> as needed.
+GET {{host}}/api/v1/halls/suggestions?date=2027-01-11&start=15:15&end=17:15&students=55
+Authorization: Bearer {{token}}

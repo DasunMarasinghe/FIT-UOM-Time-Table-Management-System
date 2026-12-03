@@ -232,7 +232,7 @@ public sealed class ClashService(
                 $"{hall.Name} lacks equipment required for {Describe(candidate)}.");
         }
 
-        if (IsClosed(candidate, hall.Availability))
+        if (OpeningHours.IsClosed(candidate.Time, hall.Availability))
         {
             Warn(ClashWarningType.HallClosed,
                 $"{hall.Name} is closed during {Describe(candidate)}.");
@@ -254,9 +254,9 @@ public sealed class ClashService(
         LecturerFacts lecturer,
         List<ClashWarning> warnings)
     {
-        var (start, end) = LocalTimes(candidate.Time);
+        var (start, end) = OpeningHours.LocalTimes(candidate.Time);
 
-        var unavailable = WindowsOn(candidate, lecturer.Availability)
+        var unavailable = OpeningHours.WindowsOn(candidate.Time, lecturer.Availability)
             .Any(w => !w.Available && w.Start < end && start < w.End);
 
         if (unavailable)
@@ -266,32 +266,6 @@ public sealed class ClashService(
                 candidate.Class,
                 $"{lecturer.Name} is marked unavailable during {Describe(candidate)}."));
         }
-    }
-
-    /// <summary>
-    /// Closed if the class overlaps an unavailable window, or the day has opening windows and
-    /// none contains the whole class. A day with no windows is open.
-    /// </summary>
-    private static bool IsClosed(Candidate candidate, IReadOnlyList<AvailabilityWindow> windows)
-    {
-        var (start, end) = LocalTimes(candidate.Time);
-        var today = WindowsOn(candidate, windows).ToList();
-        var open = today.Where(w => w.Available).ToList();
-
-        return today.Any(w => !w.Available && w.Start < end && start < w.End) ||
-               (open.Count > 0 && !open.Any(w => w.Start <= start && end <= w.End));
-    }
-
-    private static IEnumerable<AvailabilityWindow> WindowsOn(
-        Candidate candidate,
-        IReadOnlyList<AvailabilityWindow> windows)
-    {
-        var date = LocalDate(candidate.Time);
-
-        return windows.Where(w =>
-            w.Day == date.DayOfWeek &&
-            (w.EffectiveFrom is null || w.EffectiveFrom <= date) &&
-            (w.EffectiveTo is null || date <= w.EffectiveTo));
     }
 
     private async Task CheckWeeklyHoursAsync(
@@ -334,10 +308,6 @@ public sealed class ClashService(
 
     private static DateOnly LocalDate(TimeRange time) =>
         DateOnly.FromDateTime(SriLankaTime.ToLocal(time.Start));
-
-    private static (TimeOnly Start, TimeOnly End) LocalTimes(TimeRange time) =>
-        (TimeOnly.FromDateTime(SriLankaTime.ToLocal(time.Start)),
-         TimeOnly.FromDateTime(SriLankaTime.ToLocal(time.End)));
 
     private static string Describe(Candidate candidate) =>
         Describe(candidate.Class.SubjectCode, candidate.Time);

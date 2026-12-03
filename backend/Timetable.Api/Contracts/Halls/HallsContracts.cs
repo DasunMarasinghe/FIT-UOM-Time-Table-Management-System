@@ -2,6 +2,7 @@ using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Academic;
 using Timetable.Api.Domain.Halls;
 using Timetable.Application.Halls.Workload;
+using Timetable.Domain.Timetable;
 
 namespace Timetable.Api.Contracts.Halls;
 
@@ -144,3 +145,30 @@ public record LecturerWorkloadDto(
 public record DepartmentBalanceDto(
     Guid DepartmentId, string DepartmentCode, string DepartmentName, int GapPercent, int CanTakeMoreCount,
     IReadOnlyList<LecturerWorkloadDto> Lecturers);
+
+// ---------- Best-fit hall matching: /halls/suggestions ----------
+public class HallSuggestionQuery
+{
+    /// <summary>The batch taking the class. Its size is used unless Students is given.</summary>
+    public Guid? BatchId { get; set; }
+
+    /// <summary>Seats needed, for example the size of a lab group.</summary>
+    public int? Students { get; set; }
+
+    /// <summary>The class date, and its start and end times, in Sri Lanka.</summary>
+    public DateOnly? Date { get; set; }
+    public TimeOnly? Start { get; set; }
+    public TimeOnly? End { get; set; }
+
+    public SessionType SessionType { get; set; } = SessionType.Lecture;
+
+    /// <summary>Equipment ids the hall must have in working order: ?equipment=id&amp;equipment=id.</summary>
+    public List<Guid> Equipment { get; set; } = [];
+
+    /// <summary>A class being moved, so it does not block a hall for itself.</summary>
+    public Guid? ExcludeOccurrenceId { get; set; }
+}
+
+public record HallSuggestionDto(
+    Guid HallId, string HallName, Guid BuildingId, string BuildingName, HallType HallType,
+    int Capacity, int SpareSeats, bool SameBuildingAsPreviousClass, int BookingsThatDay);
