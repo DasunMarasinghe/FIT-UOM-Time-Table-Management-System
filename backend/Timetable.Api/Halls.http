@@ -134,3 +134,25 @@ Authorization: Bearer {{token}}
 ###
 GET {{host}}/api/v1/workload/balance
 Authorization: Bearer {{token}}
+
+### 10. Free halls for a class, best first (times are Sri Lanka time).
+### Give batchId or students; add &sessionType=LAB for labs and &equipment=<id> as needed.
+GET {{host}}/api/v1/halls/suggestions?date=2027-01-11&start=15:15&end=17:15&students=55
+Authorization: Bearer {{token}}
+
+### 11. A closure's affected classes and where they could go (a proposal: nothing changes)
+# @name closure
+POST {{host}}/api/v1/maintenance
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "hallId": "{{hallL1}}",
+  "startsAt": "2027-01-18T07:00:00+05:30",
+  "endsAt": "2027-01-29T19:30:00+05:30",
+  "reason": "Ceiling repair"
+}
+
+###
+GET {{host}}/api/v1/maintenance/{{closure.response.body.$.id}}/relocation-plan
+Authorization: Bearer {{token}}

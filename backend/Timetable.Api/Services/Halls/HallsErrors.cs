@@ -21,6 +21,9 @@ public static class HallsRoles
     public const string MaintenanceWriters =
         Data.Roles.Admin + "," + Data.Roles.HallManager + "," + Data.Roles.Coordinator;
 
+    /// <summary>Looking for a free hall.</summary>
+    public const string SuggestionReaders = MaintenanceWriters;
+
     /// <summary>Allocating lecturers to offerings, and viewing or editing any lecturer's availability.</summary>
     public const string AllocationWriters = Data.Roles.Admin + "," + Data.Roles.Coordinator;
 }
