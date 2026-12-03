@@ -908,6 +908,9 @@ namespace Timetable.Api.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text");
@@ -957,6 +960,8 @@ namespace Timetable.Api.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BatchId");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -1168,6 +1173,14 @@ namespace Timetable.Api.Migrations
                     b.Navigation("Lecturer");
 
                     b.Navigation("Offering");
+                });
+
+            modelBuilder.Entity("Timetable.Api.Models.ApplicationUser", b =>
+                {
+                    b.HasOne("Timetable.Api.Domain.Academic.Batch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Timetable.Api.Domain.Academic.Batch", b =>

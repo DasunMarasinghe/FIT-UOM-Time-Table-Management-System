@@ -130,6 +130,7 @@ builder.Services.AddScoped<INotificationService>(sp => sp.GetRequiredService<Not
 
 // Timetable module (Member 3): sessions, dated classes and clash checks
 builder.Services.AddTimetableModule();
+builder.Services.AddScoped<StudentTimetableSeeder>();
 
 var app = builder.Build();
 
@@ -140,11 +141,13 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 
-    // Development only: apply migrations, then seed roles + test admin user, then academic data.
+    // Development only: apply migrations, then academic data, then roles + test users
+    // (the test student is placed in a seeded batch), then that batch's sample timetable.
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
-    await DbSeeder.SeedAsync(app.Services);
     await scope.ServiceProvider.GetRequiredService<AcademicSeeder>().SeedAsync();
+    await DbSeeder.SeedAsync(app.Services);
+    await scope.ServiceProvider.GetRequiredService<StudentTimetableSeeder>().SeedAsync();
 }
 
 app.UseHttpsRedirection();
