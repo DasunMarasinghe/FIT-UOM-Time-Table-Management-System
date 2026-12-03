@@ -16,6 +16,7 @@ using Timetable.Api.Models;
 using Timetable.Api.Services;
 using Timetable.Api.Services.Academic;
 using Timetable.Api.Services.Notifications;
+using Timetable.Api.Services.Halls;
 
 using Timetable.Api.Services.Timetable;
 
@@ -132,6 +133,16 @@ builder.Services.AddScoped<INotificationService>(sp => sp.GetRequiredService<Not
 builder.Services.AddTimetableModule();
 builder.Services.AddScoped<StudentTimetableSeeder>();
 
+// Halls and allocation module (Member 4)
+builder.Services.AddScoped<BuildingService>();
+builder.Services.AddScoped<HallService>();
+builder.Services.AddScoped<EquipmentService>();
+builder.Services.AddScoped<HallDetailsService>();
+builder.Services.AddScoped<MaintenanceService>();
+builder.Services.AddScoped<AllocationService>();
+builder.Services.AddScoped<LecturerAvailabilityService>();
+builder.Services.AddScoped<HallsSeeder>();
+
 var app = builder.Build();
 
 // HTTP pipeline
@@ -147,6 +158,7 @@ if (app.Environment.IsDevelopment())
     await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<AcademicSeeder>().SeedAsync();
     await DbSeeder.SeedAsync(app.Services);
+    await scope.ServiceProvider.GetRequiredService<HallsSeeder>().SeedAsync();
     await scope.ServiceProvider.GetRequiredService<StudentTimetableSeeder>().SeedAsync();
 }
 

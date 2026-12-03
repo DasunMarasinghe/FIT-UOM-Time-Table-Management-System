@@ -49,7 +49,11 @@ public class LecturerService(ApplicationDbContext db)
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         var entity = await db.Lecturers.FindAsync([id], ct) ?? throw new NotFoundException("Lecturer", id);
-        // When Member 4's allocations exist, block the delete here if the lecturer still has allocations.
+        DeleteGuard.ThrowIfInUse(entity.FullName,
+            (await db.Allocations.CountAsync(a => a.LecturerId == id, ct), "allocation", "allocations"),
+            (await db.Sessions.CountAsync(s => s.LecturerId == id, ct), "class session", "class sessions"),
+            (await db.LecturerAvailability.CountAsync(a => a.LecturerId == id, ct), "availability window", "availability windows"));
+
         db.Lecturers.Remove(entity);
         await db.SaveChangesAsync(ct);
     }

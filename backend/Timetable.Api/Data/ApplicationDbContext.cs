@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Timetable.Api.Data.Conventions;
 using Timetable.Api.Domain.Academic;
 using Timetable.Api.Domain.Common;
+using Timetable.Api.Domain.Halls;
 using Timetable.Api.Domain.Notifications;
 
 using Timetable.Api.Domain.Timetable;
@@ -52,6 +53,16 @@ public class ApplicationDbContext
     // Member 3: timetable
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Occurrence> Occurrences => Set<Occurrence>();
+
+    // Member 4: halls and lecturer allocation
+    public DbSet<Building> Buildings => Set<Building>();
+    public DbSet<Hall> Halls => Set<Hall>();
+    public DbSet<Equipment> Equipment => Set<Equipment>();
+    public DbSet<HallEquipment> HallEquipment => Set<HallEquipment>();
+    public DbSet<HallAvailability> HallAvailability => Set<HallAvailability>();
+    public DbSet<HallMaintenance> HallMaintenance => Set<HallMaintenance>();
+    public DbSet<LecturerAvailability> LecturerAvailability => Set<LecturerAvailability>();
+    public DbSet<Allocation> Allocations => Set<Allocation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
