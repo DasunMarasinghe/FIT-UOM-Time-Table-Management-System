@@ -1,5 +1,6 @@
 using Timetable.Api.Domain.Academic;
 using Timetable.Api.Domain.Common;
+using Timetable.Api.Domain.Halls;
 using Timetable.Domain.Timetable;
 
 namespace Timetable.Api.Domain.Timetable;
@@ -15,7 +16,6 @@ public class Session : BaseEntity
     /// <summary>TEMPORARY: replaced by allocation_id when Member 4's allocations exist.</summary>
     public Guid LecturerId { get; set; }
 
-    /// <summary>TEMPORARY: no foreign key until Member 4's halls table exists.</summary>
     public Guid HallId { get; set; }
 
     public DayOfWeek DayOfWeek { get; set; }
@@ -35,5 +35,6 @@ public class Session : BaseEntity
 
     public Offering Offering { get; set; } = null!;
     public Lecturer Lecturer { get; set; } = null!;
+    public Hall Hall { get; set; } = null!;
     public ICollection<Occurrence> Occurrences { get; set; } = [];
 }

@@ -16,7 +16,9 @@ public class SessionRequestValidator : AbstractValidator<SessionRequest>
         RuleFor(x => x.LecturerId).NotEmpty()
             .MustAsync((id, ct) => db.Lecturers.AnyAsync(l => l.Id == id, ct))
             .WithMessage("Lecturer does not exist.");
-        RuleFor(x => x.HallId).NotEmpty();
+        RuleFor(x => x.HallId).NotEmpty()
+            .MustAsync((id, ct) => db.Halls.AnyAsync(h => h.Id == id, ct))
+            .WithMessage("Hall does not exist.");
         RuleFor(x => x.DayOfWeek).IsInEnum();
         RuleFor(x => x.SessionType).IsInEnum();
         RuleFor(x => x.Recurrence).IsInEnum();
@@ -70,6 +72,10 @@ public class FreeSlotQueryValidator : AbstractValidator<FreeSlotQuery>
         RuleFor(x => x.GroupNumber).InclusiveBetween(1, Session.MaxGroupNumber)
             .When(x => x.GroupNumber is not null);
         RuleFor(x => x.Limit).InclusiveBetween(1, 50);
+        RuleFor(x => x.HallId!.Value)
+            .MustAsync((id, ct) => db.Halls.AnyAsync(h => h.Id == id, ct))
+            .WithName("HallId").WithMessage("Hall does not exist.")
+            .When(x => x.HallId is not null);
 
         When(x => x.Recurrence == Recurrence.Once, () =>
         {

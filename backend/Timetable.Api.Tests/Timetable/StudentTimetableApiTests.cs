@@ -8,11 +8,11 @@ namespace Timetable.Api.Tests.Timetable;
 /// <summary>A student only ever sees their own batch's classes. Needs Docker Desktop running.</summary>
 public class StudentTimetableApiTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>
 {
-    private static Dictionary<string, object?> Weekly(Guid offeringId, Guid lecturerId, string day) => new()
+    private static Dictionary<string, object?> Weekly(Guid offeringId, Guid lecturerId, string day, Guid hallId) => new()
     {
         ["offeringId"] = offeringId,
         ["lecturerId"] = lecturerId,
-        ["hallId"] = Guid.NewGuid(),
+        ["hallId"] = hallId,
         ["dayOfWeek"] = day,
         ["startTime"] = "08:15:00",
         ["endTime"] = "10:15:00",
@@ -27,8 +27,8 @@ public class StudentTimetableApiTests(PostgresApiFactory factory) : IClassFixtur
         var admin = await factory.ClientAsync();
 
         // One IT 2024 class on Monday, one ITM 2024 class on Tuesday.
-        var it = await admin.PostAsJsonAsync("/api/v1/sessions", Weekly(s.It2101, s.LecturerA, "MONDAY"));
-        var itm = await admin.PostAsJsonAsync("/api/v1/sessions", Weekly(s.Itm2101, s.LecturerB, "TUESDAY"));
+        var it = await admin.PostAsJsonAsync("/api/v1/sessions", Weekly(s.It2101, s.LecturerA, "MONDAY", s.NextHall()));
+        var itm = await admin.PostAsJsonAsync("/api/v1/sessions", Weekly(s.Itm2101, s.LecturerB, "TUESDAY", s.NextHall()));
         Assert.Equal(HttpStatusCode.Created, it.StatusCode);
         Assert.Equal(HttpStatusCode.Created, itm.StatusCode);
 

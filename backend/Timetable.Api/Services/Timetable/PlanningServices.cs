@@ -26,6 +26,8 @@ public sealed class FreeSlotService(ApplicationDbContext db, FreeSlotFinder find
                 "Semester is closed", "The timetable of a CLOSED semester cannot change.");
         }
 
+        await TimetableGuards.EnsureAllocatedAsync(db, query.OfferingId, query.LecturerId, ct);
+
         var slots = await finder.FindAsync(new FreeSlotRequest
         {
             SemesterId = offering.SemesterId,
