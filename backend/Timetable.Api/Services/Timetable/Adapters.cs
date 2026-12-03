@@ -76,38 +76,6 @@ public sealed class EfAcademicCalendar(ApplicationDbContext db) : IAcademicCalen
 }
 
 /// <summary>
-/// TEMPORARY until Member 4's halls exist: every hall is open, has no size limit and is
-/// named from its id. Lecturer names are real; lecturer availability is not known yet.
-/// </summary>
-public sealed class PlaceholderResourceFacts(ApplicationDbContext db) : IResourceFacts
-{
-    public async Task<ResourceFacts> GetAsync(
-        IReadOnlySet<Guid> hallIds,
-        IReadOnlySet<Guid> lecturerIds,
-        DateTimeOffset from,
-        DateTimeOffset to,
-        CancellationToken cancellationToken = default)
-    {
-        var ids = lecturerIds.ToList();
-        var names = await db.Lecturers.AsNoTracking()
-            .Where(l => ids.Contains(l.Id))
-            .ToDictionaryAsync(l => l.Id, l => (l.Title + " " + l.FullName).Trim(), cancellationToken);
-
-        var halls = hallIds.ToDictionary(
-            id => id,
-            id => new HallFacts(PlaceholderHallName(id), int.MaxValue, new HashSet<Guid>(), [], []));
-
-        var lecturers = lecturerIds.ToDictionary(
-            id => id,
-            id => new LecturerFacts(names.GetValueOrDefault(id, "The lecturer"), []));
-
-        return new ResourceFacts(halls, lecturers);
-    }
-
-    public static string PlaceholderHallName(Guid hallId) => $"Hall {hallId.ToString()[..8]}";
-}
-
-/// <summary>
 /// TEMPORARY until Member 4's workload engine: a lecturer's booked hours in a week are the
 /// lengths of their classes that week, and the limit is lecturers.max_weekly_hours.
 /// </summary>
