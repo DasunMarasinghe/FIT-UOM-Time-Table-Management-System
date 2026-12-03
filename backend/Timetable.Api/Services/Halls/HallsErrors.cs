@@ -1,0 +1,26 @@
+using Timetable.Api.Common.Errors;
+
+namespace Timetable.Api.Services.Halls;
+
+/// <summary>409 OVERLAP: a time window or maintenance period overlaps one already saved.</summary>
+public sealed class OverlapException(string detail)
+    : ApiException(StatusCodes.Status409Conflict, "OVERLAP", "Overlapping time", detail);
+
+/// <summary>403 NO_LECTURER_PROFILE: the signed-in user is not linked to a lecturer record.</summary>
+public sealed class NoLecturerProfileException()
+    : ApiException(StatusCodes.Status403Forbidden, "NO_LECTURER_PROFILE", "No lecturer profile",
+        "Your account is not linked to a lecturer record. Ask an administrator to link it.");
+
+/// <summary>Roles allowed to change each part of the halls module, for [Authorize(Roles = ...)].</summary>
+public static class HallsRoles
+{
+    /// <summary>Buildings, halls, equipment and opening hours.</summary>
+    public const string HallWriters = Data.Roles.Admin + "," + Data.Roles.HallManager;
+
+    /// <summary>Recording maintenance.</summary>
+    public const string MaintenanceWriters =
+        Data.Roles.Admin + "," + Data.Roles.HallManager + "," + Data.Roles.Coordinator;
+
+    /// <summary>Allocating lecturers to offerings, and viewing or editing any lecturer's availability.</summary>
+    public const string AllocationWriters = Data.Roles.Admin + "," + Data.Roles.Coordinator;
+}

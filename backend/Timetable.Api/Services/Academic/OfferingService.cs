@@ -52,7 +52,13 @@ public class OfferingService(ApplicationDbContext db)
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         var entity = await db.Offerings.FindAsync([id], ct) ?? throw new NotFoundException("Offering", id);
-        // When allocations (Member 4) and sessions (Member 3) exist, block the delete here if any depend on it.
+        var label = await db.Offerings.Where(o => o.Id == id)
+            .Select(o => o.Subject.Code + " for " + o.Batch.Name).FirstAsync(ct);
+
+        DeleteGuard.ThrowIfInUse(label,
+            (await db.Allocations.CountAsync(a => a.OfferingId == id, ct), "lecturer allocation", "lecturer allocations"),
+            (await db.Sessions.CountAsync(s => s.OfferingId == id, ct), "class session", "class sessions"));
+
         db.Offerings.Remove(entity);
         await db.SaveChangesAsync(ct);
     }
