@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Timetable.Api.Data.Seed;
 using Timetable.Api.Models;
 
 namespace Timetable.Api.Data;
@@ -17,6 +19,9 @@ public static class Roles
 
 public static class DbSeeder
 {
+    /// <summary>The batch the development student is placed in (seeded by AcademicSeeder).</summary>
+    public static readonly Guid DevStudentBatchId = SeedIds.For("batch:IT:2024");
+
     public static async Task SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
@@ -25,6 +30,8 @@ public static class DbSeeder
             .GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = scope.ServiceProvider
             .GetRequiredService<UserManager<ApplicationUser>>();
+        var db = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
         var configuration = scope.ServiceProvider
             .GetRequiredService<IConfiguration>();
         var logger = scope.ServiceProvider
@@ -39,42 +46,70 @@ public static class DbSeeder
             }
         }
 
-        var adminEmail = configuration["Seed:AdminEmail"];
-        var adminPassword = configuration["Seed:AdminPassword"];
+        await EnsureUserAsync(
+            userManager, logger,
+            configuration["Seed:AdminEmail"], configuration["Seed:AdminPassword"],
+            "System Administrator", Roles.Admin, batchId: null);
 
-        if (string.IsNullOrWhiteSpace(adminEmail) ||
-            string.IsNullOrWhiteSpace(adminPassword))
+        // Only link the student to a batch that exists (AcademicSeeder may not have run).
+        var batchId = await db.Batches.AnyAsync(b => b.Id == DevStudentBatchId)
+            ? DevStudentBatchId
+            : (Guid?)null;
+
+        await EnsureUserAsync(
+            userManager, logger,
+            configuration["Seed:StudentEmail"], configuration["Seed:StudentPassword"],
+            "Sample Student", Roles.Student, batchId);
+    }
+
+    private static async Task EnsureUserAsync(
+        UserManager<ApplicationUser> userManager,
+        ILogger logger,
+        string? email,
+        string? password,
+        string fullName,
+        string role,
+        Guid? batchId)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
             logger.LogWarning(
-                "Seed:AdminEmail or Seed:AdminPassword is not set; " +
-                "skipping the development admin user.");
+                "Seed email or password for the development {Role} user is not set; skipping it.", role);
             return;
         }
 
-        if (await userManager.FindByEmailAsync(adminEmail) is not null)
+        var existing = await userManager.FindByEmailAsync(email);
+        if (existing is not null)
         {
+            // Students created before batches were seeded get their batch now.
+            if (batchId is not null && existing.BatchId is null)
+            {
+                existing.BatchId = batchId;
+                await userManager.UpdateAsync(existing);
+            }
             return;
         }
 
-        var admin = new ApplicationUser
+        var user = new ApplicationUser
         {
-            UserName = adminEmail,
-            Email = adminEmail,
+            UserName = email,
+            Email = email,
             EmailConfirmed = true,
-            FullName = "System Administrator",
+            FullName = fullName,
+            BatchId = batchId,
         };
 
-        var result = await userManager.CreateAsync(admin, adminPassword);
+        var result = await userManager.CreateAsync(user, password);
 
         if (!result.Succeeded)
         {
             var errors = string.Join("; ", result.Errors.Select(e => e.Description));
             throw new InvalidOperationException(
-                $"Could not create the development admin user: {errors}");
+                $"Could not create the development {role} user: {errors}");
         }
 
-        await userManager.AddToRoleAsync(admin, Roles.Admin);
+        await userManager.AddToRoleAsync(user, role);
 
-        logger.LogInformation("Created development admin user {Email}.", adminEmail);
+        logger.LogInformation("Created development {Role} user {Email}.", role, email);
     }
 }

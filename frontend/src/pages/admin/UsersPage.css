@@ -1,0 +1,215 @@
+/* Users & Access: same card language as the administrator dashboard. */
+
+.users-page p,
+.users-page h2 {
+  margin: 0;
+}
+
+.users-card {
+  margin-top: 20px;
+  padding: 18px 22px 22px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.users-page .users-card-title {
+  margin-bottom: 16px;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.users-page .users-muted {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.users-page .users-count {
+  margin-bottom: 12px;
+}
+
+.users-page .users-error,
+.users-page .users-success {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.users-page .users-error {
+  margin: 0 0 16px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.users-page .users-success {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+/* ---------- Toolbar ---------- */
+
+.users-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.users-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.users-filters label,
+.users-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.users-page input,
+.users-page select {
+  height: 40px;
+  min-width: 200px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.users-page input:focus,
+.users-page select:focus,
+.users-page button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.users-page [aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
+.users-primary,
+.users-secondary {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.users-primary {
+  border: 0;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.users-primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.users-primary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.users-secondary {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.users-secondary:hover {
+  background: #f1f5f9;
+}
+
+/* ---------- Form ---------- */
+
+.users-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.users-form input,
+.users-form select {
+  width: 100%;
+  min-width: 0;
+}
+
+.users-field-error {
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.users-hint {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.users-form-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* ---------- Table ---------- */
+
+.users-table-wrapper {
+  overflow-x: auto;
+}
+
+.users-table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  color: #475569;
+  line-height: 20px;
+  text-align: left;
+}
+
+.users-table th {
+  height: 44px;
+  padding: 0 8px 0 12px;
+  background: #f1f5f9;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.users-table td {
+  height: 50px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 12px;
+}
+
+.users-table .users-name {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .users-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
