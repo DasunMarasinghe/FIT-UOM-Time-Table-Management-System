@@ -311,3 +311,25 @@ public class LecturerSuggestionsController(LecturerSuggestionService service) : 
     public Task<IReadOnlyList<LecturerSuggestionDto>> Get(Guid offeringId, CancellationToken ct) =>
         service.GetAsync(offeringId, ct);
 }
+
+/// <summary>How busy each lecturer is in a semester: for Coordinator and Admin.</summary>
+[ApiController]
+[Authorize(Roles = HallsRoles.AllocationWriters)]
+[Route("api/v1/workload")]
+[Produces("application/json")]
+public class WorkloadController(WorkloadService service) : ControllerBase
+{
+    /// <summary>Lecturers, those over or near their limit first.</summary>
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<PagedResult<LecturerWorkloadDto>> List([FromQuery] WorkloadQuery query, CancellationToken ct) =>
+        service.ListAsync(query, ct);
+
+    /// <summary>The balance of work within each department.</summary>
+    [HttpGet("balance")]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IReadOnlyList<DepartmentBalanceDto>> Balance([FromQuery] BalanceQuery query, CancellationToken ct) =>
+        service.BalanceAsync(query, ct);
+}
