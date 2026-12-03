@@ -118,3 +118,7 @@ Content-Type: application/json
     { "dayOfWeek": "WEDNESDAY", "startTime": "13:00:00", "endTime": "17:00:00", "available": false, "reason": "Research" }
   ]
 }
+
+### 8. Suggest lecturers for an offering (Coordinator or Admin), best first
+GET {{host}}/api/v1/offerings/{{offeringIN2111}}/lecturer-suggestions
+Authorization: Bearer {{token}}
