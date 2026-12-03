@@ -102,3 +102,59 @@ public class OccurrenceQuery
     public Guid? LecturerId { get; set; }
     public Guid? HallId { get; set; }
 }
+
+// ---------- Free slots and unallocated offerings ----------
+
+/// <summary>GET /free-slots. Batch and semester come from the offering.</summary>
+/// <param name="Minutes">Class length: a multiple of 15, and 60 or 120 for lectures.</param>
+/// <param name="From">First date to search, only for ONCE.</param>
+public class FreeSlotQuery
+{
+    public Guid OfferingId { get; set; }
+    public Guid LecturerId { get; set; }
+    public int Minutes { get; set; } = 120;
+    public SessionType SessionType { get; set; } = SessionType.Lecture;
+    public Recurrence Recurrence { get; set; } = Recurrence.Weekly;
+    public int? GroupNumber { get; set; }
+
+    /// <summary>When set, times when this hall is busy are left out.</summary>
+    public Guid? HallId { get; set; }
+    public bool IsOnline { get; set; }
+    public DateOnly? From { get; set; }
+    public DateOnly? To { get; set; }
+    public int Limit { get; set; } = 10;
+}
+
+/// <param name="FirstDate">The first date the slot applies to.</param>
+/// <param name="DateCount">How many dates it applies to (1 for a ONCE search).</param>
+/// <param name="Score">0 to 100, higher is better.</param>
+public record FreeSlotDto(
+    DayOfWeek DayOfWeek,
+    TimeOnly StartTime,
+    TimeOnly EndTime,
+    DateOnly FirstDate,
+    int DateCount,
+    int Score,
+    IReadOnlyList<string> Reasons);
+
+public enum ScheduleStatus { NotScheduled, PartlyScheduled }
+
+public class UnallocatedQuery : PageQuery
+{
+    public Guid? SemesterId { get; set; }
+    public Guid? BatchId { get; set; }
+}
+
+/// <param name="RequiredHours">The subject's weekly hours.</param>
+/// <param name="PlannedHours">Weekly hours one student has in the timetable so far.</param>
+public record UnallocatedOfferingDto(
+    Guid OfferingId,
+    Guid SemesterId,
+    string SubjectCode,
+    string SubjectName,
+    Guid BatchId,
+    string BatchName,
+    decimal RequiredHours,
+    decimal PlannedHours,
+    decimal MissingHours,
+    ScheduleStatus Status);

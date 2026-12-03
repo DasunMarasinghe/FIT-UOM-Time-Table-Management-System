@@ -8,8 +8,8 @@ using Timetable.Api.Services.Timetable;
 namespace Timetable.Api.Controllers.Timetable;
 
 /// <summary>
-/// Weekly sessions (Member 3). Anyone signed in can read; only Admin can change them until
-/// Member 1 adds the Coordinator role. A save that clashes returns 409 with every clash.
+/// Weekly sessions (Member 3). Anyone signed in can read; Admin and Coordinator can change them.
+/// A save that clashes returns 409 with every clash.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -27,12 +27,12 @@ public class SessionsController(SessionService service) : ControllerBase
 
     /// <summary>Checks a session for clashes and warnings without saving it.</summary>
     [HttpPost("validate")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = TimetableRoles.Editors)]
     public Task<ClashCheckDto> Validate(SessionRequest request, CancellationToken ct) =>
         service.ValidateAsync(request, ct);
 
     [HttpPost]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = TimetableRoles.Editors)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -45,7 +45,7 @@ public class SessionsController(SessionService service) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = TimetableRoles.Editors)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -56,7 +56,7 @@ public class SessionsController(SessionService service) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = TimetableRoles.Editors)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)

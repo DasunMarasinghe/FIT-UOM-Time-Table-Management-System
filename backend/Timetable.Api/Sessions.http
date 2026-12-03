@@ -154,3 +154,15 @@ Content-Type: application/json
 ### 10. Delete it: future classes go, past ones stay as history
 DELETE {{host}}/api/v1/sessions/{{sessionId}}
 Authorization: Bearer {{token}}
+
+### 11. Best times for a 2-hour IN2101 lecture for IT 2024 with Dr. Perera (highest score first)
+GET {{host}}/api/v1/free-slots?offeringId={{offeringIN2101}}&lecturerId={{drPerera}}&minutes=120&limit=10
+Authorization: Bearer {{token}}
+
+### 12. A one-off class: free times on each date between two dates (use dates inside the semester)
+GET {{host}}/api/v1/free-slots?offeringId={{offeringIN2101}}&lecturerId={{drPerera}}&minutes=60&recurrence=ONCE&from=2026-12-14&to=2026-12-18&limit=10
+Authorization: Bearer {{token}}
+
+### 13. Offerings that still need timetable slots this semester
+GET {{host}}/api/v1/offerings/unallocated?semesterId={{semester}}&page=1&pageSize=20
+Authorization: Bearer {{token}}
