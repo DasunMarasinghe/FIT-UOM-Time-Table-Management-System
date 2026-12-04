@@ -36,6 +36,8 @@ public class OccurrenceConfiguration : IEntityTypeConfiguration<Occurrence>
     public void Configure(EntityTypeBuilder<Occurrence> b)
     {
         b.HasIndex(x => x.SessionId);
+        // Reports (07, 39) and the free-slot finder scan all occurrences in a date range.
+        b.HasIndex(x => x.StartsAt);
         b.HasIndex(x => new { x.HallId, x.StartsAt });
         b.HasIndex(x => new { x.LecturerId, x.StartsAt });
         b.HasIndex(x => new { x.BatchId, x.StartsAt });

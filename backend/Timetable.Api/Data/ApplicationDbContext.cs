@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Timetable.Api.Data.Conventions;
 using Timetable.Api.Domain.Academic;
+using Timetable.Api.Domain.Calendar;
 using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Halls;
 using Timetable.Api.Domain.Notifications;
@@ -63,6 +64,9 @@ public class ApplicationDbContext
     public DbSet<HallMaintenance> HallMaintenance => Set<HallMaintenance>();
     public DbSet<LecturerAvailability> LecturerAvailability => Set<LecturerAvailability>();
     public DbSet<Allocation> Allocations => Set<Allocation>();
+
+    // Reports and calendar export
+    public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

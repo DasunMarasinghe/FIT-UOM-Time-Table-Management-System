@@ -605,6 +605,61 @@ namespace Timetable.Api.Migrations
                     b.ToTable("subjects");
                 });
 
+            modelBuilder.Entity("Timetable.Api.Domain.Calendar.CalendarFeed", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset?>("LastAccessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_accessed_at");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("token_hash")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("revoked_at IS NULL AND deleted_at IS NULL");
+
+                    b.ToTable("calendar_feeds");
+                });
+
             modelBuilder.Entity("Timetable.Api.Domain.Halls.Allocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1220,6 +1275,8 @@ namespace Timetable.Api.Migrations
 
                     b.HasIndex("SessionId");
 
+                    b.HasIndex("StartsAt");
+
                     b.HasIndex("BatchId", "StartsAt");
 
                     b.HasIndex("HallId", "StartsAt");
@@ -1537,6 +1594,15 @@ namespace Timetable.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("Timetable.Api.Domain.Calendar.CalendarFeed", b =>
+                {
+                    b.HasOne("Timetable.Api.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Timetable.Api.Domain.Halls.Allocation", b =>
