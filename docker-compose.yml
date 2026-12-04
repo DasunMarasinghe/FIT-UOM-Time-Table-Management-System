@@ -1,0 +1,59 @@
+# The whole system in Docker: PostgreSQL + API + website.
+#   cp .env.example .env      (then set JWT_KEY and the passwords)
+#   docker compose up --build
+# Website: http://localhost:8080   API: http://localhost:5000   (ports set in .env)
+#
+# For day-to-day coding you can keep using backend/docker-compose.yml (database only)
+# with `dotnet run` and `npm run dev`; see README.md.
+
+name: fit-timetable
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-timetable}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-timetable}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    image: fit-timetable-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Development also loads the sample data and test accounts (admin, student).
+      # Use Production for a real deployment.
+      ASPNETCORE_ENVIRONMENT: ${API_ENVIRONMENT:-Development}
+      Database__MigrateOnStartup: "true"
+      ConnectionStrings__DefaultConnection: >-
+        Host=db;Port=5432;Database=${POSTGRES_DB:-timetable};Username=${POSTGRES_USER:-timetable};Password=${POSTGRES_PASSWORD}
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
+      Seed__StudentPassword: ${SEED_STUDENT_PASSWORD:-}
+    ports:
+      - "${API_PORT:-5000}:8080"
+
+  web:
+    build: ./frontend
+    image: fit-timetable-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      API_UPSTREAM: http://api:8080
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  db-data:
