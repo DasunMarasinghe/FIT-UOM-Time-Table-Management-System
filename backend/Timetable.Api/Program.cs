@@ -152,10 +152,22 @@ builder.Services.AddScoped<RelocationPlanner>();
 builder.Services.AddScoped<MaintenanceImpactService>();
 builder.Services.AddScoped<HallsSeeder>();
 
+// GET /health: used by Docker and deployments to see that the API and database are up.
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ApplicationDbContext>();
+
 var app = builder.Build();
 
 // HTTP pipeline
 app.UseExceptionHandler();
+
+// Outside Development (e.g. a Docker deployment), Database:MigrateOnStartup=true applies
+// migrations at startup. Development always does, together with the seed data below.
+if (!app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -177,6 +189,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();
 

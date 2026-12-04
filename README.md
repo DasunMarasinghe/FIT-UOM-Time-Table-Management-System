@@ -1,6 +1,32 @@
 # FIT-UOM-Time-Table-Management-System
 For Effective Future
 
+## Run the whole system in Docker
+
+Requirements: Docker Desktop only (no .NET or Node needed).
+
+```bash
+cp .env.example .env      # then set POSTGRES_PASSWORD, JWT_KEY and the SEED_* passwords
+docker compose up --build -d
+```
+
+- Website: http://localhost:8080 (nginx serves the React app and forwards `/api` to the API)
+- API: http://localhost:5000, health check at http://localhost:5000/health
+- With `API_ENVIRONMENT=Development` (the default) the sample data and the test accounts
+  `admin@uom.example` and `student@uom.example` are created, using the `SEED_*` passwords from `.env`.
+
+Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `docker compose down -v`
+(stop and delete the database).
+
+## CI/CD (GitHub Actions)
+
+- **CI** (`.github/workflows/ci.yml`) runs on every pull request to `main` and every push to `main`:
+  backend build + all tests (including the PostgreSQL tests), frontend lint + tests + build, and a
+  Docker build of both images. Merge a pull request only when CI is green.
+- **CD** (`.github/workflows/cd.yml`) runs after CI passes on `main`: it publishes the images to the
+  GitHub Container Registry as `ghcr.io/<owner>/fit-timetable-api` and `ghcr.io/<owner>/fit-timetable-web`
+  (tags `latest` and `sha-<commit>`). They appear under the repository's **Packages**.
+
 ## Backend: local setup
 
 Requirements: .NET 10 SDK and Docker Desktop.
