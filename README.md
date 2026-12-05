@@ -1,6 +1,52 @@
 # FIT-UOM-Time-Table-Management-System
 For Effective Future
 
+## Project structure
+
+```
+.
+├── backend/                      ASP.NET Core API (.NET 10) + PostgreSQL
+│   ├── src/
+│   │   ├── Timetable.Api/        Web API: HTTP endpoints, database, security
+│   │   ├── Timetable.Application/  Scheduling logic with no database code (clashes, free slots, halls, workload)
+│   │   └── Timetable.Domain/     Core timetable rules and types used by the logic above
+│   ├── tests/
+│   │   ├── Timetable.Api.Tests/  API tests (real PostgreSQL through Testcontainers)
+│   │   └── Timetable.UnitTests/  Fast tests for Timetable.Application and Timetable.Domain
+│   ├── Dockerfile                API image
+│   └── docker-compose.yml        Database + pgAdmin for local development
+├── frontend/                     React + TypeScript (Vite)
+│   ├── src/
+│   │   ├── auth/                 Sign-in state, roles and route protection
+│   │   ├── components/layout/    App shell: sidebar, header, navigation
+│   │   ├── pages/                One folder per role: auth/, common/, admin/, student/
+│   │   ├── routes/               All routes in one place (AppRoutes.tsx)
+│   │   ├── services/             Calls to the API, one file per area
+│   │   └── test/                 Test setup and helpers
+│   ├── Dockerfile                Website image (nginx)
+│   └── nginx.conf.template
+├── .github/workflows/            CI (build + tests) and CD (publish images)
+└── docker-compose.yml            The whole system in Docker
+```
+
+Inside `Timetable.Api`, every kind of file has its own folder, and inside each one there is a folder per
+module (`Academic`, `Auth`, `Halls`, `Notifications`, `Student`, `Timetable`, `Users`, ...):
+
+| Folder | What goes in it |
+|---|---|
+| `Controllers/<Module>/` | Endpoints: receive the request, check the role, call a service |
+| `Contracts/<Module>/` | Request and response classes (DTOs) sent as JSON |
+| `Validators/<Module>/` | FluentValidation rules for the requests |
+| `Services/<Module>/` | The work: reading and saving data, business rules |
+| `Domain/<Module>/` | Database entities (one class per table); `Domain/Identity/` has the user and the roles |
+| `Data/` | `ApplicationDbContext`, table configurations (`Configurations/<Module>/`) and seed data (`Seed/`) |
+| `Migrations/` | EF Core migrations, created with `dotnet ef migrations add` |
+| `Common/` | Shared pieces: error responses, paging, validation filter |
+| `http/` | Sample requests to try the API from VS Code or Visual Studio |
+
+Tests follow the same module folders. To add a feature, create the files in the same module folder in
+each place, e.g. `Controllers/Reports/`, `Contracts/Reports/`, `Services/Reports/`.
+
 ## Run the whole system in Docker
 
 Requirements: Docker Desktop only (no .NET or Node needed).
@@ -39,14 +85,16 @@ Requirements: .NET 10 SDK and Docker Desktop.
    ```
 2. **Set the secrets** (stored outside the repo with user-secrets; never put them in appsettings):
    ```bash
-   cd backend/Timetable.Api
+   cd backend/src/Timetable.Api
    dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=timetable;Username=timetable;Password=timetable_dev"
    dotnet user-secrets set "Jwt:Key" "<a base64 string of at least 32 random bytes>"
    dotnet user-secrets set "Seed:AdminPassword" "<password for the dev admin, admin@uom.example>"
    ```
    To make a key in PowerShell: `[Convert]::ToBase64String((1..64 | % { Get-Random -Max 256 }))`
 3. **Run the API**: `dotnet run` (http://localhost:5289). In Development it applies migrations and loads the seed data
-   automatically. The OpenAPI document is at `/openapi/v1.json`. Sample requests are in `Timetable.Api.http`.
+   automatically. The OpenAPI document is at `/openapi/v1.json`. Sample requests are in the `http/` folder.
+4. **Run the tests** from `backend/`: `dotnet test TimetableSystem.sln` (Docker Desktop must be running for the
+   PostgreSQL tests). `dotnet ef` is installed as a local tool: run `dotnet tool restore` once.
 
 ### Database conventions (all module tables)
 - Tables and columns are snake_case. Every table has `id` (UUID), `created_at` and `updated_at`.

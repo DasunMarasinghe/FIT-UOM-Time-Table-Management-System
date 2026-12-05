@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Timetable.Api", "Timetable.Api\Timetable.Api.csproj", "{D801C8F6-6E8C-4A7F-90C5-5425BCC88B01}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Timetable.Api", "src\Timetable.Api\Timetable.Api.csproj", "{D801C8F6-6E8C-4A7F-90C5-5425BCC88B01}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
@@ -15,7 +15,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Timetable.UnitTests", "tests\Timetable.UnitTests\Timetable.UnitTests.csproj", "{F42ED76F-DF15-4C76-AFFD-FDA98FA3C30B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Timetable.Api.Tests", "Timetable.Api.Tests\Timetable.Api.Tests.csproj", "{BA9977A1-9BE9-4C31-9605-F6E8233FA331}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Timetable.Api.Tests", "tests\Timetable.Api.Tests\Timetable.Api.Tests.csproj", "{BA9977A1-9BE9-4C31-9605-F6E8233FA331}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -95,5 +95,7 @@ Global
 		{AD476C1F-66A5-44ED-A445-3B025E18C2FC} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{E0E73DFF-1CA5-4112-B668-4D7188A5757C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{F42ED76F-DF15-4C76-AFFD-FDA98FA3C30B} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{D801C8F6-6E8C-4A7F-90C5-5425BCC88B01} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{BA9977A1-9BE9-4C31-9605-F6E8233FA331} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
