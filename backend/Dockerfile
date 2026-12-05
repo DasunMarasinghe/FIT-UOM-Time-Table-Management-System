@@ -8,14 +8,13 @@ WORKDIR /src
 
 # Restore first, from the project files only, so Docker can reuse this layer
 # when only source code changes.
-COPY Timetable.Api/Timetable.Api.csproj Timetable.Api/
+COPY src/Timetable.Api/Timetable.Api.csproj src/Timetable.Api/
 COPY src/Timetable.Application/Timetable.Application.csproj src/Timetable.Application/
 COPY src/Timetable.Domain/Timetable.Domain.csproj src/Timetable.Domain/
-RUN dotnet restore Timetable.Api/Timetable.Api.csproj
+RUN dotnet restore src/Timetable.Api/Timetable.Api.csproj
 
-COPY Timetable.Api/ Timetable.Api/
 COPY src/ src/
-RUN dotnet publish Timetable.Api/Timetable.Api.csproj \
+RUN dotnet publish src/Timetable.Api/Timetable.Api.csproj \
     --configuration Release --no-restore --output /app
 
 # ---------- run ----------
