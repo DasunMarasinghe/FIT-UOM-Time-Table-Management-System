@@ -1,75 +1,30 @@
-# React + TypeScript + Vite
+# Frontend: FIT UOM Timetable Management System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + TypeScript, built with Vite. Tests use Vitest and Testing Library.
 
-Currently, two official plugins are available:
+## Run it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Requirements: Node.js 24. The backend API must be running on http://localhost:5289 (see the main README).
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm ci          # install packages (once, or after package.json changes)
+npm run dev     # http://localhost:5173, forwards /api to the backend
+npm test        # run all tests
+npm run lint    # check code style
+npm run build   # production build in dist/
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Folders (`src/`)
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Folder | What goes in it |
+|---|---|
+| `auth/` | Signed-in user state, `roles.ts`, and `ProtectedRoute` (only lets allowed roles in) |
+| `components/layout/` | The app shell: sidebar, page header, and the menu for each role (`navigation.ts`) |
+| `pages/auth/` | Sign-in page |
+| `pages/common/` | Pages every role uses; they show the right version for the signed-in role |
+| `pages/admin/`, `pages/student/` | Pages for one role. Add `pages/lecturer/`, `pages/coordinator/` the same way |
+| `routes/AppRoutes.tsx` | Every route and which roles may open it |
+| `services/` | Calls to the backend API, one file per area (`authService.ts`, `usersService.ts`, ...) |
+| `test/` | Test setup and shared test helpers |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+A page keeps its CSS and its test next to it, e.g. `UsersPage.tsx`, `UsersPage.css`, `UsersPage.test.tsx`.
