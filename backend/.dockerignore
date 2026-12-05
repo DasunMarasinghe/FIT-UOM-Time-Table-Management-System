@@ -4,7 +4,6 @@
 **/*.user
 .env
 .env.*
-Timetable.Api.Tests/
 tests/
 docker-compose.yml
 Dockerfile
