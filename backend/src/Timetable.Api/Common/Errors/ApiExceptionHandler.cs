@@ -19,11 +19,12 @@ public sealed class ApiExceptionHandler : IExceptionHandler
 
             DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg } =>
                 (StatusCodes.Status409Conflict, "Duplicate record", "DUPLICATE",
-                    $"A record with the same unique value already exists ({pg.ConstraintName}).{DuplicateHint(pg.ConstraintName)}"),
+                    $"A record with the same unique value already exists.{DuplicateHint(pg.ConstraintName)}"),
 
-            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } pg } =>
+            // Database constraint names are not shown: they reveal the internal schema.
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } } =>
                 (StatusCodes.Status409Conflict, "Related record problem", "IN_USE",
-                    $"The change breaks a link between records ({pg.ConstraintName})."),
+                    "The change breaks a link between records."),
 
             // Member 3: the occurrences exclusion constraints. The API checks clashes first,
             // so this only happens when two people save at the same moment.
