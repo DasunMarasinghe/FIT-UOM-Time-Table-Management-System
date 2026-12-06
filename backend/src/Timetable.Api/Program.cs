@@ -5,9 +5,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Text.Json;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
 using System.Text.Json.Serialization;
 using FluentValidation;
 using Timetable.Api.Common.Errors;
+using Timetable.Api.Common.RateLimiting;
 using Timetable.Api.Common.Validation;
 using Timetable.Api.Data;
 using Timetable.Api.Data.Interceptors;
@@ -103,6 +107,47 @@ builder.Services
 // Application services
 builder.Services.AddScoped<TokenService>();
 
+// Behind nginx (Docker) every request seems to come from the proxy. Read the real client
+// address from X-Forwarded-For, but only when the request comes from a private network
+// (the proxy), so a client on the internet cannot fake its address.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("10.0.0.0/8"));
+    options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("172.16.0.0/12"));
+    options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("192.168.0.0/16"));
+});
+
+// Sign-in attempts per client address per minute. Account lockout stops guessing one
+// account's password; this stops trying one password on many accounts.
+var loginsPerMinute = builder.Configuration.GetValue("RateLimiting:LoginsPerMinute", 10);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(RateLimitPolicies.Login, http =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = loginsPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+    options.OnRejected = async (context, ct) =>
+    {
+        var problem = new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "Too many attempts",
+            Detail = "Too many sign-in attempts. Wait a minute and try again.",
+            Instance = context.HttpContext.Request.Path,
+        };
+        problem.Extensions["code"] = "RATE_LIMITED";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            problem, options: null, contentType: "application/problem+json", ct);
+    };
+});
+
 // Controllers and OpenAPI
 builder.Services
     .AddControllers(options => options.Filters.Add<FluentValidationFilter>())
@@ -159,6 +204,7 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 // HTTP pipeline
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
 // Outside Development (e.g. a Docker deployment), Database:MigrateOnStartup=true applies
@@ -185,6 +231,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

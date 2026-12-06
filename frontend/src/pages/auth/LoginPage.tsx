@@ -67,6 +67,11 @@ export default function LoginPage() {
           message:
             'The email or password is incorrect. Check your details and try again.',
         })
+      } else if (
+        error instanceof AuthError &&
+        error.kind === 'too-many-attempts'
+      ) {
+        setSignInError({ title: 'Too many attempts', message: error.message })
       } else {
         setSignInError({
           title: 'Sign-in is unavailable',
