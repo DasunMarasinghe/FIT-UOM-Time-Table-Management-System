@@ -11,7 +11,11 @@ export interface AuthSession {
   user: User
 }
 
-export type AuthErrorKind = 'invalid-credentials' | 'network' | 'server'
+export type AuthErrorKind =
+  | 'invalid-credentials'
+  | 'too-many-attempts'
+  | 'network'
+  | 'server'
 
 export class AuthError extends Error {
   readonly kind: AuthErrorKind
@@ -50,6 +54,13 @@ export async function signIn(
     throw new AuthError(
       'invalid-credentials',
       'The email or password is incorrect.',
+    )
+  }
+
+  if (response.status === 429) {
+    throw new AuthError(
+      'too-many-attempts',
+      'Too many sign-in attempts. Wait a minute and try again.',
     )
   }
 

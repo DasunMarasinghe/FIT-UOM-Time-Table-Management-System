@@ -64,6 +64,27 @@ docker compose up --build -d
 Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `docker compose down -v`
 (stop and delete the database).
 
+**Before a real deployment** (a server other people use):
+- Set `API_ENVIRONMENT=Production` in `.env`. Development shows full error details, publishes the
+  OpenAPI document and creates the test accounts; Production does none of these.
+- Use a new long `JWT_KEY` and strong passwords that were never used on a laptop.
+- Put HTTPS in front of the website (the hosting provider or a proxy such as Caddy). Inside Docker
+  everything is plain http.
+
+## Security
+
+- **SQL:** all queries go through EF Core LINQ, which sends values as parameters, so SQL injection is
+  not possible. Do not add `FromSqlRaw`/`ExecuteSqlRaw` with values joined into the SQL text; if raw
+  SQL is ever needed, use `FromSql($"... {value}")`, which still sends `value` as a parameter.
+- **Sign-in:** passwords are hashed by ASP.NET Identity. An account is locked for 5 minutes after
+  5 wrong passwords, and one address may try to sign in at most 10 times a minute
+  (`RateLimiting:LoginsPerMinute`); after that the API answers 429 with code `RATE_LIMITED`.
+- **Access:** every endpoint needs a signed-in user; changes need the right role. Endpoints for "my"
+  data (notifications, the student timetable) only ever read the signed-in user's own records.
+- **Website:** nginx sends security headers (Content-Security-Policy, X-Frame-Options, nosniff,
+  Referrer-Policy). The page may only load scripts and styles from this site.
+- **Secrets** live in user-secrets or `.env`, never in Git.
+
 ## CI/CD (GitHub Actions)
 
 - **CI** (`.github/workflows/ci.yml`) runs on every pull request to `main` and every push to `main`:
