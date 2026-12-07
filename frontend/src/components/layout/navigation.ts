@@ -19,11 +19,20 @@ export const adminNavItems: NavItem[] = [
   { label: 'Audit Log', to: '/admin/audit-log', icon: 'request' },
 ]
 
+/** Students only see their own pages: no admin or staff pages. */
+export const studentNavItems: NavItem[] = [
+  { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
+  { label: 'My Timetable', to: '/student/timetable', icon: 'calendar' },
+  { label: 'Notifications', to: '/student/notifications', icon: 'bell' },
+]
+
 const defaultNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'Timetable', to: '/timetable', icon: 'calendar' },
 ]
 
 export function navItemsFor(user: User | null): NavItem[] {
-  return hasRole(user, Roles.Admin) ? adminNavItems : defaultNavItems
+  if (hasRole(user, Roles.Admin)) return adminNavItems
+  if (hasRole(user, Roles.Student)) return studentNavItems
+  return defaultNavItems
 }

@@ -1,0 +1,22 @@
+import { Navigate } from 'react-router'
+import { useAuth } from '../../auth/useAuth'
+import { Roles, hasRole } from '../../auth/roles'
+import PageHeader from '../../components/layout/PageHeader'
+
+export default function TimetablePage() {
+  const { user } = useAuth()
+
+  // Students have their own batch timetable.
+  if (hasRole(user, Roles.Student)) {
+    return <Navigate to="/student/timetable" replace />
+  }
+
+  return (
+    <>
+      <PageHeader title="Timetable" />
+      <div className="page-body">
+        <p>Your semester timetable will appear here.</p>
+      </div>
+    </>
+  )
+}
