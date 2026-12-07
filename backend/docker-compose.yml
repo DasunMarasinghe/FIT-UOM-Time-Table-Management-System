@@ -31,5 +31,15 @@ services:
     depends_on:
       - postgres
 
+  # Catches every email the API sends, so nothing reaches real inboxes.
+  # Read them at http://localhost:8025 ; the API sends to localhost:1025.
+  mailpit:
+    image: axllent/mailpit
+    container_name: timetable-mailpit
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
 volumes:
   postgres-data:
