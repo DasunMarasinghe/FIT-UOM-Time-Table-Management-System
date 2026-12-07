@@ -1,6 +1,99 @@
 # FIT-UOM-Time-Table-Management-System
 For Effective Future
 
+## Project structure
+
+```
+.
+├── backend/                      ASP.NET Core API (.NET 10) + PostgreSQL
+│   ├── src/
+│   │   ├── Timetable.Api/        Web API: HTTP endpoints, database, security
+│   │   ├── Timetable.Application/  Scheduling logic with no database code (clashes, free slots, halls, workload)
+│   │   └── Timetable.Domain/     Core timetable rules and types used by the logic above
+│   ├── tests/
+│   │   ├── Timetable.Api.Tests/  API tests (real PostgreSQL through Testcontainers)
+│   │   └── Timetable.UnitTests/  Fast tests for Timetable.Application and Timetable.Domain
+│   ├── Dockerfile                API image
+│   └── docker-compose.yml        Database + pgAdmin for local development
+├── frontend/                     React + TypeScript (Vite)
+│   ├── src/
+│   │   ├── auth/                 Sign-in state, roles and route protection
+│   │   ├── components/layout/    App shell: sidebar, header, navigation
+│   │   ├── pages/                One folder per role: auth/, common/, admin/, student/
+│   │   ├── routes/               All routes in one place (AppRoutes.tsx)
+│   │   ├── services/             Calls to the API, one file per area
+│   │   └── test/                 Test setup and helpers
+│   ├── Dockerfile                Website image (nginx)
+│   └── nginx.conf.template
+├── .github/workflows/            CI (build + tests) and CD (publish images)
+└── docker-compose.yml            The whole system in Docker
+```
+
+Inside `Timetable.Api`, every kind of file has its own folder, and inside each one there is a folder per
+module (`Academic`, `Auth`, `Halls`, `Notifications`, `Student`, `Timetable`, `Users`, ...):
+
+| Folder | What goes in it |
+|---|---|
+| `Controllers/<Module>/` | Endpoints: receive the request, check the role, call a service |
+| `Contracts/<Module>/` | Request and response classes (DTOs) sent as JSON |
+| `Validators/<Module>/` | FluentValidation rules for the requests |
+| `Services/<Module>/` | The work: reading and saving data, business rules |
+| `Domain/<Module>/` | Database entities (one class per table); `Domain/Identity/` has the user and the roles |
+| `Data/` | `ApplicationDbContext`, table configurations (`Configurations/<Module>/`) and seed data (`Seed/`) |
+| `Migrations/` | EF Core migrations, created with `dotnet ef migrations add` |
+| `Common/` | Shared pieces: error responses, paging, validation filter |
+| `http/` | Sample requests to try the API from VS Code or Visual Studio |
+
+Tests follow the same module folders. To add a feature, create the files in the same module folder in
+each place, e.g. `Controllers/Reports/`, `Contracts/Reports/`, `Services/Reports/`.
+
+## Run the whole system in Docker
+
+Requirements: Docker Desktop only (no .NET or Node needed).
+
+```bash
+cp .env.example .env      # then set POSTGRES_PASSWORD, JWT_KEY and the SEED_* passwords
+docker compose up --build -d
+```
+
+- Website: http://localhost:8080 (nginx serves the React app and forwards `/api` to the API)
+- API: http://localhost:5000, health check at http://localhost:5000/health
+- With `API_ENVIRONMENT=Development` (the default) the sample data and the test accounts
+  `admin@uom.example` and `student@uom.example` are created, using the `SEED_*` passwords from `.env`.
+
+Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `docker compose down -v`
+(stop and delete the database).
+
+**Before a real deployment** (a server other people use):
+- Set `API_ENVIRONMENT=Production` in `.env`. Development shows full error details, publishes the
+  OpenAPI document and creates the test accounts; Production does none of these.
+- Use a new long `JWT_KEY` and strong passwords that were never used on a laptop.
+- Put HTTPS in front of the website (the hosting provider or a proxy such as Caddy). Inside Docker
+  everything is plain http.
+
+## Security
+
+- **SQL:** all queries go through EF Core LINQ, which sends values as parameters, so SQL injection is
+  not possible. Do not add `FromSqlRaw`/`ExecuteSqlRaw` with values joined into the SQL text; if raw
+  SQL is ever needed, use `FromSql($"... {value}")`, which still sends `value` as a parameter.
+- **Sign-in:** passwords are hashed by ASP.NET Identity. An account is locked for 5 minutes after
+  5 wrong passwords, and one address may try to sign in at most 10 times a minute
+  (`RateLimiting:LoginsPerMinute`); after that the API answers 429 with code `RATE_LIMITED`.
+- **Access:** every endpoint needs a signed-in user; changes need the right role. Endpoints for "my"
+  data (notifications, the student timetable) only ever read the signed-in user's own records.
+- **Website:** nginx sends security headers (Content-Security-Policy, X-Frame-Options, nosniff,
+  Referrer-Policy). The page may only load scripts and styles from this site.
+- **Secrets** live in user-secrets or `.env`, never in Git.
+
+## CI/CD (GitHub Actions)
+
+- **CI** (`.github/workflows/ci.yml`) runs on every pull request to `main` and every push to `main`:
+  backend build + all tests (including the PostgreSQL tests), frontend lint + tests + build, and a
+  Docker build of both images. Merge a pull request only when CI is green.
+- **CD** (`.github/workflows/cd.yml`) runs after CI passes on `main`: it publishes the images to the
+  GitHub Container Registry as `ghcr.io/<owner>/fit-timetable-api` and `ghcr.io/<owner>/fit-timetable-web`
+  (tags `latest` and `sha-<commit>`). They appear under the repository's **Packages**.
+
 ## Backend: local setup
 
 Requirements: .NET 10 SDK and Docker Desktop.
@@ -13,14 +106,16 @@ Requirements: .NET 10 SDK and Docker Desktop.
    ```
 2. **Set the secrets** (stored outside the repo with user-secrets; never put them in appsettings):
    ```bash
-   cd backend/Timetable.Api
+   cd backend/src/Timetable.Api
    dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=timetable;Username=timetable;Password=timetable_dev"
    dotnet user-secrets set "Jwt:Key" "<a base64 string of at least 32 random bytes>"
    dotnet user-secrets set "Seed:AdminPassword" "<password for the dev admin, admin@uom.example>"
    ```
    To make a key in PowerShell: `[Convert]::ToBase64String((1..64 | % { Get-Random -Max 256 }))`
 3. **Run the API**: `dotnet run` (http://localhost:5289). In Development it applies migrations and loads the seed data
-   automatically. The OpenAPI document is at `/openapi/v1.json`. Sample requests are in `Timetable.Api.http`.
+   automatically. The OpenAPI document is at `/openapi/v1.json`. Sample requests are in the `http/` folder.
+4. **Run the tests** from `backend/`: `dotnet test TimetableSystem.sln` (Docker Desktop must be running for the
+   PostgreSQL tests). `dotnet ef` is installed as a local tool: run `dotnet tool restore` once.
 
 ### Database conventions (all module tables)
 - Tables and columns are snake_case. Every table has `id` (UUID), `created_at` and `updated_at`.

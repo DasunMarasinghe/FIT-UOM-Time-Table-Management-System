@@ -3,13 +3,15 @@ import AppLayout from '../components/layout/AppLayout'
 import PageHeader from '../components/layout/PageHeader'
 import ProtectedRoute from '../auth/ProtectedRoute'
 import { Roles } from '../auth/roles'
-import ComingSoonPage from '../pages/ComingSoonPage'
-import DashboardPage from '../pages/DashboardPage'
-import TimetablePage from '../pages/TimetablePage'
-import LoginPage from '../pages/LoginPage'
+import ComingSoonPage from '../pages/common/ComingSoonPage'
+import DashboardPage from '../pages/common/DashboardPage'
+import TimetablePage from '../pages/common/TimetablePage'
+import LoginPage from '../pages/auth/LoginPage'
+import UsersPage from '../pages/admin/UsersPage'
+import StudentNotificationsPage from '../pages/student/StudentNotificationsPage'
+import StudentTimetablePage from '../pages/student/StudentTimetablePage'
 
 const adminPages = [
-  { path: 'users', title: 'Users & Access' },
   { path: 'academic-data', title: 'Academic Data' },
   { path: 'lecturers', title: 'Lecturers' },
   { path: 'halls', title: 'Halls & Buildings' },
@@ -34,6 +36,7 @@ export default function AppRoutes() {
           />
 
           <Route path="/admin" element={<ProtectedRoute role={Roles.Admin} />}>
+            <Route path="users" element={<UsersPage />} />
             {adminPages.map((page) => (
               <Route
                 key={page.path}
@@ -41,6 +44,11 @@ export default function AppRoutes() {
                 element={<ComingSoonPage title={page.title} />}
               />
             ))}
+          </Route>
+
+          <Route path="/student" element={<ProtectedRoute role={Roles.Student} />}>
+            <Route path="timetable" element={<StudentTimetablePage />} />
+            <Route path="notifications" element={<StudentNotificationsPage />} />
           </Route>
 
           <Route

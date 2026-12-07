@@ -49,6 +49,15 @@ describe('signIn', () => {
     expect((error as AuthError).kind).toBe('server')
   })
 
+  it('reports too many attempts when the server rate-limits sign-in', async () => {
+    mockFetch(() => jsonResponse({ code: 'RATE_LIMITED' }, 429))
+
+    const error = await captureError(signIn('a@b.com', 'x'))
+
+    expect((error as AuthError).kind).toBe('too-many-attempts')
+    expect((error as AuthError).message).toMatch(/wait a minute/i)
+  })
+
   it('reports a network error when the server cannot be reached', async () => {
     mockFetch(() => {
       throw new TypeError('Failed to fetch')

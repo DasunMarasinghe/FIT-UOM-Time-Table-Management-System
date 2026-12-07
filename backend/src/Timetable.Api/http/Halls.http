@@ -1,0 +1,158 @@
+# Halls and allocation module (Member 4): buildings, halls, equipment, opening hours,
+# maintenance, lecturer allocations and lecturer availability.
+# Run the API first (see README "Backend: local setup"), then run these requests in order.
+# Ids below are the fixed seed ids (SeedIds.For(...)) from HallsSeeder and Member 2's academic seed.
+
+@host = http://localhost:5289
+@buildingMain = 097df4e9-b666-69e8-7b13-a56d2b9e0aac
+@hallL1 = f0796dec-1f52-09d4-0916-c3598fa5555e
+@projector = ad6a2a64-d222-5e14-053c-99c50f6678bb
+@offeringIN2111 = 5b0b0df8-dd7b-87ec-2153-170029cdf6eb
+@drWijesinghe = 23292500-4801-b57a-1dc3-b0b989d69661
+@msFernando = 6fbd6dfe-6409-f5c7-d7c5-7b0951e40e55
+@semester = 2b3768d7-2cab-4840-0c7c-f765d40bcc0e
+
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@uom.example",
+  "password": "REPLACE_WITH_SEED_ADMIN_PASSWORD"
+}
+
+###
+
+@token = {{login.response.body.$.token}}
+
+### 1. Buildings and halls (filters: buildingId, hallType, minCapacity, search)
+GET {{host}}/api/v1/buildings
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/halls?minCapacity=100&hallType=LECTURE_HALL
+Authorization: Bearer {{token}}
+
+### 2. Add a hall
+# @name newHall
+POST {{host}}/api/v1/halls
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Lecture Hall 09",
+  "buildingId": "{{buildingMain}}",
+  "capacity": 90,
+  "hallType": "LECTURE_HALL"
+}
+
+###
+@newHallId = {{newHall.response.body.$.id}}
+
+### 3. Give it a projector, and opening hours on Mondays
+POST {{host}}/api/v1/halls/{{newHallId}}/equipment
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "equipmentId": "{{projector}}", "quantity": 1, "condition": "WORKING" }
+
+###
+POST {{host}}/api/v1/halls/{{newHallId}}/availability
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "dayOfWeek": "MONDAY", "startTime": "08:00:00", "endTime": "18:00:00" }
+
+### 4. Equipment and opening hours of a seeded hall
+GET {{host}}/api/v1/halls/{{hallL1}}/equipment
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/halls/{{hallL1}}/availability
+Authorization: Bearer {{token}}
+
+### 5. Record maintenance (an overlapping second record returns 409 OVERLAP)
+POST {{host}}/api/v1/maintenance
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "hallId": "{{hallL1}}",
+  "startsAt": "2027-01-11T08:00:00+05:30",
+  "endsAt": "2027-01-12T18:00:00+05:30",
+  "reason": "Air conditioning repair"
+}
+
+###
+GET {{host}}/api/v1/maintenance?hallId={{hallL1}}
+Authorization: Bearer {{token}}
+
+### 6. Allocations (the same lecturer twice on one offering returns 409 DUPLICATE)
+GET {{host}}/api/v1/allocations?semesterId={{semester}}
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/v1/allocations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "offeringId": "{{offeringIN2111}}",
+  "lecturerId": "{{msFernando}}",
+  "weeklyHours": 2,
+  "role": "ASSISTANT"
+}
+
+### 7. A lecturer's availability (lecturers use GET/PUT /api/v1/me/availability for their own)
+GET {{host}}/api/v1/lecturers/{{drWijesinghe}}/availability
+Authorization: Bearer {{token}}
+
+###
+PUT {{host}}/api/v1/lecturers/{{drWijesinghe}}/availability
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "windows": [
+    { "dayOfWeek": "MONDAY", "startTime": "08:00:00", "endTime": "12:00:00", "available": true },
+    { "dayOfWeek": "WEDNESDAY", "startTime": "13:00:00", "endTime": "17:00:00", "available": false, "reason": "Research" }
+  ]
+}
+
+### 8. Suggest lecturers for an offering (Coordinator or Admin), best first
+GET {{host}}/api/v1/offerings/{{offeringIN2111}}/lecturer-suggestions
+Authorization: Bearer {{token}}
+
+### 9. Workload (Coordinator or Admin). Without semesterId, the ACTIVE semester is used
+GET {{host}}/api/v1/workload?semesterId={{semester}}
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/workload?status=OVER
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/workload/balance
+Authorization: Bearer {{token}}
+
+### 10. Free halls for a class, best first (times are Sri Lanka time).
+### Give batchId or students; add &sessionType=LAB for labs and &equipment=<id> as needed.
+GET {{host}}/api/v1/halls/suggestions?date=2027-01-11&start=15:15&end=17:15&students=55
+Authorization: Bearer {{token}}
+
+### 11. A closure's affected classes and where they could go (a proposal: nothing changes)
+# @name closure
+POST {{host}}/api/v1/maintenance
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "hallId": "{{hallL1}}",
+  "startsAt": "2027-01-18T07:00:00+05:30",
+  "endsAt": "2027-01-29T19:30:00+05:30",
+  "reason": "Ceiling repair"
+}
+
+###
+GET {{host}}/api/v1/maintenance/{{closure.response.body.$.id}}/relocation-plan
+Authorization: Bearer {{token}}

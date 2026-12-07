@@ -167,22 +167,25 @@ public sealed class ClashService(
         ResourceFacts facts,
         List<HardClash> hardClashes)
     {
-        var overlaps = candidate.Time.Overlaps(other.Time);
-        var eitherOnline = candidate.Class.IsOnline || other.IsOnline;
+        var proposed = candidate.Class;
 
-        var lacksGap =
-            TeachingDayRules.LacksRequiredGap(candidate.Time, other.Time, eitherOnline) ||
-            TeachingDayRules.LacksRequiredGap(other.Time, candidate.Time, eitherOnline);
+        var conflict = ClassConflictRules.Find(
+            new TimetableSlot(
+                proposed.HallId, proposed.LecturerId, proposed.BatchId,
+                proposed.GroupNumber, proposed.IsOnline, candidate.Time),
+            new TimetableSlot(
+                other.HallId, other.LecturerId, other.BatchId,
+                other.GroupNumber, other.IsOnline, other.Time));
 
-        if (!overlaps && !lacksGap)
+        if (conflict is null)
         {
             return;
         }
 
-        var proposed = candidate.Class;
+        var overlaps = conflict.Overlaps;
         var description = Describe(other.SubjectCode, other.Time);
 
-        foreach (var resource in SharedResources(proposed, other))
+        foreach (var resource in conflict.Resources)
         {
             // Only the requested halls and lecturers are in the facts, and a shared one is.
             var name = resource switch
@@ -209,28 +212,6 @@ public sealed class ClashService(
         }
     }
 
-    private static IEnumerable<SharedResource> SharedResources(ProposedClass proposed, Slot other)
-    {
-        if (proposed.HallId == other.HallId)
-        {
-            yield return SharedResource.Hall;
-        }
-
-        if (proposed.LecturerId == other.LecturerId)
-        {
-            yield return SharedResource.Lecturer;
-        }
-
-        // Different groups of one batch can meet at the same time; a whole-batch class
-        // (no group) involves every group.
-        if (proposed.BatchId == other.BatchId &&
-            (proposed.GroupNumber is null || other.GroupNumber is null ||
-             proposed.GroupNumber == other.GroupNumber))
-        {
-            yield return SharedResource.Batch;
-        }
-    }
-
     private static void CheckHall(Candidate candidate, HallFacts hall, List<ClashWarning> warnings)
     {
         var proposed = candidate.Class;
@@ -251,7 +232,7 @@ public sealed class ClashService(
                 $"{hall.Name} lacks equipment required for {Describe(candidate)}.");
         }
 
-        if (IsClosed(candidate, hall.Availability))
+        if (OpeningHours.IsClosed(candidate.Time, hall.Availability))
         {
             Warn(ClashWarningType.HallClosed,
                 $"{hall.Name} is closed during {Describe(candidate)}.");
@@ -273,9 +254,9 @@ public sealed class ClashService(
         LecturerFacts lecturer,
         List<ClashWarning> warnings)
     {
-        var (start, end) = LocalTimes(candidate.Time);
+        var (start, end) = OpeningHours.LocalTimes(candidate.Time);
 
-        var unavailable = WindowsOn(candidate, lecturer.Availability)
+        var unavailable = OpeningHours.WindowsOn(candidate.Time, lecturer.Availability)
             .Any(w => !w.Available && w.Start < end && start < w.End);
 
         if (unavailable)
@@ -285,32 +266,6 @@ public sealed class ClashService(
                 candidate.Class,
                 $"{lecturer.Name} is marked unavailable during {Describe(candidate)}."));
         }
-    }
-
-    /// <summary>
-    /// Closed if the class overlaps an unavailable window, or the day has opening windows and
-    /// none contains the whole class. A day with no windows is open.
-    /// </summary>
-    private static bool IsClosed(Candidate candidate, IReadOnlyList<AvailabilityWindow> windows)
-    {
-        var (start, end) = LocalTimes(candidate.Time);
-        var today = WindowsOn(candidate, windows).ToList();
-        var open = today.Where(w => w.Available).ToList();
-
-        return today.Any(w => !w.Available && w.Start < end && start < w.End) ||
-               (open.Count > 0 && !open.Any(w => w.Start <= start && end <= w.End));
-    }
-
-    private static IEnumerable<AvailabilityWindow> WindowsOn(
-        Candidate candidate,
-        IReadOnlyList<AvailabilityWindow> windows)
-    {
-        var date = LocalDate(candidate.Time);
-
-        return windows.Where(w =>
-            w.Day == date.DayOfWeek &&
-            (w.EffectiveFrom is null || w.EffectiveFrom <= date) &&
-            (w.EffectiveTo is null || date <= w.EffectiveTo));
     }
 
     private async Task CheckWeeklyHoursAsync(
@@ -353,10 +308,6 @@ public sealed class ClashService(
 
     private static DateOnly LocalDate(TimeRange time) =>
         DateOnly.FromDateTime(SriLankaTime.ToLocal(time.Start));
-
-    private static (TimeOnly Start, TimeOnly End) LocalTimes(TimeRange time) =>
-        (TimeOnly.FromDateTime(SriLankaTime.ToLocal(time.Start)),
-         TimeOnly.FromDateTime(SriLankaTime.ToLocal(time.End)));
 
     private static string Describe(Candidate candidate) =>
         Describe(candidate.Class.SubjectCode, candidate.Time);

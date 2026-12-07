@@ -1,0 +1,278 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import {
+  jsonResponse,
+  makeSession,
+  mockFetch,
+  renderApp,
+  storeSession,
+  testUser,
+} from '../../test/helpers'
+import type { User } from '../../services/authService'
+import type {
+  Notice,
+  StudentClass,
+  StudentProfile,
+} from '../../services/studentService'
+import {
+  adminNavItems,
+  studentNavItems,
+} from '../../components/layout/navigation'
+import { addDays, mondayOf, sriLankaToday } from './studentDates'
+
+const student: User = {
+  id: 'student-1',
+  email: 'student@uom.example',
+  fullName: 'Sample Student',
+  roles: ['Student'],
+}
+
+const profile: StudentProfile = {
+  fullName: 'Sample Student',
+  email: 'student@uom.example',
+  batchId: 'batch-it-2024',
+  batchName: 'IT 2024 Batch',
+  programmeName: 'BSc (Hons) in Information Technology',
+  intakeYear: 2024,
+}
+
+const today = sriLankaToday()
+
+function makeClass(overrides: Partial<StudentClass>): StudentClass {
+  return {
+    id: crypto.randomUUID(),
+    date: today,
+    startTime: '23:58:00',
+    endTime: '23:59:00',
+    subjectCode: 'IN2101',
+    sessionType: 'LECTURE',
+    batchName: 'IT 2024 Batch',
+    groupNumber: null,
+    lecturerName: 'Dr. Nadeesha Perera',
+    isOnline: false,
+    status: 'SCHEDULED',
+    ...overrides,
+  }
+}
+
+interface Api {
+  user?: User
+  profile?: StudentProfile
+  classes?: StudentClass[]
+  unread?: number
+  notices?: Notice[]
+  failClasses?: boolean
+}
+
+/** Signs in as the user and answers the API calls the student pages make. */
+function setup({
+  user = student,
+  profile: p = profile,
+  classes = [],
+  unread = 0,
+  notices = [],
+  failClasses = false,
+}: Api = {}) {
+  storeSession({ ...makeSession(), user })
+
+  return mockFetch((url) => {
+    const { pathname, searchParams } = new URL(url, 'http://localhost')
+
+    if (pathname === '/api/auth/me') return jsonResponse(user)
+    if (pathname === '/api/v1/student/profile') return jsonResponse(p)
+    if (pathname === '/api/v1/student/occurrences') {
+      if (failClasses) return jsonResponse({}, 500)
+      const from = searchParams.get('from')!
+      const to = searchParams.get('to')!
+      return jsonResponse(classes.filter((c) => c.date >= from && c.date <= to))
+    }
+    if (pathname === '/api/v1/notifications/unread-count') return jsonResponse({ unread })
+    if (pathname === '/api/v1/notifications') {
+      return jsonResponse({ items: notices, page: 1, pageSize: 50, total: notices.length })
+    }
+    return jsonResponse({}, 404)
+  })
+}
+
+describe('Student dashboard', () => {
+  it('shows the student dashboard with the batch and summary', async () => {
+    setup({
+      classes: [
+        makeClass({ subjectCode: 'IN2101' }),
+        makeClass({ subjectCode: 'IN2111', status: 'CANCELLED' }),
+      ],
+      unread: 3,
+    })
+    renderApp('/dashboard')
+
+    expect(
+      await screen.findByText('IT 2024 Batch · BSc (Hons) in Information Technology'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Student Dashboard' })).toBeInTheDocument()
+
+    const summary = screen.getByRole('region', { name: 'Summary' })
+    // The cancelled class does not count.
+    expect(within(summary).getByText('Classes today').previousSibling).toHaveTextContent('1')
+    expect(within(summary).getByText('Unread notices').previousSibling).toHaveTextContent('3')
+    expect(within(summary).getByText(/^Next class · Today, 23:58/)).toBeInTheDocument()
+
+    const table = screen.getByRole('table', { name: "Today's classes" })
+    expect(within(table).getByText('IN2101')).toBeInTheDocument()
+    expect(within(table).getByText('Cancelled')).toBeInTheDocument()
+  })
+
+  it('says when there are no classes today', async () => {
+    setup({ classes: [] })
+    renderApp('/dashboard')
+
+    expect(await screen.findByText('No classes today.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('asks a student without a batch to contact the administrator', async () => {
+    setup({
+      profile: { ...profile, batchId: null, batchName: null, programmeName: null, intakeYear: null },
+    })
+    renderApp('/dashboard')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Your account is not linked to a batch yet' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows an error if the classes cannot be loaded', async () => {
+    setup({ failClasses: true })
+    renderApp('/dashboard')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your information')
+  })
+
+  it('only asks the API for the student’s own data', async () => {
+    const fetchMock = setup()
+    renderApp('/dashboard')
+    await screen.findByText('No classes today.')
+
+    const urls = fetchMock.mock.calls.map(([input]) => String(input))
+    expect(urls.some((u) => u.startsWith('/api/v1/student/occurrences?'))).toBe(true)
+    // No batch id is sent: the server takes it from the student's account.
+    expect(urls.some((u) => u.includes('batchId'))).toBe(false)
+  })
+})
+
+describe('What a student may open', () => {
+  it('shows only the student navigation', async () => {
+    setup()
+    renderApp('/dashboard')
+    await screen.findByText('No classes today.')
+
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' })
+    for (const item of studentNavItems) {
+      expect(within(nav).getByRole('link', { name: item.label })).toHaveAttribute('href', item.to)
+    }
+    for (const item of adminNavItems.filter((i) => i.to.startsWith('/admin'))) {
+      expect(within(nav).queryByRole('link', { name: item.label })).not.toBeInTheDocument()
+    }
+  })
+
+  it.each(['/admin/users', '/admin/reports', '/admin/audit-log'])(
+    'is sent back to the student dashboard from %s',
+    async (path) => {
+      setup()
+      renderApp(path)
+
+      expect(await screen.findByRole('heading', { name: 'Student Dashboard' })).toBeInTheDocument()
+    },
+  )
+
+  it('is taken to their own timetable from /timetable', async () => {
+    setup()
+    renderApp('/timetable')
+
+    expect(await screen.findByRole('heading', { name: 'My Timetable' })).toBeInTheDocument()
+  })
+})
+
+describe('Student pages are for students only', () => {
+  it.each(['/student/timetable', '/student/notifications'])(
+    'an admin is sent to the admin dashboard from %s',
+    (path) => {
+      setup({ user: testUser })
+      renderApp(path)
+
+      expect(screen.getByRole('heading', { name: 'Administrator Dashboard' })).toBeInTheDocument()
+    },
+  )
+
+  it('a lecturer is sent to the general dashboard', () => {
+    setup({ user: { ...testUser, roles: ['Lecturer'] } })
+    renderApp('/student/timetable')
+
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+  })
+
+  it('a signed-out visitor is sent to the login page', () => {
+    renderApp('/student/timetable')
+
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+  })
+})
+
+describe('My Timetable', () => {
+  const monday = mondayOf(today)
+
+  it('lists this week’s classes by day and moves between weeks', async () => {
+    setup({
+      classes: [
+        makeClass({ date: monday, subjectCode: 'IN2101' }),
+        makeClass({ date: addDays(monday, 3), subjectCode: 'CM2111', sessionType: 'LAB', groupNumber: 1 }),
+        makeClass({ date: addDays(monday, 7), subjectCode: 'IS2101' }),
+      ],
+    })
+    const user = userEvent.setup()
+    renderApp('/student/timetable')
+
+    expect(await screen.findByText('IN2101')).toBeInTheDocument()
+    expect(screen.getByText('CM2111')).toBeInTheDocument()
+    expect(screen.getByText('Lab · G1')).toBeInTheDocument()
+    expect(screen.queryByText('IS2101')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('table')).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: 'Next week' }))
+
+    expect(await screen.findByText('IS2101')).toBeInTheDocument()
+    expect(screen.queryByText('IN2101')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'This week' }))
+    expect(await screen.findByText('IN2101')).toBeInTheDocument()
+  })
+
+  it('says when a week has no classes', async () => {
+    setup({ classes: [] })
+    renderApp('/student/timetable')
+
+    expect(await screen.findByText('No classes this week.')).toBeInTheDocument()
+  })
+})
+
+describe('Notifications', () => {
+  it('lists the student’s notices and marks unread ones', async () => {
+    setup({
+      notices: [
+        {
+          id: 'n1', type: 'TIMETABLE_CHANGE', title: 'IN2101 moved', body: 'Moved to Hall 2.',
+          link: null, createdAt: '2026-12-01T04:00:00Z', readAt: null,
+        },
+        {
+          id: 'n2', type: 'GENERAL', title: 'Welcome', body: 'Semester starts.',
+          link: null, createdAt: '2026-11-01T04:00:00Z', readAt: '2026-11-02T04:00:00Z',
+        },
+      ],
+    })
+    renderApp('/student/notifications')
+
+    expect(await screen.findByText('IN2101 moved')).toBeInTheDocument()
+    expect(screen.getByText('Welcome')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('New')).toHaveLength(1))
+  })
+})
