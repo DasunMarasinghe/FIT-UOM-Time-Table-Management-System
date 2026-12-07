@@ -170,6 +170,8 @@ builder.Services.AddScoped<SemesterService>();
 builder.Services.AddScoped<CalendarEventService>();
 builder.Services.AddScoped<LecturerService>();
 builder.Services.AddScoped<OfferingService>();
+builder.Services.AddScoped<RolloverService>();
+builder.Services.AddScoped<ImportService>();
 builder.Services.AddScoped<AcademicSeeder>();
 
 // Notifications module (Member 5). Other modules inject INotificationService.

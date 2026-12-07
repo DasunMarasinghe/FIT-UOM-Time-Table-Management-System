@@ -34,6 +34,8 @@ public class OfferingService(ApplicationDbContext db)
 
     public async Task<OfferingDto> CreateAsync(OfferingRequest request, CancellationToken ct)
     {
+        await AcademicGuards.EnsureSemesterOpenAsync(db, request.SemesterId, ct);
+
         var entity = new Offering();
         Apply(entity, request);
         db.Offerings.Add(entity);
@@ -44,6 +46,17 @@ public class OfferingService(ApplicationDbContext db)
     public async Task<OfferingDto> UpdateAsync(Guid id, OfferingRequest request, CancellationToken ct)
     {
         var entity = await db.Offerings.FindAsync([id], ct) ?? throw new NotFoundException("Offering", id);
+        await AcademicGuards.EnsureSemesterOpenAsync(db, entity.SemesterId, ct);
+        await AcademicGuards.EnsureSemesterOpenAsync(db, request.SemesterId, ct);
+
+        // Sessions were generated for this subject, batch and semester; they cannot follow a move.
+        var moves = entity.SemesterId != request.SemesterId || entity.SubjectId != request.SubjectId
+                    || entity.BatchId != request.BatchId;
+        if (moves && await db.Sessions.AnyAsync(s => s.OfferingId == id, ct))
+            throw new ConflictException("OFFERING_HAS_CLASSES", "Offering has classes",
+                "This offering already has class sessions, so its semester, subject and batch cannot change. " +
+                "Only the expected number of students can.");
+
         Apply(entity, request);
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
@@ -52,6 +65,7 @@ public class OfferingService(ApplicationDbContext db)
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         var entity = await db.Offerings.FindAsync([id], ct) ?? throw new NotFoundException("Offering", id);
+        await AcademicGuards.EnsureSemesterOpenAsync(db, entity.SemesterId, ct);
         var label = await db.Offerings.Where(o => o.Id == id)
             .Select(o => o.Subject.Code + " for " + o.Batch.Name).FirstAsync(ct);
 

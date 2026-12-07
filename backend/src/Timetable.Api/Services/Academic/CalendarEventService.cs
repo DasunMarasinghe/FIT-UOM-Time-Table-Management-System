@@ -8,7 +8,12 @@ using Timetable.Api.Domain.Academic;
 
 namespace Timetable.Api.Services.Academic;
 
-public class CalendarEventService(ApplicationDbContext db)
+/// <summary>
+/// Holidays, exam weeks and study weeks. Events of a CLOSED semester cannot change.
+/// Every change clears that semester's cached calendar. Classes already generated are not moved:
+/// add events before planning the timetable.
+/// </summary>
+public class CalendarEventService(ApplicationDbContext db, AcademicCalendarCache calendarCache)
     : ICrudService<CalendarEventDto, CalendarEventRequest, CalendarEventQuery>
 {
     private static readonly Expression<Func<AcademicCalendarEvent, CalendarEventDto>> ToDto =
@@ -30,26 +35,38 @@ public class CalendarEventService(ApplicationDbContext db)
 
     public async Task<CalendarEventDto> CreateAsync(CalendarEventRequest request, CancellationToken ct)
     {
+        await AcademicGuards.EnsureSemesterOpenAsync(db, request.SemesterId, ct);
+
         var entity = new AcademicCalendarEvent();
         Apply(entity, request);
         db.AcademicCalendarEvents.Add(entity);
         await db.SaveChangesAsync(ct);
+        calendarCache.Invalidate(entity.SemesterId);
         return await GetAsync(entity.Id, ct);
     }
 
     public async Task<CalendarEventDto> UpdateAsync(Guid id, CalendarEventRequest request, CancellationToken ct)
     {
         var entity = await db.AcademicCalendarEvents.FindAsync([id], ct) ?? throw new NotFoundException("Calendar event", id);
+        var oldSemesterId = entity.SemesterId;
+        await AcademicGuards.EnsureSemesterOpenAsync(db, oldSemesterId, ct);
+        await AcademicGuards.EnsureSemesterOpenAsync(db, request.SemesterId, ct);
+
         Apply(entity, request);
         await db.SaveChangesAsync(ct);
+        calendarCache.Invalidate(oldSemesterId);
+        calendarCache.Invalidate(entity.SemesterId);
         return await GetAsync(id, ct);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         var entity = await db.AcademicCalendarEvents.FindAsync([id], ct) ?? throw new NotFoundException("Calendar event", id);
+        await AcademicGuards.EnsureSemesterOpenAsync(db, entity.SemesterId, ct);
+
         db.AcademicCalendarEvents.Remove(entity);
         await db.SaveChangesAsync(ct);
+        calendarCache.Invalidate(entity.SemesterId);
     }
 
     private static void Apply(AcademicCalendarEvent entity, CalendarEventRequest request)

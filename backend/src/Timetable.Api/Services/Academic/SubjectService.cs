@@ -5,6 +5,7 @@ using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Academic;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Academic;
+using Timetable.Domain.Timetable;
 
 namespace Timetable.Api.Services.Academic;
 
@@ -49,9 +50,11 @@ public class SubjectService(ApplicationDbContext db)
     {
         var entity = await db.Subjects.FindAsync([id], ct) ?? throw new NotFoundException("Subject", id);
 
-        // When Member 3's sessions exist, also count classes here ("IN2101 has 2 offerings and 28 classes").
+        // e.g. "IN2101 has 2 offerings and 28 classes."
         DeleteGuard.ThrowIfInUse(entity.Code,
-            (await db.Offerings.CountAsync(o => o.SubjectId == id, ct), "offering", "offerings"));
+            (await db.Offerings.CountAsync(o => o.SubjectId == id, ct), "offering", "offerings"),
+            (await db.Occurrences.CountAsync(
+                o => o.Session.Offering.SubjectId == id && o.Status != OccurrenceStatus.Cancelled, ct), "class", "classes"));
 
         db.Subjects.Remove(entity);
         await db.SaveChangesAsync(ct);
