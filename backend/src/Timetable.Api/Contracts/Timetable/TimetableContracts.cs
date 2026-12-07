@@ -1,5 +1,6 @@
 using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Academic;
+using Timetable.Application.Timetable.Problems;
 using Timetable.Domain.Timetable;
 
 namespace Timetable.Api.Contracts.Timetable;
@@ -163,3 +164,55 @@ public record UnallocatedOfferingDto(
     decimal PlannedHours,
     decimal MissingHours,
     ScheduleStatus Status);
+
+// ---------- Timetable problems and fixes ----------
+
+/// <summary>GET /clashes. Severity: BLOCKING or WARNING; omit for both.</summary>
+public class ProblemQuery
+{
+    public Guid SemesterId { get; set; }
+    public Guid? BatchId { get; set; }
+    public ProblemSeverity? Severity { get; set; }
+}
+
+/// <summary>One kind of problem in one session.</summary>
+/// <param name="Id">"{sessionId}-{CODE}"; use it to ask for fixes.</param>
+/// <param name="Dates">The class dates that have the problem (empty for NO_CLASSES).</param>
+/// <param name="AffectsEveryDate">True when every future class of the session has it, so moving the session fixes it.</param>
+public record TimetableProblemDto(
+    string Id,
+    string Code,
+    ProblemSeverity Severity,
+    string Message,
+    Guid SessionId,
+    string SubjectCode,
+    string BatchName,
+    int? GroupNumber,
+    string LecturerName,
+    string HallName,
+    DayOfWeek DayOfWeek,
+    TimeOnly StartTime,
+    TimeOnly EndTime,
+    IReadOnlyList<DateOnly> Dates,
+    bool AffectsEveryDate);
+
+/// <param name="SessionUpdate">
+/// When ApplyNow is true: the body to send to PUT /sessions/{sessionId} to apply the fix.
+/// </param>
+public record ClashFixDto(
+    int Rank,
+    FixKind Kind,
+    string Description,
+    Guid HallId,
+    string HallName,
+    DayOfWeek DayOfWeek,
+    TimeOnly StartTime,
+    TimeOnly EndTime,
+    DateOnly? Date,
+    Guid? OccurrenceId,
+    bool ApplyNow,
+    IReadOnlyList<string> Reasons,
+    SessionRequest? SessionUpdate);
+
+/// <param name="Note">Why there are no fixes, or what applying them needs.</param>
+public record ClashFixesDto(TimetableProblemDto Problem, IReadOnlyList<ClashFixDto> Fixes, string? Note);

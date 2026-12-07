@@ -6,6 +6,7 @@ using Timetable.Application.Timetable;
 using Timetable.Application.Timetable.Clashes;
 using Timetable.Application.Timetable.FreeSlots;
 using Timetable.Application.Timetable.Generation;
+using Timetable.Application.Timetable.Problems;
 
 namespace Timetable.Api.Services.Timetable;
 
@@ -23,6 +24,9 @@ public static class TimetableModule
         services.AddScoped<FreeSlotFinder>();
         services.AddScoped<FreeSlotService>();
         services.AddScoped<UnallocatedService>();
+        services.AddScoped<TimetableProblemScanner>();
+        services.AddScoped<ClashFixPlanner>();
+        services.AddScoped<ProblemService>();
 
         // Member 2's academic calendar engine (cached per semester).
         services.AddMemoryCache();
