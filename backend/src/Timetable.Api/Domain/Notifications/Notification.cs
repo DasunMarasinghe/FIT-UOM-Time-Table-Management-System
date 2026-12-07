@@ -33,6 +33,29 @@ public class Notification : BaseEntity
     /// <summary>Null until the user opens or marks it read.</summary>
     public DateTimeOffset? ReadAt { get; set; }
 
-    /// <summary>Set by the email sender (a later step). Null means not emailed.</summary>
+    /// <summary>When the email copy was sent. Null means not (yet) emailed.</summary>
     public DateTimeOffset? EmailedAt { get; set; }
+
+    /// <summary>Where the email copy stands; the background sender picks up PENDING rows.</summary>
+    public EmailStatus EmailStatus { get; set; } = EmailStatus.Pending;
+
+    /// <summary>How many times sending the email failed. Gives up after 3.</summary>
+    public int EmailAttempts { get; set; }
+
+    /// <summary>The last sending error, for troubleshooting.</summary>
+    public string? EmailError { get; set; }
+}
+
+public enum EmailStatus
+{
+    /// <summary>Waiting for the background sender.</summary>
+    Pending,
+
+    Sent,
+
+    /// <summary>Not sent on purpose: email turned off, no address, or too old.</summary>
+    Skipped,
+
+    /// <summary>Gave up after 3 failed attempts.</summary>
+    Failed,
 }
