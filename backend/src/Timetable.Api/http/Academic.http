@@ -1,0 +1,78 @@
+# Academic data module (Member 2): teaching weeks, semester status rules, rollover and CSV import.
+# Run the API first (see README "Backend: local setup"), then run these requests in order.
+# Ids below are the fixed seed ids (SeedIds.For(...)) from the academic seed.
+
+@host = http://localhost:5289
+@semesterS1 = 2b3768d7-2cab-4840-0c7c-f765d40bcc0e
+
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@uom.example",
+  "password": "REPLACE_WITH_SEED_ADMIN_PASSWORD"
+}
+
+###
+
+@token = {{login.response.body.$.token}}
+
+### 1. Teaching weeks of 2026/2027 S1: numbered weeks, ODD/EVEN, exam and study weeks left out
+GET {{host}}/api/v1/semesters/{{semesterS1}}/teaching-weeks
+Authorization: Bearer {{token}}
+
+### 2. Create next year's semester as a DRAFT (the rollover target)
+# @name target
+POST {{host}}/api/v1/semesters
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "academicYear": "2027/2028",
+  "number": 1,
+  "startDate": "2027-11-01",
+  "endDate": "2028-02-25",
+  "weekPattern": "WEEKLY",
+  "status": "DRAFT"
+}
+
+### 3. Roll S1 over into it: offerings move to the next intake (2024 batch -> 2025 batch),
+#      allocations and sessions are copied, classes are generated and clash-checked.
+POST {{host}}/api/v1/semesters/{{semesterS1}}/rollover
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "targetSemesterId": "{{target.response.body.$.id}}" }
+
+### 4. Status only moves forward: DRAFT -> CLOSED is refused (409 INVALID_STATUS_CHANGE)
+PUT {{host}}/api/v1/semesters/{{target.response.body.$.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "academicYear": "2027/2028",
+  "number": 1,
+  "startDate": "2027-11-01",
+  "endDate": "2028-02-25",
+  "status": "CLOSED"
+}
+
+### 5. CSV import columns for each kind
+GET {{host}}/api/v1/imports/templates
+Authorization: Bearer {{token}}
+
+### 6. Check a subjects CSV without saving (mode=check); use mode=import to save the valid rows
+POST {{host}}/api/v1/imports/subjects?mode=check
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=CsvBoundary
+
+--CsvBoundary
+Content-Disposition: form-data; name="file"; filename="subjects.csv"
+Content-Type: text/csv
+
+code,name,department_code,credits,weekly_hours
+IN2131,Object Oriented Analysis and Design,IT,3,3
+IN21,Bad code,IT,3,3
+IN2141,Unknown department,XX,3,3
+--CsvBoundary--

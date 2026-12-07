@@ -4,14 +4,14 @@ using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Halls;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Academic;
+using Timetable.Api.Services.Academic;
 using Timetable.Api.Services.Timetable;
-using Timetable.Application.Academic;
 using Timetable.Application.Halls.Workload;
 
 namespace Timetable.Api.Services.Halls;
 
 /// <summary>Loads what <see cref="WorkloadEngine"/> needs for one semester.</summary>
-public sealed class WorkloadService(ApplicationDbContext db)
+public sealed class WorkloadService(ApplicationDbContext db, AcademicCalendar calendar)
 {
     public async Task<PagedResult<LecturerWorkloadDto>> ListAsync(WorkloadQuery query, CancellationToken ct)
     {
@@ -78,13 +78,7 @@ public sealed class WorkloadService(ApplicationDbContext db)
             .Select(o => new { o.LecturerId, o.Date, o.StartsAt, o.EndsAt, o.Status })
             .ToListAsync(ct);
 
-        var periods = await db.AcademicCalendarEvents.AsNoTracking()
-            .Where(e => e.SemesterId == semester.Id)
-            .Select(e => new NonTeachingPeriod(e.StartsOn, e.EndsOn))
-            .ToListAsync(ct);
-
-        // TEMPORARY like EfAcademicCalendar: use Member 2's calendar engine when it exists.
-        var weeks = TeachingCalendar.GetTeachingWeeks(semester.StartDate, semester.EndDate, periods)
+        var weeks = (await calendar.GetTeachingWeeksAsync(semester.Id, ct))
             .Select(w => w.Monday)
             .ToList();
 

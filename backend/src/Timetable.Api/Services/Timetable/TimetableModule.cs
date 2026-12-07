@@ -1,3 +1,4 @@
+using Timetable.Api.Services.Academic;
 using Timetable.Api.Services.Halls;
 using Timetable.Application.Academic;
 using Timetable.Application.Halls;
@@ -23,9 +24,11 @@ public static class TimetableModule
         services.AddScoped<FreeSlotService>();
         services.AddScoped<UnallocatedService>();
 
-        // TEMPORARY until Member 2's calendar engine.
-        // Member 2 replaces this line with their own implementation.
-        services.AddScoped<IAcademicCalendar, EfAcademicCalendar>();
+        // Member 2's academic calendar engine (cached per semester).
+        services.AddMemoryCache();
+        services.AddSingleton<AcademicCalendarCache>();
+        services.AddScoped<AcademicCalendar>();
+        services.AddScoped<IAcademicCalendar>(sp => sp.GetRequiredService<AcademicCalendar>());
 
         // Member 4: real hall, lecturer and weekly-hours data for the clash checker.
         services.AddScoped<IResourceFacts, HallResourceFacts>();

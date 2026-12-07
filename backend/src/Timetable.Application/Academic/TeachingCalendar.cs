@@ -12,8 +12,10 @@ public sealed record NonTeachingPeriod(DateOnly StartsOn, DateOnly EndsOn)
 public sealed record TeachingWeek(int Number, DateOnly Monday);
 
 /// <summary>
-/// TEMPORARY until Member 2's calendar engine: works out class dates from a semester's
-/// start and end dates and its non-teaching periods. Every event type counts as days off.
+/// The date rules of the academic calendar engine (Member 2): works out class dates from a
+/// semester's start and end dates and its non-teaching periods. Every event type (holiday,
+/// exam week, study week) counts as days off. Pure functions, so they are unit tested directly;
+/// the database-backed, cached engine is Timetable.Api's Services/Academic/AcademicCalendar.
 /// </summary>
 public static class TeachingCalendar
 {

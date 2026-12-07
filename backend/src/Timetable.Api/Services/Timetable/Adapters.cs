@@ -8,7 +8,6 @@ using Timetable.Domain.Timetable;
 namespace Timetable.Api.Services.Timetable;
 
 // Database implementations of the interfaces the timetable logic (src/Timetable.Application) needs.
-// The TEMPORARY ones are placeholders until the owning member builds the real version.
 
 /// <summary>Loads saved classes for the clash checker in one query.</summary>
 public sealed class EfOccurrenceReader(ApplicationDbContext db) : IOccurrenceReader
@@ -45,34 +44,7 @@ public sealed class EfOccurrenceReader(ApplicationDbContext db) : IOccurrenceRea
     }
 }
 
-/// <summary>
-/// TEMPORARY until Member 2's calendar engine. Uses the semester's dates and treats every
-/// calendar event (holiday, exam week, study week, and any type added later) as days off.
-/// </summary>
-public sealed class EfAcademicCalendar(ApplicationDbContext db) : IAcademicCalendar
-{
-    public async Task<IReadOnlyList<DateOnly>> GetClassDatesAsync(
-        Guid semesterId,
-        DayOfWeek day,
-        Recurrence recurrence,
-        DateOnly? onceDate = null,
-        CancellationToken cancellationToken = default)
-    {
-        var semester = await db.Semesters.AsNoTracking()
-                           .Where(s => s.Id == semesterId)
-                           .Select(s => new { s.StartDate, s.EndDate })
-                           .FirstOrDefaultAsync(cancellationToken)
-                       ?? throw new NotFoundException("Semester", semesterId);
-
-        var periods = await db.AcademicCalendarEvents.AsNoTracking()
-            .Where(e => e.SemesterId == semesterId)
-            .Select(e => new NonTeachingPeriod(e.StartsOn, e.EndsOn))
-            .ToListAsync(cancellationToken);
-
-        return TeachingCalendar.GetClassDates(
-            semester.StartDate, semester.EndDate, periods, day, recurrence, onceDate);
-    }
-}
+// IAcademicCalendar is implemented by Member 2's engine: Services/Academic/AcademicCalendar.cs.
 
 internal static class TimetableQueries
 {
