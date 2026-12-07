@@ -43,6 +43,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Jwt:ExpiryMinutes", "60");
         builder.UseSetting("Seed:AdminEmail", AdminEmail);
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
+        // The tests run the email sender themselves; no background worker.
+        builder.UseSetting("Email:WorkerEnabled", "false");
 
         builder.ConfigureServices(services =>
         {
