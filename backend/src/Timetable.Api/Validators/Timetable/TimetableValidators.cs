@@ -93,3 +93,14 @@ public class FreeSlotQueryValidator : AbstractValidator<FreeSlotQuery>
         });
     }
 }
+
+public class ProblemQueryValidator : AbstractValidator<ProblemQuery>
+{
+    public ProblemQueryValidator(ApplicationDbContext db)
+    {
+        RuleFor(x => x.SemesterId).NotEmpty()
+            .MustAsync((id, ct) => db.Semesters.AnyAsync(s => s.Id == id, ct))
+            .WithMessage("Semester does not exist.");
+        RuleFor(x => x.Severity).IsInEnum().When(x => x.Severity is not null);
+    }
+}

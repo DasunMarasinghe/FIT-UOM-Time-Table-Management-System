@@ -189,3 +189,14 @@ Authorization: Bearer {{token}}
 ### 14. Delete the session from step 2: future classes go, past ones stay as history
 DELETE {{host}}/api/v1/sessions/{{sessionId}}
 Authorization: Bearer {{token}}
+
+### 15. Every problem in this semester's timetable (blocking first). Try adding a maintenance
+###     period for Lecture Hall 01 in Halls.http first, so there is something to see.
+# @name problems
+GET {{host}}/api/v1/clashes?semesterId={{semester}}
+Authorization: Bearer {{token}}
+
+### 16. Ranked fixes for the first problem. A fix with "applyNow": true is applied by sending
+###     its "sessionUpdate" to PUT /api/v1/sessions/{sessionId}.
+GET {{host}}/api/v1/clashes/{{problems.response.body.$[0].id}}/fixes
+Authorization: Bearer {{token}}
