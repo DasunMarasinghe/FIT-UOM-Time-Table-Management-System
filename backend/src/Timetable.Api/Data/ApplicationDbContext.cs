@@ -8,6 +8,7 @@ using Timetable.Api.Domain.Calendar;
 using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Halls;
 using Timetable.Api.Domain.Notifications;
+using Timetable.Api.Domain.Requests;
 
 using Timetable.Api.Domain.Timetable;
 using Timetable.Api.Domain.Identity;
@@ -49,6 +50,8 @@ public class ApplicationDbContext
 
     // Member 5: notifications
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ClassRequest> ClassRequests => Set<ClassRequest>();
+    public DbSet<ApprovalRecord> ApprovalRecords => Set<ApprovalRecord>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
     // Member 3: timetable
