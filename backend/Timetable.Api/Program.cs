@@ -15,7 +15,9 @@ using Timetable.Api.Data.Seed;
 using Timetable.Api.Models;
 using Timetable.Api.Services;
 using Timetable.Api.Services.Academic;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Timetable.Api.Services.Notifications;
+using Timetable.Api.Services.Notifications.Email;
 
 using Timetable.Api.Services.Timetable;
 
@@ -127,6 +129,25 @@ builder.Services.AddScoped<AcademicSeeder>();
 // Notifications module (Member 5). Other modules inject INotificationService.
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
+
+// Email copies of notices, sent in the background. No Email:Host = written to the log only.
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
+var emailOptions = builder.Configuration.GetSection(EmailOptions.Section).Get<EmailOptions>() ?? new EmailOptions();
+if (string.IsNullOrWhiteSpace(emailOptions.Host))
+{
+    builder.Services.AddSingleton<IEmailSender, LoggingEmailSender>();
+}
+else
+{
+    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+}
+
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddScoped<NotificationEmailDispatcher>();
+if (emailOptions.WorkerEnabled)
+{
+    builder.Services.AddHostedService<NotificationEmailWorker>();
+}
 
 // Timetable module (Member 3): sessions, dated classes and clash checks
 builder.Services.AddTimetableModule();
