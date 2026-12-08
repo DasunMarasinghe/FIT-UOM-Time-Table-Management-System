@@ -660,6 +660,97 @@ namespace Timetable.Api.Migrations
                     b.ToTable("calendar_feeds");
                 });
 
+            modelBuilder.Entity("Timetable.Api.Domain.Changes.SessionChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChangedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("changed_by_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateOnly?>("NewDate")
+                        .HasColumnType("date")
+                        .HasColumnName("new_date");
+
+                    b.Property<TimeOnly?>("NewEndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("new_end_time");
+
+                    b.Property<Guid?>("NewHallId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("new_hall_id");
+
+                    b.Property<TimeOnly?>("NewStartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("new_start_time");
+
+                    b.Property<Guid>("OccurrenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("occurrence_id");
+
+                    b.Property<DateOnly>("PreviousDate")
+                        .HasColumnType("date")
+                        .HasColumnName("previous_date");
+
+                    b.Property<TimeOnly>("PreviousEndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("previous_end_time");
+
+                    b.Property<Guid>("PreviousHallId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_hall_id");
+
+                    b.Property<TimeOnly>("PreviousStartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("previous_start_time");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("NewHallId");
+
+                    b.HasIndex("OccurrenceId");
+
+                    b.HasIndex("PreviousDate");
+
+                    b.HasIndex("PreviousHallId");
+
+                    b.ToTable("session_changes");
+                });
+
             modelBuilder.Entity("Timetable.Api.Domain.Halls.Allocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1294,6 +1385,196 @@ namespace Timetable.Api.Migrations
                     b.ToTable("notification_preferences");
                 });
 
+            modelBuilder.Entity("Timetable.Api.Domain.Requests.ApprovalRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ApproverUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("approver_user_id");
+
+                    b.Property<Guid>("ClassRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("class_request_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("decision");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("integer")
+                        .HasColumnName("round");
+
+                    b.Property<int>("Step")
+                        .HasColumnType("integer")
+                        .HasColumnName("step");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverUserId");
+
+                    b.HasIndex("ClassRequestId", "Round", "Step")
+                        .IsUnique();
+
+                    b.ToTable("approval_records");
+                });
+
+            modelBuilder.Entity("Timetable.Api.Domain.Requests.ClassRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("ApprovalsGiven")
+                        .HasColumnType("integer")
+                        .HasColumnName("approvals_given");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("DecisionComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_comment");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<int?>("GroupNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("group_number");
+
+                    b.Property<Guid>("HallId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hall_id");
+
+                    b.Property<bool>("IsOnline")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_online");
+
+                    b.Property<Guid>("LecturerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lecturer_id");
+
+                    b.Property<Guid>("OfferingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offering_id");
+
+                    b.Property<int?>("Participants")
+                        .HasColumnType("integer")
+                        .HasColumnName("participants");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("purpose");
+
+                    b.Property<Guid?>("ReplacesOccurrenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaces_occurrence_id");
+
+                    b.Property<string>("RequestedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<int>("RequiredApprovals")
+                        .HasColumnType("integer")
+                        .HasColumnName("required_approvals");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("integer")
+                        .HasColumnName("round");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HallId");
+
+                    b.HasIndex("LecturerId");
+
+                    b.HasIndex("OfferingId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("Status", "Date");
+
+                    b.ToTable("class_requests", t =>
+                        {
+                            t.HasCheckConstraint("ck_class_requests_approvals", "required_approvals >= 1 AND approvals_given >= 0");
+
+                            t.HasCheckConstraint("ck_class_requests_times", "end_time > start_time");
+                        });
+                });
+
             modelBuilder.Entity("Timetable.Api.Domain.Timetable.Occurrence", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1619,6 +1900,38 @@ namespace Timetable.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Timetable.Api.Domain.Changes.SessionChange", b =>
+                {
+                    b.HasOne("Timetable.Api.Domain.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Halls.Hall", "NewHall")
+                        .WithMany()
+                        .HasForeignKey("NewHallId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Timetable.Api.Domain.Timetable.Occurrence", "Occurrence")
+                        .WithMany()
+                        .HasForeignKey("OccurrenceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Halls.Hall", "PreviousHall")
+                        .WithMany()
+                        .HasForeignKey("PreviousHallId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("NewHall");
+
+                    b.Navigation("Occurrence");
+
+                    b.Navigation("PreviousHall");
+                });
+
             modelBuilder.Entity("Timetable.Api.Domain.Halls.Allocation", b =>
                 {
                     b.HasOne("Timetable.Api.Domain.Academic.Lecturer", "Lecturer")
@@ -1727,6 +2040,63 @@ namespace Timetable.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Timetable.Api.Domain.Requests.ApprovalRecord", b =>
+                {
+                    b.HasOne("Timetable.Api.Domain.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ApproverUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Requests.ClassRequest", "ClassRequest")
+                        .WithMany("Approvals")
+                        .HasForeignKey("ClassRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClassRequest");
+                });
+
+            modelBuilder.Entity("Timetable.Api.Domain.Requests.ClassRequest", b =>
+                {
+                    b.HasOne("Timetable.Api.Domain.Halls.Hall", "Hall")
+                        .WithMany()
+                        .HasForeignKey("HallId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Academic.Lecturer", "Lecturer")
+                        .WithMany()
+                        .HasForeignKey("LecturerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Academic.Offering", "Offering")
+                        .WithMany()
+                        .HasForeignKey("OfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Timetable.Session", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Hall");
+
+                    b.Navigation("Lecturer");
+
+                    b.Navigation("Offering");
+
+                    b.Navigation("Session");
+                });
+
             modelBuilder.Entity("Timetable.Api.Domain.Timetable.Occurrence", b =>
                 {
                     b.HasOne("Timetable.Api.Domain.Academic.Batch", "Batch")
@@ -1832,6 +2202,11 @@ namespace Timetable.Api.Migrations
                     b.Navigation("Equipment");
 
                     b.Navigation("Maintenance");
+                });
+
+            modelBuilder.Entity("Timetable.Api.Domain.Requests.ClassRequest", b =>
+                {
+                    b.Navigation("Approvals");
                 });
 
             modelBuilder.Entity("Timetable.Api.Domain.Timetable.Session", b =>
