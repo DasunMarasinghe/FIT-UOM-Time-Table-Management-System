@@ -47,8 +47,8 @@ public sealed record ProblemSession
 /// <param name="Date">For <see cref="FixKind.OneClass"/>: the class's new date.</param>
 /// <param name="OccurrenceId">For <see cref="FixKind.OneClass"/>: the class to move.</param>
 /// <param name="ApplyNow">
-/// True when the fix changes the whole session, so it can be applied with PUT /sessions/{id}.
-/// One-class moves wait for Member 5's change handling.
+/// True when the fix can be applied straight away: a whole-session fix with PUT /sessions/{id},
+/// a one-class move with POST /occurrences/{id}/reschedule.
 /// </param>
 public sealed record ClashFix(
     int Rank,
@@ -107,7 +107,7 @@ public sealed class ClashFixPlanner(IHallMatcher halls, FreeSlotFinder freeSlots
         return new FixPlan(ranked, ranked.Count == 0
             ? "No free hall or time was found that removes this problem."
             : problem.AffectsEveryDate ? null
-            : "These move one class each. Applying them needs Member 5's change handling; until then, edit the class by hand.");
+            : "Each fix moves one class only. Applying it reschedules that class and tells the people affected.");
     }
 
     // ---------- every date: move the whole session ----------
@@ -246,7 +246,7 @@ public sealed class ClashFixPlanner(IHallMatcher halls, FreeSlotFinder freeSlots
             {
                 return new ClashFix(0, FixKind.OneClass,
                     Inv($"Move the {cls.Date:ddd d MMM} class to {hall.Name}, same time"),
-                    hall.HallId, hall.Name, cls.Date.DayOfWeek, session.Start, session.End, cls.Date, id, false,
+                    hall.HallId, hall.Name, cls.Date.DayOfWeek, session.Start, session.End, cls.Date, id, true,
                     [$"{hall.Capacity} seats, {hall.SpareSeats} spare"]);
             }
         }
@@ -284,7 +284,7 @@ public sealed class ClashFixPlanner(IHallMatcher halls, FreeSlotFinder freeSlots
             {
                 return new ClashFix(0, FixKind.OneClass,
                     Inv($"Move the {cls.Date:ddd d MMM} class to {slot.FirstDate:ddd d MMM}, {slot.Start:HH\\:mm}–{slot.End:HH\\:mm} in {hall.Name}"),
-                    hall.HallId, hall.Name, slot.Day, slot.Start, slot.End, slot.FirstDate, id, false, slot.Reasons);
+                    hall.HallId, hall.Name, slot.Day, slot.Start, slot.End, slot.FirstDate, id, true, slot.Reasons);
             }
         }
 

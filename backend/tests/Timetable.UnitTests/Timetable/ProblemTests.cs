@@ -157,7 +157,7 @@ public class ProblemTests
         var plan = await Planner.PlanAsync(problem, session);
         var fix = Assert.Single(plan.Fixes);
         Assert.Equal(FixKind.OneClass, fix.Kind);
-        Assert.False(fix.ApplyNow);
+        Assert.True(fix.ApplyNow);
         Assert.Equal(week2, fix.Date);
         Assert.Equal(session.Start, fix.Start);
         Assert.NotEqual(_h1, fix.HallId);
