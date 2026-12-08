@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Timetable.Api.Data.Conventions;
 using Timetable.Api.Domain.Academic;
 using Timetable.Api.Domain.Calendar;
+using Timetable.Api.Domain.Changes;
 using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Halls;
 using Timetable.Api.Domain.Notifications;
@@ -52,6 +53,7 @@ public class ApplicationDbContext
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ClassRequest> ClassRequests => Set<ClassRequest>();
     public DbSet<ApprovalRecord> ApprovalRecords => Set<ApprovalRecord>();
+    public DbSet<SessionChange> SessionChanges => Set<SessionChange>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
     // Member 3: timetable
