@@ -183,6 +183,9 @@ builder.Services.AddScoped<INotificationService>(sp => sp.GetRequiredService<Not
 // Class requests and their approval workflow (Member 5)
 builder.Services.AddScoped<Timetable.Api.Services.Requests.ClassRequestService>();
 
+// Cancel, reschedule and relocate single classes (Member 5)
+builder.Services.AddScoped<Timetable.Api.Services.Changes.ClassChangeService>();
+
 // Email copies of notices, sent in the background. No Email:Host = written to the log only.
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
 var emailOptions = builder.Configuration.GetSection(EmailOptions.Section).Get<EmailOptions>() ?? new EmailOptions();

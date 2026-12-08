@@ -660,6 +660,97 @@ namespace Timetable.Api.Migrations
                     b.ToTable("calendar_feeds");
                 });
 
+            modelBuilder.Entity("Timetable.Api.Domain.Changes.SessionChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChangedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("changed_by_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateOnly?>("NewDate")
+                        .HasColumnType("date")
+                        .HasColumnName("new_date");
+
+                    b.Property<TimeOnly?>("NewEndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("new_end_time");
+
+                    b.Property<Guid?>("NewHallId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("new_hall_id");
+
+                    b.Property<TimeOnly?>("NewStartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("new_start_time");
+
+                    b.Property<Guid>("OccurrenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("occurrence_id");
+
+                    b.Property<DateOnly>("PreviousDate")
+                        .HasColumnType("date")
+                        .HasColumnName("previous_date");
+
+                    b.Property<TimeOnly>("PreviousEndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("previous_end_time");
+
+                    b.Property<Guid>("PreviousHallId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_hall_id");
+
+                    b.Property<TimeOnly>("PreviousStartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("previous_start_time");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("NewHallId");
+
+                    b.HasIndex("OccurrenceId");
+
+                    b.HasIndex("PreviousDate");
+
+                    b.HasIndex("PreviousHallId");
+
+                    b.ToTable("session_changes");
+                });
+
             modelBuilder.Entity("Timetable.Api.Domain.Halls.Allocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1807,6 +1898,38 @@ namespace Timetable.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Timetable.Api.Domain.Changes.SessionChange", b =>
+                {
+                    b.HasOne("Timetable.Api.Domain.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Halls.Hall", "NewHall")
+                        .WithMany()
+                        .HasForeignKey("NewHallId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Timetable.Api.Domain.Timetable.Occurrence", "Occurrence")
+                        .WithMany()
+                        .HasForeignKey("OccurrenceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Halls.Hall", "PreviousHall")
+                        .WithMany()
+                        .HasForeignKey("PreviousHallId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("NewHall");
+
+                    b.Navigation("Occurrence");
+
+                    b.Navigation("PreviousHall");
                 });
 
             modelBuilder.Entity("Timetable.Api.Domain.Halls.Allocation", b =>
