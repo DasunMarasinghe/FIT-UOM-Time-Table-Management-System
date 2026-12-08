@@ -11,6 +11,11 @@ export default function TimetablePage() {
     return <Navigate to="/student/timetable" replace />
   }
 
+  // Coordinators and admins plan the timetable.
+  if (hasRole(user, Roles.Coordinator) || hasRole(user, Roles.Admin)) {
+    return <Navigate to="/coordinator/timetable" replace />
+  }
+
   return (
     <>
       <PageHeader title="Timetable" />
