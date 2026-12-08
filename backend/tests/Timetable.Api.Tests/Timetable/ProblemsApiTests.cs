@@ -81,7 +81,7 @@ public class ProblemsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     }
 
     [Fact]
-    public async Task Maintenance_on_one_date_lists_that_class_with_one_class_fixes()
+    public async Task Maintenance_on_one_date_lists_that_class_and_its_one_class_fix_moves_it()
     {
         var s = await factory.CreateScenarioAsync();
         var client = await factory.ClientAsync();
@@ -108,10 +108,23 @@ public class ProblemsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         var fixes = await FixesAsync(client, problem.GetProperty("id").GetString()!);
         var fix = fixes.GetProperty("fixes")[0];
         Assert.Equal("ONE_CLASS", fix.GetProperty("kind").GetString());
-        Assert.False(fix.GetProperty("applyNow").GetBoolean());
+        Assert.True(fix.GetProperty("applyNow").GetBoolean());
         Assert.Equal(JsonValueKind.Null, fix.GetProperty("sessionUpdate").ValueKind);
         Assert.NotEqual(hall, fix.GetProperty("hallId").GetGuid());
-        Assert.Contains("Member 5", fixes.GetProperty("note").GetString());
+        Assert.Contains("one class only", fixes.GetProperty("note").GetString());
+
+        // Applying it moves just that class (Member 5's reschedule), and the problem is gone.
+        await Ok(await client.PostAsJsonAsync(
+            $"/api/v1/occurrences/{fix.GetProperty("occurrenceId").GetGuid()}/reschedule", new
+            {
+                date = fix.GetProperty("date").GetString(),
+                startTime = fix.GetProperty("startTime").GetString(),
+                endTime = fix.GetProperty("endTime").GetString(),
+                hallId = fix.GetProperty("hallId").GetGuid(),
+                reason = "Projector repair in the usual hall",
+            }));
+
+        Assert.Empty(await ProblemsAsync(client, s));
     }
 
     [Fact]

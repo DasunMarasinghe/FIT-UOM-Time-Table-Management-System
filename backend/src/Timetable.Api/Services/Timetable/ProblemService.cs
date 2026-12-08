@@ -82,7 +82,7 @@ public sealed class ProblemService(
             .Select(f => new ClashFixDto(
                 f.Rank, f.Kind, f.Description, f.HallId, f.HallName, f.Day, f.Start, f.End, f.Date,
                 f.OccurrenceId, f.ApplyNow, f.Reasons,
-                f.ApplyNow
+                f.Kind != FixKind.OneClass
                     ? new SessionRequest(
                         row.OfferingId, row.LecturerId, f.HallId, f.Day, f.Start, f.End, row.SessionType,
                         row.Recurrence, row.Recurrence == Recurrence.Once ? f.Date ?? row.OnceDate : null,

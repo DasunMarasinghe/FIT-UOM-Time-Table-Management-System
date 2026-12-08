@@ -52,6 +52,11 @@ const halls = [
   { id: 'hall-l2', name: 'Lecture Hall 02', buildingName: 'Main', capacity: 150, hallType: 'LECTURE_HALL' },
 ]
 
+const lecturers = [
+  { id: 'lec-perera', title: 'Dr.', fullName: 'Nadeesha Perera', departmentCode: 'IT' },
+  { id: 'lec-fernando', title: 'Ms.', fullName: 'Ishara Fernando', departmentCode: 'IT' },
+]
+
 function makeSessionRow(overrides: Partial<Session> = {}): Session {
   return {
     id: 'session-1', offeringId: 'off-in2101', semesterId: 'sem-1', subjectCode: 'IN2101',
@@ -89,7 +94,7 @@ function setup({
   const store = [...sessions]
 
   const fetchMock = mockFetch(async (url, init) => {
-    const { pathname } = new URL(url, 'http://localhost')
+    const { pathname, searchParams } = new URL(url, 'http://localhost')
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(String(init.body)) : null
 
@@ -97,13 +102,20 @@ function setup({
     if (pathname === '/api/v1/semesters') return paged([semester])
     if (pathname === '/api/v1/offerings') return paged(offerings)
     if (pathname === '/api/v1/halls') return paged(halls)
+    if (pathname === '/api/v1/lecturers') return paged(lecturers)
     if (pathname === '/api/v1/allocations') {
       return paged([
         { lecturerId: 'lec-perera', lecturerName: 'Dr. Nadeesha Perera', role: 'MAIN' },
         { lecturerId: 'lec-fernando', lecturerName: 'Ms. Ishara Fernando', role: 'ASSISTANT' },
       ])
     }
-    if (pathname === '/api/v1/sessions' && method === 'GET') return paged(store)
+    if (pathname === '/api/v1/sessions' && method === 'GET') {
+      const matches = (s: Session) =>
+        (['batchId', 'lecturerId', 'hallId'] as const).every(
+          (key) => !searchParams.has(key) || s[key] === searchParams.get(key),
+        )
+      return paged(store.filter(matches))
+    }
     if (pathname === '/api/v1/sessions/validate') {
       return jsonResponse({
         hasHardClashes: false, classCount: 14, hardClashes: [],
@@ -302,6 +314,67 @@ describe('Timetable planner', () => {
     setup({ user: testUser })
     renderApp('/coordinator/timetable')
     expect(await screen.findByRole('heading', { name: 'Timetable Planner' })).toBeInTheDocument()
+  })
+
+  // Sessions of two batches: Dr. Perera teaches both, Ms. Fernando one, in two halls.
+  const mixedWeek = () => [
+    makeSessionRow(),
+    makeSessionRow({
+      id: 's-se', offeringId: 'off-se', subjectCode: 'SE2101', batchId: 'batch-se', batchName: 'SE 2024 Batch',
+      dayOfWeek: 'THURSDAY', startTime: '13:15:00', endTime: '14:15:00', recurrence: 'ODD_WEEKS',
+      hallId: 'hall-l2', hallName: 'Lecture Hall 02',
+    }),
+    makeSessionRow({
+      id: 's-fernando', subjectCode: 'IN2111', lecturerId: 'lec-fernando', lecturerName: 'Ms. Ishara Fernando',
+      dayOfWeek: 'FRIDAY', hallId: 'hall-l2', hallName: 'Lecture Hall 02',
+    }),
+  ]
+
+  it("shows one lecturer's week across batches", async () => {
+    const { fetchMock } = setup({ sessions: mixedWeek() })
+    const user = userEvent.setup()
+    renderApp('/coordinator/timetable')
+
+    await screen.findByRole('region', { name: 'Monday' })
+    await user.selectOptions(screen.getByLabelText('View by'), 'lecturer')
+    expect(screen.getByLabelText('Lecturer')).toHaveValue('lec-fernando')
+    await user.selectOptions(screen.getByLabelText('Lecturer'), 'lec-perera')
+
+    const thursday = await screen.findByRole('region', { name: 'Thursday' })
+    expect(within(thursday).getByText('13:15–14:15 · SE2101')).toBeInTheDocument()
+    expect(within(thursday).getByText('SE 2024 Batch')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Monday' })).getByText('IT 2024 Batch')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Friday' })).getByText('No sessions')).toBeInTheDocument()
+    // 2 hours every week, plus 1 hour in odd weeks only.
+    expect(screen.getByText('2 sessions · 2.5 hours in a normal week')).toBeInTheDocument()
+
+    // New sessions are added from a batch's week, where its subjects are known.
+    expect(screen.queryByRole('button', { name: 'Add session' })).not.toBeInTheDocument()
+    const lastGet = calls(fetchMock, '/api/v1/sessions', 'GET').at(-1)!
+    const query = new URL(String(lastGet[0]), 'http://localhost').searchParams
+    expect(query.get('lecturerId')).toBe('lec-perera')
+    expect(query.has('batchId')).toBe(false)
+  })
+
+  it("shows one hall's week and edits a session from it", async () => {
+    const { fetchMock } = setup({ sessions: mixedWeek() })
+    const user = userEvent.setup()
+    renderApp('/coordinator/timetable?view=hall&hallId=hall-l2')
+
+    const friday = await screen.findByRole('region', { name: 'Friday' })
+    expect(within(friday).getByText('Ms. Ishara Fernando')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Monday' })).getByText('No sessions')).toBeInTheDocument()
+
+    const card = within(friday).getByRole('article', { name: 'IN2111 Lecture' })
+    await user.click(within(card).getByRole('button', { name: 'Edit' }))
+    const form = screen.getByRole('form', { name: 'Edit session' })
+    await user.selectOptions(within(form).getByLabelText('Hall'), 'hall-l1')
+    await user.click(within(form).getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText(/Saved IN2101 on Fridays/)).toBeInTheDocument()
+    const [url, init] = calls(fetchMock, '/api/v1/sessions/s-fernando', 'PUT')[0]
+    expect(String(url)).toContain('s-fernando')
+    expect(JSON.parse(String(init!.body))).toMatchObject({ hallId: 'hall-l1', lecturerId: 'lec-fernando' })
   })
 })
 
