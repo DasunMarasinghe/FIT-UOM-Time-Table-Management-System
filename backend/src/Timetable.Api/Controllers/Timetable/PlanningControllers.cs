@@ -63,3 +63,17 @@ public class ClashesController(ProblemService service) : ControllerBase
     public Task<ClashFixesDto> Fixes(string problemId, CancellationToken ct) =>
         service.GetFixesAsync(problemId, ct);
 }
+
+/// <summary>Summary numbers for the coordinator (Member 3).</summary>
+[ApiController]
+[Authorize(Roles = TimetableRoles.Editors)]
+[Route("api/v1/dashboard/coordinator")]
+[Produces("application/json")]
+public class CoordinatorDashboardController(DashboardService service) : ControllerBase
+{
+    /// <summary>Numbers for the ACTIVE semester, or for the one given.</summary>
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<CoordinatorDashboardDto> Get([FromQuery] Guid? semesterId, CancellationToken ct) =>
+        service.GetCoordinatorAsync(semesterId, ct);
+}
