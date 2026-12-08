@@ -36,6 +36,12 @@ public sealed record FreeSlotRequest
     public DateOnly? To { get; init; }
 
     public int Limit { get; init; } = 10;
+
+    /// <summary>Only these days of the week; null for every teaching day.</summary>
+    public IReadOnlyCollection<DayOfWeek>? Days { get; init; }
+
+    /// <summary>Classes to ignore, e.g. the ones of a session that is being moved.</summary>
+    public IReadOnlyCollection<Guid> ExcludedOccurrenceIds { get; init; } = [];
 }
 
 /// <param name="FirstDate">The first date the slot applies to.</param>
@@ -48,7 +54,11 @@ public sealed record FreeSlot(
     DateOnly FirstDate,
     int DateCount,
     int Score,
-    IReadOnlyList<string> Reasons);
+    IReadOnlyList<string> Reasons)
+{
+    /// <summary>Every date the slot applies to, first to last.</summary>
+    public IReadOnlyList<DateOnly> Dates { get; init; } = [];
+}
 
 /// <summary>
 /// Finds times when a batch, a lecturer (and optionally a hall) are all free, and ranks them
@@ -90,9 +100,10 @@ public sealed class FreeSlotFinder(
                     request.HallId is { } hall ? new HashSet<Guid> { hall } : new HashSet<Guid>(),
                     new HashSet<Guid> { request.LecturerId },
                     new HashSet<Guid> { request.BatchId },
-                    new HashSet<Guid>()),
+                    request.ExcludedOccurrenceIds.ToHashSet()),
                 cancellationToken))
-            .Where(c => c.Status != OccurrenceStatus.Cancelled)
+            .Where(c => c.Status != OccurrenceStatus.Cancelled &&
+                        !request.ExcludedOccurrenceIds.Contains(c.OccurrenceId))
             .ToLookup(c => DateOnly.FromDateTime(SriLankaTime.ToLocal(c.StartsAt)));
 
         var results = new List<FreeSlot>();
@@ -122,7 +133,7 @@ public sealed class FreeSlotFinder(
         var candidates = new List<Candidate>();
         var once = request.Recurrence == Recurrence.Once;
 
-        foreach (var day in Days)
+        foreach (var day in Days.Where(d => request.Days is null || request.Days.Contains(d)))
         {
             var dates = await calendar.GetClassDatesAsync(
                 request.SemesterId, day, once ? Recurrence.Weekly : request.Recurrence, null, ct);
@@ -219,7 +230,10 @@ public sealed class FreeSlotFinder(
             candidate.Dates[0],
             candidate.Dates.Count,
             (int)Math.Round(points.Average()) + earliness,
-            [reason!, earliness >= EarlinessPoints * 0.75 ? "Early in the day" : "Later in the day"]);
+            [reason!, earliness >= EarlinessPoints * 0.75 ? "Early in the day" : "Later in the day"])
+        {
+            Dates = candidate.Dates
+        };
     }
 
     /// <summary>
