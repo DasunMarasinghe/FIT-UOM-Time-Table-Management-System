@@ -22,7 +22,9 @@ public static class TimetableModule
         services.AddScoped<IOccurrenceReader, EfOccurrenceReader>();
         services.AddScoped<SessionService>();
         services.AddScoped<FreeSlotFinder>();
+        services.AddScoped<SlotsWithHallsFinder>();
         services.AddScoped<FreeSlotService>();
+        services.AddScoped<DashboardService>();
         services.AddScoped<UnallocatedService>();
         services.AddScoped<TimetableProblemScanner>();
         services.AddScoped<ClashFixPlanner>();
