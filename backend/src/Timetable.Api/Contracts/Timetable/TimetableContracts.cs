@@ -224,7 +224,8 @@ public record TimetableProblemDto(
     bool AffectsEveryDate);
 
 /// <param name="SessionUpdate">
-/// When ApplyNow is true: the body to send to PUT /sessions/{sessionId} to apply the fix.
+/// For a whole-session fix: the body to send to PUT /sessions/{sessionId} to apply it. Null for a
+/// one-class move, which is applied with POST /occurrences/{occurrenceId}/reschedule.
 /// </param>
 public record ClashFixDto(
     int Rank,

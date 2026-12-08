@@ -36,6 +36,13 @@ export interface Allocation {
   role: 'MAIN' | 'ASSISTANT'
 }
 
+export interface Lecturer {
+  id: string
+  title: string
+  fullName: string
+  departmentCode: string
+}
+
 export interface Hall {
   id: string
   name: string
@@ -306,10 +313,20 @@ export function listHalls(token: string) {
   return all<Hall>(token, '/api/v1/halls', {})
 }
 
+export function listLecturers(token: string) {
+  return all<Lecturer>(token, '/api/v1/lecturers', {})
+}
+
+/** "Dr. Nadeesha Perera": the same name the sessions list shows. */
+export const lecturerName = (l: Lecturer) => `${l.title} ${l.fullName}`.trim()
+
 // ---------- sessions ----------
 
-export function listSessions(token: string, semesterId: string, batchId: string) {
-  return all<Session>(token, '/api/v1/sessions', { semesterId, batchId })
+/** One batch's, one lecturer's or one hall's sessions in a semester. */
+export type SessionFilter = { batchId: string } | { lecturerId: string } | { hallId: string }
+
+export function listSessions(token: string, semesterId: string, filter: SessionFilter) {
+  return all<Session>(token, '/api/v1/sessions', { semesterId, ...filter })
 }
 
 export function validateSession(token: string, request: SessionRequest) {
