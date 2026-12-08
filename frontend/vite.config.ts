@@ -9,6 +9,8 @@ export default defineConfig({
     proxy: {
       // Forward API calls to the ASP.NET backend during development.
       '/api': 'http://localhost:5289',
+      // Calendar subscription links are served by the API too.
+      '/calendar/': 'http://localhost:5289',
     },
   },
   test: {
