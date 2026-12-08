@@ -10,13 +10,13 @@ using Timetable.Domain.Timetable;
 namespace Timetable.Api.Services.Timetable;
 
 /// <summary>Turns a free slot request for an offering into a search by the finder.</summary>
-public sealed class FreeSlotService(ApplicationDbContext db, FreeSlotFinder finder)
+public sealed class FreeSlotService(ApplicationDbContext db, SlotsWithHallsFinder finder)
 {
     public async Task<IReadOnlyList<FreeSlotDto>> FindAsync(FreeSlotQuery query, CancellationToken ct)
     {
         var offering = await db.Offerings.AsNoTracking()
                            .Where(o => o.Id == query.OfferingId)
-                           .Select(o => new { o.SemesterId, o.BatchId, o.Semester.Status })
+                           .Select(o => new { o.SemesterId, o.BatchId, o.Semester.Status, o.ExpectedStudents })
                            .FirstOrDefaultAsync(ct)
                        ?? throw new NotFoundException("Offering", query.OfferingId);
 
@@ -42,11 +42,12 @@ public sealed class FreeSlotService(ApplicationDbContext db, FreeSlotFinder find
             From = query.From,
             To = query.To,
             Limit = query.Limit
-        }, ct);
+        }, offering.ExpectedStudents, ct);
 
         return slots
             .Select(s => new FreeSlotDto(
-                s.Day, s.Start, s.End, s.FirstDate, s.DateCount, s.Score, s.Reasons))
+                s.Slot.Day, s.Slot.Start, s.Slot.End, s.Slot.FirstDate, s.Slot.DateCount, s.Slot.Score,
+                s.Slot.Reasons, s.HallId, s.HallName, s.SpareSeats))
             .ToList();
     }
 }
@@ -59,6 +60,16 @@ public sealed class FreeSlotService(ApplicationDbContext db, FreeSlotFinder find
 public sealed class UnallocatedService(ApplicationDbContext db)
 {
     public async Task<PagedResult<UnallocatedOfferingDto>> ListAsync(UnallocatedQuery query, CancellationToken ct)
+    {
+        var items = await ListAllAsync(query, ct);
+
+        return new PagedResult<UnallocatedOfferingDto>(
+            items.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToList(),
+            query.Page, query.PageSize, items.Count);
+    }
+
+    /// <summary>Every unallocated offering that matches, without paging.</summary>
+    public async Task<IReadOnlyList<UnallocatedOfferingDto>> ListAllAsync(UnallocatedQuery query, CancellationToken ct)
     {
         var offerings = db.Offerings.AsNoTracking().AsQueryable();
         if (query.SemesterId is { } semesterId) offerings = offerings.Where(o => o.SemesterId == semesterId);
@@ -112,8 +123,6 @@ public sealed class UnallocatedService(ApplicationDbContext db)
             .Where(o => o.MissingHours > 0)
             .ToList();
 
-        return new PagedResult<UnallocatedOfferingDto>(
-            items.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToList(),
-            query.Page, query.PageSize, items.Count);
+        return items;
     }
 }

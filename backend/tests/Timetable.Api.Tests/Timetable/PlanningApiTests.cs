@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Timetable.Domain.Timetable;
+using Occurrence = Timetable.Api.Domain.Timetable.Occurrence;
 
 namespace Timetable.Api.Tests.Timetable;
 
@@ -59,6 +62,90 @@ public class PlanningApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
 
         Assert.InRange(slots[0].GetProperty("score").GetInt32(), 0, 100);
         Assert.True(slots[0].GetProperty("dateCount").GetInt32() >= 1);
+    }
+
+    [Fact]
+    public async Task Every_free_slot_comes_with_a_hall_that_fits()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+
+        var slots = await Json(await client.GetAsync(SlotsUrl(s)));
+
+        Assert.NotEmpty(slots.EnumerateArray());
+        Assert.All(slots.EnumerateArray(), x =>
+        {
+            Assert.NotEqual(Guid.Empty, x.GetProperty("hallId").GetGuid());
+            Assert.False(string.IsNullOrEmpty(x.GetProperty("hallName").GetString()));
+            Assert.True(x.GetProperty("spareSeats").GetInt32() >= 0);
+        });
+
+        var chosen = s.NextHall();
+        var inChosen = await Json(await client.GetAsync(SlotsUrl(s, extra: $"&hallId={chosen}")));
+        Assert.All(inChosen.EnumerateArray(), x =>
+        {
+            Assert.Equal(chosen, x.GetProperty("hallId").GetGuid());
+            Assert.Equal(100, x.GetProperty("spareSeats").GetInt32()); // 200 seats, 100 students
+        });
+    }
+
+    [Fact]
+    public async Task The_dashboard_counts_one_semesters_timetable()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+        var url = $"/api/v1/dashboard/coordinator?semesterId={s.SemesterId}";
+
+        var empty = await Json(await client.GetAsync(url));
+        Assert.Equal(0, empty.GetProperty("sessions").GetInt32());
+        Assert.Equal(3, empty.GetProperty("offeringsNotScheduled").GetInt32());
+        Assert.Equal(0, empty.GetProperty("blockingProblems").GetInt32());
+
+        var created = await Json(await Created(client.PostAsJsonAsync(Sessions, Body(s))));
+        var sessionId = created.GetProperty("id").GetGuid();
+
+        // The scenario's classes are years ahead, so add three dated today for the week counts.
+        var today = DateOnly.FromDateTime(SriLankaTime.ToLocal(DateTimeOffset.UtcNow));
+        await factory.WithDbAsync(async db =>
+        {
+            var template = await db.Occurrences.AsNoTracking().FirstAsync(o => o.SessionId == sessionId);
+            Occurrence Today(int hour, OccurrenceStatus status) => new()
+            {
+                SessionId = sessionId, Date = today,
+                StartsAt = SriLankaTime.ToUtc(today, new(hour, 0)), EndsAt = SriLankaTime.ToUtc(today, new(hour + 1, 0)),
+                HallId = template.HallId, LecturerId = template.LecturerId, BatchId = template.BatchId, Status = status,
+            };
+            db.Occurrences.AddRange(
+                Today(9, OccurrenceStatus.Scheduled), Today(14, OccurrenceStatus.Moved),
+                Today(16, OccurrenceStatus.Cancelled));
+            await db.SaveChangesAsync();
+        });
+
+        var after = await Json(await client.GetAsync(url));
+        Assert.Equal(1, after.GetProperty("sessions").GetInt32());
+        Assert.Equal(2, after.GetProperty("classesThisWeek").GetInt32());
+        Assert.Equal(2, after.GetProperty("classesToday").GetInt32());
+        Assert.Equal(1, after.GetProperty("cancelledThisWeek").GetInt32());
+        Assert.Equal(1, after.GetProperty("movedThisWeek").GetInt32());
+        Assert.Equal(2, after.GetProperty("offeringsNotScheduled").GetInt32());
+        Assert.Equal(1, after.GetProperty("offeringsPartlyScheduled").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_dashboard_defaults_to_the_active_semester_and_is_for_editors()
+    {
+        var coordinator = await factory.ClientAsync(
+            PostgresApiFactory.CoordinatorEmail, PostgresApiFactory.CoordinatorPassword);
+        var student = await factory.ClientAsync(
+            PostgresApiFactory.StudentEmail, PostgresApiFactory.StudentPassword);
+
+        var active = await Json(await coordinator.GetAsync("/api/v1/dashboard/coordinator"));
+        Assert.Equal("ACTIVE", active.GetProperty("status").GetString());
+        Assert.Equal("2026/2027", active.GetProperty("academicYear").GetString());
+
+        var unknown = await coordinator.GetAsync($"/api/v1/dashboard/coordinator?semesterId={Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await student.GetAsync("/api/v1/dashboard/coordinator")).StatusCode);
     }
 
     [Fact]

@@ -200,3 +200,8 @@ Authorization: Bearer {{token}}
 ###     its "sessionUpdate" to PUT /api/v1/sessions/{sessionId}.
 GET {{host}}/api/v1/clashes/{{problems.response.body.$[0].id}}/fixes
 Authorization: Bearer {{token}}
+
+### 17. The coordinator's numbers for the ACTIVE semester (add ?semesterId= for another).
+###     Free slots (request 11) now also return the best-fit hall for each slot.
+GET {{host}}/api/v1/dashboard/coordinator
+Authorization: Bearer {{token}}
