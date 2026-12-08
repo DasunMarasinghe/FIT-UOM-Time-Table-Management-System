@@ -1,5 +1,6 @@
 using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Academic;
+using Timetable.Api.Domain.Academic;
 using Timetable.Application.Timetable.Problems;
 using Timetable.Domain.Timetable;
 
@@ -123,7 +124,9 @@ public class FreeSlotQuery
     public Recurrence Recurrence { get; set; } = Recurrence.Weekly;
     public int? GroupNumber { get; set; }
 
-    /// <summary>When set, times when this hall is busy are left out.</summary>
+    /// <summary>
+    /// When set, only times when this hall is free. Otherwise each slot gets the best-fit hall.
+    /// </summary>
     public Guid? HallId { get; set; }
     public bool IsOnline { get; set; }
     public DateOnly? From { get; set; }
@@ -134,6 +137,8 @@ public class FreeSlotQuery
 /// <param name="FirstDate">The first date the slot applies to.</param>
 /// <param name="DateCount">How many dates it applies to (1 for a ONCE search).</param>
 /// <param name="Score">0 to 100, higher is better.</param>
+/// <param name="HallId">The best-fit hall free on every date, or the hall that was asked for.</param>
+/// <param name="SpareSeats">Seats left over; negative when the hall asked for is too small.</param>
 public record FreeSlotDto(
     DayOfWeek DayOfWeek,
     TimeOnly StartTime,
@@ -141,7 +146,29 @@ public record FreeSlotDto(
     DateOnly FirstDate,
     int DateCount,
     int Score,
-    IReadOnlyList<string> Reasons);
+    IReadOnlyList<string> Reasons,
+    Guid HallId,
+    string HallName,
+    int SpareSeats);
+
+// ---------- Coordinator dashboard ----------
+
+/// <summary>Numbers for one semester. "This week" is Monday to Sunday in Sri Lanka.</summary>
+public record CoordinatorDashboardDto(
+    Guid SemesterId,
+    string AcademicYear,
+    int Number,
+    SemesterStatus Status,
+    int Sessions,
+    DateOnly WeekStart,
+    int ClassesThisWeek,
+    int ClassesToday,
+    int CancelledThisWeek,
+    int MovedThisWeek,
+    int OfferingsNotScheduled,
+    int OfferingsPartlyScheduled,
+    int BlockingProblems,
+    int WarningProblems);
 
 public enum ScheduleStatus { NotScheduled, PartlyScheduled }
 
