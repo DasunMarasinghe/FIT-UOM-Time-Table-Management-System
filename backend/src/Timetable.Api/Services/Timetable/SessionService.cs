@@ -138,9 +138,17 @@ public sealed class SessionService(
         var existing = session.Occurrences.Select(ToRules).ToList();
         var fresh = await AllClassesAsync(session.Id, request, offering, ct);
 
-        // Classes changed one by one (Member 5's session_changes) will be added here; until
-        // then the planner protects them through their CANCELLED or MOVED status.
-        var plan = RegenerationPlanner.Plan(existing, fresh, new Dictionary<Guid, DateOnly>(), clock.GetUtcNow());
+        // Classes changed one by one (Member 5's session_changes), with the date each was first
+        // on, so a class moved to another week is not generated again on its old date.
+        var changed = (await db.SessionChanges.AsNoTracking()
+                .Where(c => c.Occurrence.SessionId == id)
+                .OrderBy(c => c.Id) // UUID v7: oldest first
+                .Select(c => new { c.OccurrenceId, c.PreviousDate })
+                .ToListAsync(ct))
+            .GroupBy(c => c.OccurrenceId)
+            .ToDictionary(g => g.Key, g => g.First().PreviousDate);
+
+        var plan = RegenerationPlanner.Plan(existing, fresh, changed, clock.GetUtcNow());
 
         var proposed = ToProposed(plan.ToAdd, offering)
             .Concat(plan.ToUpdate.Select(o => ToProposed(o, offering) with { OccurrenceId = o.Id }))
