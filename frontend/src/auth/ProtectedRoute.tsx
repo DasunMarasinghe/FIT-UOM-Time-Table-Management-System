@@ -5,9 +5,11 @@ import type { Role } from './roles'
 interface ProtectedRouteProps {
   /** If set, the user must have this role; otherwise they go to the dashboard. */
   role?: Role
+  /** If set, the user must have at least one of these roles. */
+  anyOf?: Role[]
 }
 
-export default function ProtectedRoute({ role }: ProtectedRouteProps) {
+export default function ProtectedRoute({ role, anyOf }: ProtectedRouteProps) {
   const { user } = useAuth()
   const location = useLocation()
 
@@ -16,6 +18,10 @@ export default function ProtectedRoute({ role }: ProtectedRouteProps) {
   }
 
   if (role && !user.roles.includes(role)) {
+    return <Navigate to="/dashboard" replace />
+  }
+
+  if (anyOf && !anyOf.some((r) => user.roles.includes(r))) {
     return <Navigate to="/dashboard" replace />
   }
 
