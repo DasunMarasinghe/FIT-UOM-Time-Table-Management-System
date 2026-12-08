@@ -34,7 +34,8 @@ describe('protected routes', () => {
     await user.type(screen.getByLabelText('Enter Password'), 'Secret123')
     await user.click(screen.getByRole('button', { name: 'Sign In' }))
 
-    expect(await screen.findByRole('heading', { name: 'Timetable' })).toBeInTheDocument()
+    // An admin's /timetable is the coordinator's planner.
+    expect(await screen.findByRole('heading', { name: 'Timetable Planner' })).toBeInTheDocument()
   })
 })
 

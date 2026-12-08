@@ -1,0 +1,281 @@
+import { Fragment, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { useAuth } from '../../auth/useAuth'
+import PageHeader from '../../components/layout/PageHeader'
+import {
+  getFixes,
+  listProblems,
+  listSemesters,
+  rescheduleClass,
+  updateSession,
+} from '../../services/timetableService'
+import type {
+  ClashFix,
+  ClashFixes,
+  Semester,
+  TimetableProblem,
+} from '../../services/timetableService'
+import { shortDate } from '../student/studentDates'
+import SemesterPicker from './SemesterPicker'
+import { codeLabel, dayLabels, fixKindLabels, toInputTime } from './coordinatorText'
+import './CoordinatorPages.css'
+
+type FixesState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: ClashFixes }
+
+export default function ProblemsPage() {
+  const { token } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const [semesters, setSemesters] = useState<Semester[] | null>(null)
+  const [problems, setProblems] = useState<{ key: string; items: TimetableProblem[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [fixes, setFixes] = useState<FixesState>({ status: 'loading' })
+  const [reason, setReason] = useState('')
+  const [reload, setReload] = useState(0)
+
+  const semesterId = params.get('semesterId') || semesters?.[0]?.id || ''
+  const key = `${semesterId}|${reload}`
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    listSemesters(token)
+      .then((found) => {
+        if (!cancelled) setSemesters(found)
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token])
+
+  useEffect(() => {
+    if (!token || !semesterId) return
+    let cancelled = false
+    listProblems(token, semesterId)
+      .then((items) => {
+        if (!cancelled) setProblems({ key, items })
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token, semesterId, key])
+
+  function showFixes(problem: TimetableProblem) {
+    if (!token) return
+    if (openId === problem.id) {
+      setOpenId(null)
+      return
+    }
+    setOpenId(problem.id)
+    setFixes({ status: 'loading' })
+    setReason(`Timetable change: ${codeLabel(problem.code).toLowerCase()}`)
+    getFixes(token, problem.id)
+      .then((data) => setFixes({ status: 'ready', data }))
+      .catch((e: Error) => setFixes({ status: 'error', message: e.message }))
+  }
+
+  async function apply(problem: TimetableProblem, fix: ClashFix) {
+    if (!token) return
+    setError(null)
+    try {
+      if (fix.sessionUpdate) {
+        await updateSession(token, problem.sessionId, fix.sessionUpdate)
+      } else if (fix.occurrenceId && fix.date) {
+        await rescheduleClass(token, fix.occurrenceId, {
+          date: fix.date,
+          startTime: fix.startTime,
+          endTime: fix.endTime,
+          hallId: fix.hallId,
+          reason,
+        })
+      }
+      setMessage(`Applied: ${fix.description}.`)
+      setOpenId(null)
+      setReload((n) => n + 1)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const loading = !problems || problems.key !== key
+  const items = problems?.items ?? []
+
+  return (
+    <>
+      <PageHeader title="Problems and Fixes" subtitle="Clashes and warnings in the saved timetable" />
+
+      <div className="page-body coord-page">
+        {semesters !== null && (
+          <div className="coord-toolbar">
+            <SemesterPicker
+              semesters={semesters}
+              value={semesterId}
+              onChange={(id) => {
+                setParams({ semesterId: id })
+                setOpenId(null)
+                setMessage(null)
+              }}
+            />
+          </div>
+        )}
+
+        {error && (
+          <p role="alert" className="coord-error">
+            {error}
+          </p>
+        )}
+        {message && (
+          <p role="status" className="coord-success">
+            {message}
+          </p>
+        )}
+
+        {semesterId && loading && !error && <p role="status">Loading problems…</p>}
+
+        {!loading && items.length === 0 && (
+          <section className="coord-card">
+            <p className="coord-muted">No problems in this semester&apos;s timetable.</p>
+          </section>
+        )}
+
+        {!loading && items.length > 0 && (
+          <section className="coord-card coord-table-wrapper">
+            <table className="coord-table" aria-label="Timetable problems">
+              <thead>
+                <tr>
+                  <th scope="col">Problem</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">When</th>
+                  <th scope="col">Details</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Fixes</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((p) => (
+                  <Fragment key={p.id}>
+                    <tr>
+                      <td>
+                        <span
+                          className={`coord-badge coord-badge-${p.severity === 'BLOCKING' ? 'blocking' : 'warning'}`}
+                        >
+                          {p.severity === 'BLOCKING' ? 'Blocking' : 'Warning'}
+                        </span>{' '}
+                        {codeLabel(p.code)}
+                      </td>
+                      <td>
+                        {p.subjectCode} · {p.batchName}
+                        {p.groupNumber !== null && ` · G${p.groupNumber}`}
+                        <br />
+                        <span className="coord-muted">
+                          {p.lecturerName} · {p.hallName}
+                        </span>
+                      </td>
+                      <td>
+                        {dayLabels[p.dayOfWeek]} {toInputTime(p.startTime)}–{toInputTime(p.endTime)}
+                        <br />
+                        <span className="coord-muted">
+                          {p.dates.length === 0
+                            ? 'No classes'
+                            : p.affectsEveryDate
+                              ? `Every class (${p.dates.length})`
+                              : p.dates.map(shortDate).join(', ')}
+                        </span>
+                      </td>
+                      <td>{p.message}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="coord-button"
+                          aria-expanded={openId === p.id}
+                          onClick={() => showFixes(p)}
+                        >
+                          {openId === p.id ? 'Hide fixes' : 'Show fixes'}
+                        </button>
+                      </td>
+                    </tr>
+                    {openId === p.id && (
+                      <tr>
+                        <td colSpan={5}>
+                          <FixList
+                            problem={p}
+                            state={fixes}
+                            reason={reason}
+                            onReason={setReason}
+                            onApply={(fix) => void apply(p, fix)}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+      </div>
+    </>
+  )
+}
+
+interface FixListProps {
+  problem: TimetableProblem
+  state: FixesState
+  reason: string
+  onReason: (reason: string) => void
+  onApply: (fix: ClashFix) => void
+}
+
+function FixList({ problem, state, reason, onReason, onApply }: FixListProps) {
+  if (state.status === 'loading') return <p role="status">Finding fixes…</p>
+  if (state.status === 'error') return <p className="coord-error">{state.message}</p>
+
+  const { fixes, note } = state.data
+  const oneClass = fixes.some((f) => f.kind === 'ONE_CLASS')
+
+  return (
+    <div className="coord-fixes" aria-label={`Fixes for ${problem.subjectCode}`}>
+      {fixes.length === 0 && <p className="coord-muted">{note ?? 'No fix was found.'}</p>}
+
+      {oneClass && (
+        <label className="coord-field">
+          <span>Reason (students will see it)</span>
+          <input value={reason} onChange={(e) => onReason(e.target.value)} />
+        </label>
+      )}
+
+      {fixes.map((fix) => (
+        <div key={fix.rank} className="coord-fix">
+          <span>
+            <strong>
+              {fix.rank}. {fixKindLabels[fix.kind]}:
+            </strong>{' '}
+            {fix.description}
+            {fix.reasons.length > 0 && (
+              <span className="coord-muted"> · {fix.reasons.join(', ')}</span>
+            )}
+          </span>
+          <button
+            type="button"
+            className="coord-button-primary"
+            disabled={fix.kind === 'ONE_CLASS' && reason.trim() === ''}
+            onClick={() => onApply(fix)}
+          >
+            {fix.kind === 'ONE_CLASS' ? 'Move this class' : 'Apply to the session'}
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
