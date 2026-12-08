@@ -8,6 +8,9 @@ import DashboardPage from '../pages/common/DashboardPage'
 import TimetablePage from '../pages/common/TimetablePage'
 import LoginPage from '../pages/auth/LoginPage'
 import UsersPage from '../pages/admin/UsersPage'
+import PlannerPage from '../pages/coordinator/PlannerPage'
+import ProblemsPage from '../pages/coordinator/ProblemsPage'
+import UnscheduledPage from '../pages/coordinator/UnscheduledPage'
 import StudentNotificationsPage from '../pages/student/StudentNotificationsPage'
 import StudentTimetablePage from '../pages/student/StudentTimetablePage'
 
@@ -44,6 +47,15 @@ export default function AppRoutes() {
                 element={<ComingSoonPage title={page.title} />}
               />
             ))}
+          </Route>
+
+          <Route
+            path="/coordinator"
+            element={<ProtectedRoute anyOf={[Roles.Coordinator, Roles.Admin]} />}
+          >
+            <Route path="timetable" element={<PlannerPage />} />
+            <Route path="problems" element={<ProblemsPage />} />
+            <Route path="unscheduled" element={<UnscheduledPage />} />
           </Route>
 
           <Route path="/student" element={<ProtectedRoute role={Roles.Student} />}>
