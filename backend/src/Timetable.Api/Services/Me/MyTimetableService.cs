@@ -99,6 +99,37 @@ public sealed class MyTimetableService(ApplicationDbContext db, TimeProvider clo
             await db.Notifications.CountAsync(n => n.UserId == caller.UserId && n.ReadAt == null, ct));
     }
 
+    /// <summary>One day's published classes for the public display, by default today's.</summary>
+    public async Task<PublicTimetableDto> GetPublicDayAsync(DateOnly? date, Guid? batchId, CancellationToken ct)
+    {
+        var day = date ?? Today;
+        var query = Published().Where(o => o.Date == day);
+        if (batchId is { } batch)
+        {
+            query = query.Where(o => o.BatchId == batch);
+        }
+
+        var rows = await query
+            .OrderBy(o => o.StartsAt).ThenBy(o => o.Batch.Name).ThenBy(o => o.GroupNumber)
+            .Select(o => new
+            {
+                o.StartsAt, o.EndsAt, o.Status, o.GroupNumber, o.IsOnline, BatchName = o.Batch.Name,
+                SubjectCode = o.Session.Offering.Subject.Code, SubjectName = o.Session.Offering.Subject.Name,
+                o.Session.SessionType, HallName = o.Hall.Name,
+            })
+            .ToListAsync(ct);
+
+        return new PublicTimetableDto(
+            day,
+            clock.GetUtcNow(),
+            rows.Select(r => new PublicClassDto(
+                    TimeOnly.FromDateTime(SriLankaTime.ToLocal(r.StartsAt)),
+                    TimeOnly.FromDateTime(SriLankaTime.ToLocal(r.EndsAt)),
+                    r.SubjectCode, r.SubjectName, r.SessionType, r.BatchName, r.GroupNumber,
+                    r.HallName, r.IsOnline, r.Status))
+                .ToList());
+    }
+
     /// <summary>Classes whose current date is in the range, in time order. Cancelled ones are included.</summary>
     public Task<List<MyClassDto>> ClassesAsync(Audience audience, DateOnly from, DateOnly to, CancellationToken ct) =>
         ToClassesAsync(Visible(audience).Where(o => o.Date >= from && o.Date <= to), from: null, to: null, ct);
