@@ -189,6 +189,12 @@ builder.Services.AddScoped<Timetable.Api.Services.Changes.ClassChangeService>();
 // Personal timetable and the lecturer and student dashboards (Member 5)
 builder.Services.AddScoped<Timetable.Api.Services.Me.MyTimetableService>();
 
+// Reports and calendar subscriptions (Member 5). QuestPDF is free for publicly funded
+// universities and for learning under its Community licence.
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+builder.Services.AddScoped<Timetable.Api.Services.Reports.ReportService>();
+builder.Services.AddScoped<Timetable.Api.Services.Calendar.CalendarFeedService>();
+
 // Email copies of notices, sent in the background. No Email:Host = written to the log only.
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
 var emailOptions = builder.Configuration.GetSection(EmailOptions.Section).Get<EmailOptions>() ?? new EmailOptions();
