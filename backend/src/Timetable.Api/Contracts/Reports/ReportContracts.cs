@@ -44,9 +44,11 @@ public record ReportPeriodDto(Guid SemesterId, string SemesterName, DateOnly Fro
 /// <param name="UsedPercent">Null when the hall was never open in the period.</param>
 public record WeekUsageDto(DateOnly WeekStart, decimal OpenHours, decimal BookedHours, int? UsedPercent);
 
+/// <param name="PeakDay">The weekday with the most booked hours; null when nothing is booked.</param>
 public record HallUsageDto(
     Guid HallId, string HallName, string BuildingName,
-    decimal OpenHours, decimal BookedHours, int? UsedPercent, IReadOnlyList<WeekUsageDto> Weeks);
+    decimal OpenHours, decimal BookedHours, int? UsedPercent, IReadOnlyList<WeekUsageDto> Weeks,
+    DayOfWeek? PeakDay);
 
 /// <summary>One cell of the peak-hour grid: the share of open hall time in use.</summary>
 public record PeakHourDto(DayOfWeek Day, TimeOnly From, TimeOnly To, int? UsedPercent);

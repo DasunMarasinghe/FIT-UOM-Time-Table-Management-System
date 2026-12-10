@@ -142,11 +142,13 @@ export default function CalendarExportPage() {
               </div>
             </div>
           ) : (
-            status?.active && (
-              <p className="coord-muted" style={{ marginBottom: 12 }}>
-                For your privacy the link is not shown again. Make a new link to copy it; the old
-                one stops working.
-              </p>
+            status && (
+              <div className="url-box">
+                <span className="filter-box-label">Personal calendar subscription URL</span>
+                {status.active
+                  ? 'For your privacy the link is not shown again. Make a new link to copy it; the old one stops working.'
+                  : 'Your private feed link appears here after generation.'}
+              </div>
             )
           )}
 
@@ -175,31 +177,27 @@ export default function CalendarExportPage() {
               {message.text}
             </p>
           )}
+
+          <h3 id="how-title" className="coord-card-title subscribe-title">
+            Subscribe in Google Calendar or Outlook
+          </h3>
+          <ol className="steps" aria-labelledby="how-title">
+            <li>Generate and copy your personal feed link.</li>
+            <li>In your calendar app, add a calendar using a URL (&quot;From URL&quot; or &quot;Subscribe&quot;).</li>
+            <li>Paste the link and subscribe to receive timetable updates.</li>
+          </ol>
         </section>
 
-        <div className="page-grid-2">
-          <section className="coord-card" aria-labelledby="how-title">
-            <h2 id="how-title" className="coord-card-title page-section-head">
-              Subscribe in Google Calendar or Outlook
-            </h2>
-            <ol className="steps">
-              <li>Generate and copy your personal feed link.</li>
-              <li>In your calendar app, add a calendar using a URL (&quot;From URL&quot; or &quot;Subscribe&quot;).</li>
-              <li>Paste the link and subscribe to receive timetable updates.</li>
-            </ol>
-          </section>
-          <section className="coord-card" aria-labelledby="updates-title">
-            <h2 id="updates-title" className="coord-card-title page-section-head">
-              Calendar updates
-            </h2>
-            <p className="coord-muted">
-              How often the calendar refreshes depends on your calendar application (Google
-              Calendar can take several hours). Your timetable on this site is always the
-              current source for session changes. A downloaded .ics file is a one-off copy and
-              does not update.
-            </p>
-          </section>
-        </div>
+        <section className="coord-card" aria-labelledby="updates-title">
+          <h2 id="updates-title" className="coord-card-title page-section-head">
+            Calendar updates
+          </h2>
+          <p className="coord-muted">
+            How often the calendar refreshes depends on your calendar application (Google Calendar
+            can take several hours). Your timetable on this site is always the current source for
+            session changes. A downloaded .ics file is a one-off copy and does not update.
+          </p>
+        </section>
       </div>
     </>
   )

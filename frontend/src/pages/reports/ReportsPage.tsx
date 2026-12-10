@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
 import {
   exportReport,
+  fetchAllocationCount,
   fetchChanges,
   fetchUtilisation,
   fetchWorkload,
@@ -12,6 +13,7 @@ import type {
   ChangeReport,
   ReportName,
   UtilisationReport,
+  Weekday,
   WorkloadReport,
 } from '../../services/reportsService'
 import { listUnscheduled } from '../../services/timetableService'
@@ -26,7 +28,24 @@ interface Data {
   workload: WorkloadReport
   utilisation: UtilisationReport
   changes: ChangeReport
+  allocations: number
   unscheduled: number
+}
+
+const reportNames: Record<ReportName, string> = {
+  workload: 'Lecturer workload',
+  utilisation: 'Hall utilisation',
+  changes: 'Timetable changes',
+}
+
+const dayNames: Record<Weekday, string> = {
+  MONDAY: 'Monday',
+  TUESDAY: 'Tuesday',
+  WEDNESDAY: 'Wednesday',
+  THURSDAY: 'Thursday',
+  FRIDAY: 'Friday',
+  SATURDAY: 'Saturday',
+  SUNDAY: 'Sunday',
 }
 
 /** Screen 07: workload, hall utilisation and timetable completeness for a semester. */
@@ -37,6 +56,8 @@ export default function ReportsPage() {
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<{ key: string; message: string } | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [department, setDepartment] = useState('')
+  const [report, setReport] = useState<ReportName>('workload')
 
   const semesterId = params.get('semesterId') || semesters?.[0]?.id || ''
 
@@ -48,11 +69,12 @@ export default function ReportsPage() {
       fetchWorkload(token, semesterId),
       fetchUtilisation(token, { semesterId }),
       fetchChanges(token, { semesterId }),
+      fetchAllocationCount(token, semesterId),
       listUnscheduled(token, semesterId),
     ])
-      .then(([workload, utilisation, changes, unscheduled]) => {
+      .then(([workload, utilisation, changes, allocations, unscheduled]) => {
         if (!cancelled)
-          setData({ key: semesterId, workload, utilisation, changes, unscheduled: unscheduled.length })
+          setData({ key: semesterId, workload, utilisation, changes, allocations, unscheduled: unscheduled.length })
       })
       .catch((e: Error) => {
         if (!cancelled) setError({ key: semesterId, message: e.message })
@@ -63,7 +85,7 @@ export default function ReportsPage() {
     }
   }, [token, semesterId])
 
-  async function download(report: ReportName) {
+  async function download() {
     setExportError(null)
     try {
       await exportReport(token!, report, { semesterId })
@@ -74,6 +96,7 @@ export default function ReportsPage() {
 
   const failed = error?.key === semesterId ? error.message : null
   const ready = data?.key === semesterId ? data : null
+  const departments = ready ? [...new Set(ready.workload.lecturers.map((l) => l.departmentCode))].sort() : []
 
   return (
     <>
@@ -83,16 +106,9 @@ export default function ReportsPage() {
       />
 
       <div className="page-body coord-page">
-        <div className="coord-toolbar">
-          {semesters && semesters.length > 0 && (
-            <SemesterPicker
-              semesters={semesters}
-              value={semesterId}
-              onChange={(id) => setParams({ semesterId: id })}
-            />
-          )}
+        <div className="page-top-link">
           <Link to={`/reports/utilisation${semesterId ? `?semesterId=${semesterId}` : ''}`} className="coord-link">
-            Utilisation &amp; change reports →
+            Utilisation &amp; Changes →
           </Link>
         </div>
 
@@ -102,157 +118,190 @@ export default function ReportsPage() {
           </p>
         )}
         {semesters?.length === 0 && <p className="coord-muted">There are no semesters yet.</p>}
+        {semesterId && !ready && !failed && <p role="status">Loading reports…</p>}
+
+        {ready && <Summary data={ready} />}
+
+        <section className="coord-card filter-row" aria-label="Report filters">
+          {semesters && semesters.length > 0 && (
+            <SemesterPicker
+              semesters={semesters}
+              value={semesterId}
+              onChange={(id) => setParams({ semesterId: id })}
+            />
+          )}
+          <label className="coord-field">
+            <span>Department</span>
+            <select value={department} onChange={(e) => setDepartment(e.target.value)}>
+              <option value="">All departments</option>
+              {departments.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="coord-field">
+            <span>Report</span>
+            <select value={report} onChange={(e) => setReport(e.target.value as ReportName)}>
+              {(Object.keys(reportNames) as ReportName[]).map((r) => (
+                <option key={r} value={r}>
+                  {reportNames[r]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+
+        {ready && (
+          <>
+            <p className="coord-muted">
+              {ready.workload.period.semesterName}: {shortDate(ready.workload.period.from)} –{' '}
+              {shortDate(ready.workload.period.to)}
+            </p>
+            <div className="page-grid-2">
+              <Workload data={ready} department={department} />
+              <Halls data={ready} />
+            </div>
+          </>
+        )}
+
         {exportError && (
           <p role="alert" className="coord-error">
             {exportError}
           </p>
         )}
 
-        {semesterId && !ready && !failed && <p role="status">Loading reports…</p>}
-
-        {ready && <Content data={ready} onExport={download} />}
+        <section className="coord-card export-card" aria-labelledby="export-title">
+          <div>
+            <h2 id="export-title" className="coord-card-title">
+              Export and completeness reports
+            </h2>
+            <p className="coord-muted">
+              Download the chosen report ({reportNames[report].toLowerCase()}) as a spreadsheet. Peak
+              hours and every change are on{' '}
+              <Link to="/reports/utilisation" className="coord-link">
+                Utilisation &amp; Change Reports
+              </Link>
+              ; subjects still missing hours are on{' '}
+              <Link to="/coordinator/unscheduled" className="coord-link">
+                Unscheduled Subjects
+              </Link>
+              .
+            </p>
+          </div>
+          <button type="button" className="coord-button" onClick={download} disabled={!semesterId}>
+            Export spreadsheet
+          </button>
+        </section>
       </div>
     </>
   )
 }
 
-function Content({ data, onExport }: { data: Data; onExport: (r: ReportName) => void }) {
-  const { workload, utilisation, changes } = data
-  const teaching = workload.lecturers.filter((l) => l.plannedWeeklyHours > 0)
-  const changeTotal =
-    changes.totals.cancellations + changes.totals.reschedules + changes.totals.relocations
-
+function Summary({ data }: { data: Data }) {
+  const { totals } = data.changes
   const stats = [
-    { label: 'Lecturers with teaching', value: String(teaching.length) },
+    { label: 'Teaching allocations', value: String(data.allocations) },
     { label: 'Unscheduled subjects', value: String(data.unscheduled), alert: data.unscheduled > 0 },
-    { label: 'Hall occupancy', value: percent(utilisation.usedPercent) },
-    { label: 'Session changes', value: String(changeTotal) },
+    { label: 'Hall occupancy', value: percent(data.utilisation.usedPercent) },
+    { label: 'Session changes', value: String(totals.cancellations + totals.reschedules + totals.relocations) },
   ]
 
-  const byLoad = [...workload.lecturers].sort((a, b) => b.loadPercent - a.loadPercent)
+  return (
+    <section aria-label="Summary" className="coord-stats">
+      {stats.map((s) => (
+        <article key={s.label} className={`coord-card${s.alert ? ' coord-stat-alert' : ''}`}>
+          <p className="coord-stat-value">{s.value}</p>
+          <p className="coord-stat-label">{s.label}</p>
+        </article>
+      ))}
+    </section>
+  )
+}
+
+function Workload({ data, department }: { data: Data; department: string }) {
+  const lecturers = data.workload.lecturers
+    .filter((l) => !department || l.departmentCode === department)
+    .sort((a, b) => b.loadPercent - a.loadPercent)
 
   return (
-    <>
-      <p className="coord-muted">
-        {workload.period.semesterName}: {shortDate(workload.period.from)} – {shortDate(workload.period.to)}
-      </p>
-
-      <section aria-label="Summary" className="coord-stats">
-        {stats.map((s) => (
-          <article key={s.label} className={`coord-card${s.alert ? ' coord-stat-alert' : ''}`}>
-            <p className="coord-stat-value">{s.value}</p>
-            <p className="coord-stat-label">{s.label}</p>
-          </article>
-        ))}
-      </section>
-
-      <section className="coord-card" aria-labelledby="workload-title">
-        <div className="page-section-head">
-          <h2 id="workload-title" className="coord-card-title">
-            Lecturer workload
-          </h2>
-          <button type="button" className="coord-button" onClick={() => onExport('workload')}>
-            Export spreadsheet
-          </button>
-        </div>
-        {byLoad.length === 0 ? (
-          <p className="coord-muted">No lecturers yet.</p>
-        ) : (
-          <ul className="bar-list" aria-label="Weekly hours against each lecturer's maximum">
-            {byLoad.map((l) => (
-              <li key={l.lecturerId} className="bar-row">
-                <span>
-                  {l.lecturerName} <span className="coord-muted">· {l.departmentCode}</span>
-                </span>
-                <span className="bar-track" aria-hidden="true">
+    <section className="coord-card" aria-labelledby="workload-title">
+      <h2 id="workload-title" className="coord-card-title page-section-head">
+        Lecturer workload
+      </h2>
+      {lecturers.length === 0 ? (
+        <p className="coord-muted">No lecturers{department ? ' in this department' : ''}.</p>
+      ) : (
+        <ul className="bar-list" aria-label="Weekly hours against each lecturer's maximum">
+          {lecturers.map((l) => (
+            <li key={l.lecturerId} className="bar-row">
+              <span>
+                {l.lecturerName} <span className="coord-muted">· {l.departmentCode}</span>
+              </span>
+              <span className="bar-track" aria-hidden="true">
+                <span
+                  className={`bar-fill${l.status === 'OVER' ? ' bar-fill-over' : l.status === 'NEAR' ? ' bar-fill-near' : ''}`}
+                  style={{ width: `${Math.min(l.loadPercent, 100)}%`, display: 'block' }}
+                />
+              </span>
+              <span className="bar-value">
+                {hours(l.plannedWeeklyHours)} / {l.maxWeeklyHours} h
+                {l.status !== 'OK' && (
                   <span
-                    className={`bar-fill${l.status === 'OVER' ? ' bar-fill-over' : l.status === 'NEAR' ? ' bar-fill-near' : ''}`}
-                    style={{ width: `${Math.min(l.loadPercent, 100)}%`, display: 'block' }}
-                  />
-                </span>
-                <span className="bar-value">
-                  {hours(l.plannedWeeklyHours)} / {l.maxWeeklyHours} h
-                  {l.status !== 'OK' && (
-                    <span className={`coord-badge ${l.status === 'OVER' ? 'coord-badge-blocking' : 'coord-badge-warning'}`} style={{ marginLeft: 6 }}>
-                      {l.status === 'OVER' ? 'Over' : 'Near'}
-                    </span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                    className={`coord-badge ${l.status === 'OVER' ? 'coord-badge-blocking' : 'coord-badge-warning'}`}
+                    style={{ marginLeft: 6 }}
+                  >
+                    {l.status === 'OVER' ? 'Over' : 'Near'}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 
-      <section className="coord-card" aria-labelledby="halls-title">
-        <div className="page-section-head">
-          <h2 id="halls-title" className="coord-card-title">
-            Hall utilisation
-          </h2>
-          <button type="button" className="coord-button" onClick={() => onExport('utilisation')}>
-            Export spreadsheet
-          </button>
-        </div>
-        {utilisation.halls.length === 0 ? (
-          <p className="coord-muted">No halls yet.</p>
-        ) : (
-          <div className="coord-table-wrapper">
-            <table className="coord-table" aria-label="Hall utilisation">
-              <thead>
-                <tr>
-                  <th scope="col">Hall</th>
-                  <th scope="col">Building</th>
-                  <th scope="col">Booked / open</th>
-                  <th scope="col">Occupancy</th>
-                  <th scope="col">Busiest week</th>
+function Halls({ data }: { data: Data }) {
+  const halls = [...data.utilisation.halls].sort((a, b) => (b.usedPercent ?? -1) - (a.usedPercent ?? -1))
+
+  return (
+    <section className="coord-card" aria-labelledby="halls-title">
+      <h2 id="halls-title" className="coord-card-title page-section-head">
+        Hall utilisation
+      </h2>
+      {halls.length === 0 ? (
+        <p className="coord-muted">No halls yet.</p>
+      ) : (
+        <div className="coord-table-wrapper">
+          <table className="coord-table" aria-label="Hall utilisation">
+            <thead>
+              <tr>
+                <th scope="col">Hall</th>
+                <th scope="col">Occupancy</th>
+                <th scope="col">Peak day</th>
+              </tr>
+            </thead>
+            <tbody>
+              {halls.map((h) => (
+                <tr key={h.hallId}>
+                  <td>
+                    {h.hallName}
+                    <br />
+                    <span className="coord-muted">{h.buildingName}</span>
+                  </td>
+                  <td title={`${hours(h.bookedHours)} booked of ${hours(h.openHours)} open`}>
+                    {percent(h.usedPercent)}
+                  </td>
+                  <td>{h.peakDay ? <span className="peak-day">{dayNames[h.peakDay]}</span> : '—'}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {[...utilisation.halls]
-                  .sort((a, b) => (b.usedPercent ?? -1) - (a.usedPercent ?? -1))
-                  .map((h) => {
-                    const busiest = h.weeks.reduce<(typeof h.weeks)[number] | null>(
-                      (best, w) => ((w.usedPercent ?? -1) > (best?.usedPercent ?? -1) ? w : best),
-                      null,
-                    )
-                    return (
-                      <tr key={h.hallId}>
-                        <td>{h.hallName}</td>
-                        <td>{h.buildingName}</td>
-                        <td>
-                          {hours(h.bookedHours)} / {hours(h.openHours)}
-                        </td>
-                        <td>{percent(h.usedPercent)}</td>
-                        <td>
-                          {busiest && busiest.usedPercent !== null
-                            ? `${shortDate(busiest.weekStart)} (${busiest.usedPercent}%)`
-                            : '—'}
-                        </td>
-                      </tr>
-                    )
-                  })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="coord-card" aria-labelledby="more-title">
-        <h2 id="more-title" className="coord-card-title page-section-head">
-          Export and completeness reports
-        </h2>
-        <p className="coord-muted">
-          Peak-hour occupancy and every timetable change (cancellations, reschedules and hall
-          changes) are on <Link to="/reports/utilisation" className="coord-link">Utilisation &amp; Change Reports</Link>.
-          Subjects still missing hours are on{' '}
-          <Link to="/coordinator/unscheduled" className="coord-link">Unscheduled Subjects</Link>.
-        </p>
-        <div className="coord-actions" style={{ marginTop: 12 }}>
-          <button type="button" className="coord-button" onClick={() => onExport('changes')}>
-            Export changes spreadsheet
-          </button>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </section>
-    </>
+      )}
+    </section>
   )
 }

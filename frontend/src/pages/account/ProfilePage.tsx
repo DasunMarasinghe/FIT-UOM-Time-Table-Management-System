@@ -63,23 +63,9 @@ export default function ProfilePage() {
 
         {profile && token && (
           <>
-            <ProfileDetails token={token} profile={profile} onSaved={setProfile} />
             <div className="page-grid-2">
+              <ProfileDetails token={token} profile={profile} onSaved={setProfile} />
               <Preferences token={token} />
-              <section className="coord-card" aria-labelledby="calendar-title">
-                <h2 id="calendar-title" className="coord-card-title page-section-head">
-                  Calendar subscription
-                </h2>
-                <p className="coord-muted">
-                  Add your timetable to Google Calendar or Outlook with a personal iCal feed. It
-                  updates when your classes change.
-                </p>
-                <p style={{ marginTop: 12 }}>
-                  <Link to="/account/calendar" className="coord-link">
-                    Manage calendar feed
-                  </Link>
-                </p>
-              </section>
             </div>
             <PasswordForm token={token} />
           </>
@@ -139,16 +125,9 @@ function ProfileDetails({
 
   return (
     <section className="coord-card" aria-labelledby="details-title">
-      <div className="page-section-head">
-        <h2 id="details-title" className="coord-card-title">
-          Profile details
-        </h2>
-        {!editing && (
-          <button type="button" className="coord-button" onClick={startEditing}>
-            Edit profile
-          </button>
-        )}
-      </div>
+      <h2 id="details-title" className="coord-card-title page-section-head">
+        Profile details
+      </h2>
 
       {saved && (
         <p role="status" className="coord-success" style={{ marginBottom: 12 }}>
@@ -157,7 +136,8 @@ function ProfileDetails({
       )}
 
       {!editing ? (
-        <dl className="detail-list">
+        <>
+        <dl className="field-boxes">
           <div>
             <dt>Name</dt>
             <dd>{name}</dd>
@@ -187,6 +167,10 @@ function ProfileDetails({
             </div>
           )}
         </dl>
+        <button type="button" className="coord-button-primary profile-edit" onClick={startEditing}>
+          Edit profile
+        </button>
+        </>
       ) : (
         <form className="coord-form" onSubmit={save} noValidate>
           <div className="page-grid-2">
@@ -242,8 +226,15 @@ const preferenceRows: { key: keyof NotificationPreferences; label: string }[] = 
   { key: 'timetableChanges', label: 'Timetable changes' },
   { key: 'requestDecisions', label: 'Request decisions' },
   { key: 'classReminders', label: 'Class reminders' },
-  { key: 'emailEnabled', label: 'Also send notices by email' },
+  { key: 'emailEnabled', label: 'Email copies' },
 ]
+
+/** What a row means right now, e.g. "Email + in-app". */
+function preferenceText(key: keyof NotificationPreferences, prefs: NotificationPreferences) {
+  if (key === 'emailEnabled') return prefs.emailEnabled ? 'Enabled' : 'Off'
+  if (!prefs[key]) return 'Off'
+  return prefs.emailEnabled ? 'Email + in-app' : 'In-app only'
+}
 
 function Preferences({ token }: { token: string }) {
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null)
@@ -288,23 +279,49 @@ function Preferences({ token }: { token: string }) {
 
       {prefs && (
         <>
-          <ul className="settings-list">
-            {preferenceRows.map((row) => (
-              <li key={row.key}>
-                <label htmlFor={`pref-${row.key}`}>{row.label}</label>
-                <input
-                  id={`pref-${row.key}`}
-                  type="checkbox"
-                  checked={prefs[row.key]}
-                  onChange={(e) => setPrefs({ ...prefs, [row.key]: e.target.checked })}
-                />
-              </li>
-            ))}
-          </ul>
-          <div className="coord-actions" style={{ marginTop: 12 }}>
-            <button type="button" className="coord-button-primary" onClick={save} disabled={saving}>
+          <table className="coord-table prefs-table" aria-label="Notification preferences">
+            <thead>
+              <tr>
+                <th scope="col">Notification</th>
+                <th scope="col">Preference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {preferenceRows.map((row) => (
+                <tr key={row.key}>
+                  <td>
+                    <label htmlFor={`pref-${row.key}`}>{row.label}</label>
+                  </td>
+                  <td>
+                    <span className="pref-cell">
+                      <input
+                        id={`pref-${row.key}`}
+                        type="checkbox"
+                        checked={prefs[row.key]}
+                        onChange={(e) => setPrefs({ ...prefs, [row.key]: e.target.checked })}
+                      />
+                      <span className="pref-value">{preferenceText(row.key, prefs)}</span>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              <tr>
+                <td>Calendar subscription</td>
+                <td>
+                  <Link to="/account/calendar" className="coord-link">
+                    Personal iCal feed
+                  </Link>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="profile-buttons">
+            <button type="button" className="coord-button" onClick={save} disabled={saving}>
               {saving ? 'Saving…' : 'Save preferences'}
             </button>
+            <Link to="/account/calendar" className="coord-button">
+              Calendar feed
+            </Link>
           </div>
         </>
       )}

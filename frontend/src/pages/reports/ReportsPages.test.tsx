@@ -49,6 +49,7 @@ const utilisation: UtilisationReport = {
     {
       hallId: 'h1', hallName: 'Lecture Hall 01', buildingName: 'FIT Building', openHours: 200, bookedHours: 100,
       usedPercent: 50, weeks: [{ weekStart: '2026-10-12', openHours: 40, bookedHours: 30, usedPercent: 75 }],
+      peakDay: 'TUESDAY',
     },
   ],
   peakHours: [
@@ -85,6 +86,7 @@ function setup(user: User = coordinator) {
     if (pathname === '/api/v1/reports/workload') return jsonResponse(workload)
     if (pathname === '/api/v1/reports/utilisation') return jsonResponse(utilisation)
     if (pathname === '/api/v1/reports/changes') return jsonResponse(changes)
+    if (pathname === '/api/v1/allocations') return jsonResponse({ items: [], page: 1, pageSize: 1, total: 32 })
     if (pathname === '/api/v1/offerings/unallocated') return jsonResponse(paged([{ offeringId: 'o1' }, { offeringId: 'o2' }]))
     return jsonResponse({ message: `Unexpected ${input}` }, 404)
   })
@@ -99,6 +101,7 @@ describe('Reports (screen 07)', () => {
     expect(within(summary).getByText('30%')).toBeInTheDocument() // hall occupancy
     expect(within(summary).getByText('3')).toBeInTheDocument() // session changes
     expect(within(summary).getByText('2')).toBeInTheDocument() // unscheduled subjects
+    expect(within(summary).getByText('Teaching allocations').previousSibling).toHaveTextContent('32')
 
     const bars = screen.getByRole('list', { name: /Weekly hours/ })
     const perera = within(bars).getByText(/Nadeesha Perera/).closest('li')!
@@ -108,6 +111,12 @@ describe('Reports (screen 07)', () => {
     const halls = screen.getByRole('table', { name: 'Hall utilisation' })
     expect(within(halls).getByText('Lecture Hall 01')).toBeInTheDocument()
     expect(within(halls).getByText('50%')).toBeInTheDocument()
+    expect(within(halls).getByText('Tuesday')).toBeInTheDocument() // peak day
+
+    // The department filter narrows the workload list.
+    await userEvent.selectOptions(screen.getByLabelText('Department'), 'IDS')
+    expect(within(bars).queryByText(/Nadeesha Perera/)).not.toBeInTheDocument()
+    expect(within(bars).getByText(/Dilini Herath/)).toBeInTheDocument()
 
     expect(
       fetchMock.mock.calls.some(([input]) => String(input).includes('/reports/workload?semesterId=sem-1')),
@@ -120,8 +129,9 @@ describe('Reports (screen 07)', () => {
     const fetchMock = setup()
     renderApp('/reports')
 
-    const workloadSection = await screen.findByRole('region', { name: 'Lecturer workload' })
-    await userEvent.click(within(workloadSection).getByRole('button', { name: 'Export spreadsheet' }))
+    await screen.findByRole('region', { name: 'Lecturer workload' })
+    await userEvent.selectOptions(screen.getByLabelText('Report'), 'workload')
+    await userEvent.click(screen.getByRole('button', { name: 'Export spreadsheet' }))
 
     await waitFor(() => expect(createObjectURL).toHaveBeenCalled())
     expect(

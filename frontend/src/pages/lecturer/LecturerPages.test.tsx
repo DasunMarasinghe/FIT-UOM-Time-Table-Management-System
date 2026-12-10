@@ -44,7 +44,7 @@ function week(start: string, classes: MyClass[], view: MyTimetable['view'] = 'LE
   return {
     view,
     weekStart: start,
-    days: [0, 1, 2, 3, 4].map((i) => {
+    days: [0, 1, 2, 3, 4, 5, 6].map((i) => {
       const date = addDays(start, i)
       return { date, classes: classes.filter((c) => c.date === date) }
     }),
@@ -88,6 +88,14 @@ function setup(api: {
       return jsonResponse(week(start, api.classes ?? [], api.view))
     }
 
+    if (pathname === '/api/v1/semesters') {
+      const semester = {
+        id: 'sem-1', academicYear: '2026/2027', number: 1, startDate: addDays(monday, -70),
+        endDate: addDays(monday, 70), status: 'ACTIVE',
+      }
+      return jsonResponse({ items: [semester], page: 1, pageSize: 100, total: 1 })
+    }
+
     return jsonResponse({ message: `Unexpected ${url}` }, 404)
   })
 }
@@ -125,12 +133,16 @@ describe('Lecturer Dashboard (screen 18)', () => {
     const summary = await screen.findByRole('region', { name: 'Summary' })
     expect(within(summary).getByText('6 h')).toBeInTheDocument()
     expect(within(summary).getByText('2')).toBeInTheDocument()
-    expect(within(summary).getByText('3')).toBeInTheDocument()
+    expect(within(summary).queryByText('Unread notices')).not.toBeInTheDocument() // three boxes, as designed
 
     const upcoming = screen.getByRole('table', { name: 'Upcoming teaching sessions' })
     expect(within(upcoming).getByText('IN2111')).toBeInTheDocument()
     expect(within(upcoming).getByText('IN2101')).toBeInTheDocument()
     expect(within(upcoming).getByText('Today')).toBeInTheDocument()
+    expect(within(upcoming).getByRole('link', { name: /View session IN2101/ })).toHaveAttribute(
+      'href',
+      `/lecturer/timetable?week=${mondayOf(addDays(today, 1))}`,
+    )
 
     expect(screen.getByText(/Moved from .*: Lecturer at a conference/)).toBeInTheDocument()
   })
@@ -175,7 +187,13 @@ describe('Lecturer Timetable (screen 19)', () => {
     expect(within(mondayColumn).getByText('08:15–10:15')).toBeInTheDocument()
 
     const wednesday = screen.getByRole('region', { name: /^Wednesday/ })
-    expect(within(wednesday).getByText('Cancelled')).toBeInTheDocument()
+    expect(within(wednesday).getByText(/Cancelled/)).toBeInTheDocument()
+
+    // The filter row shows the semester, the week and the lecturer.
+    const filters = screen.getByRole('region', { name: 'Timetable filters' })
+    expect(await within(filters).findByText('2026/2027 · Semester 1')).toBeInTheDocument()
+    expect(within(filters).getByText('Kasun Wijesinghe')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lecturer Timetable' })).toBeInTheDocument()
 
     expect(screen.getByRole('link', { name: 'Export to calendar' })).toHaveAttribute('href', '/account/calendar')
   })
@@ -193,6 +211,14 @@ describe('Lecturer Timetable (screen 19)', () => {
       .filter((u) => u.pathname === '/api/v1/me/timetable')
       .map((u) => u.searchParams.get('week'))
     expect(weeks).toContain(addDays(monday, 7))
+  })
+
+  it('opens the week asked for in the address (from "View session")', async () => {
+    const later = addDays(monday, 14)
+    setup({ classes: [makeClass({ date: addDays(later, 1), subjectCode: 'IS2101' })] })
+    renderApp(`/lecturer/timetable?week=${addDays(later, 2)}`)
+
+    expect(await screen.findByText('IS2101 · Data Structures')).toBeInTheDocument()
   })
 
   it('explains when the account is not linked', async () => {

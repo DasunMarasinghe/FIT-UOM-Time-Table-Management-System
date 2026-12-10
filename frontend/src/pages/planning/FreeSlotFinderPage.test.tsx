@@ -13,6 +13,7 @@ const semester: Semester = {
 const slot: FreeSlot = {
   dayOfWeek: 'TUESDAY', startTime: '10:30:00', endTime: '12:30:00', firstDate: '2026-12-15', dateCount: 9,
   score: 88, reasons: ['Right after IN2101', 'Early in the day'], hallId: 'h1', hallName: 'Lecture Hall 01', spareSeats: 30,
+  hallCapacity: 150, hallEquipment: ['Projector', 'Sound system'],
 }
 
 const paged = <T,>(items: T[]) => ({ items, page: 1, pageSize: 100, total: items.length })
@@ -69,9 +70,13 @@ describe('Free Slot Finder (screen 06)', () => {
 
     const results = await screen.findByRole('table', { name: 'Matching slots' })
     expect(within(results).getByText('Lecture Hall 01')).toBeInTheDocument()
+    expect(within(results).getByText(/150 seats/)).toBeInTheDocument()
+    expect(within(results).getByText('30 spare')).toBeInTheDocument()
+    expect(within(results).getByText('Projector, Sound system')).toBeInTheDocument()
+    expect(within(results).getByText('Available')).toBeInTheDocument()
     expect(within(results).getByText(/Tuesdays from 15 Dec 2026 \(9 weeks\)/)).toBeInTheDocument()
     expect(within(results).getByText('Right after IN2101 · Early in the day')).toBeInTheDocument()
-    expect(within(results).queryByRole('button', { name: 'Open in planner' })).not.toBeInTheDocument()
+    expect(within(results).queryByRole('button', { name: 'Select slot' })).not.toBeInTheDocument()
 
     const call = fetchMock.mock.calls
       .map(([input]) => new URL(String(input), 'http://localhost'))
@@ -101,7 +106,7 @@ describe('Free Slot Finder (screen 06)', () => {
 
     const results = await screen.findByRole('table', { name: 'Matching slots' })
     expect(within(results).getByText('15 Dec 2026')).toBeInTheDocument()
-    expect(within(results).getByRole('button', { name: 'Open in planner' })).toBeInTheDocument()
+    expect(within(results).getByRole('button', { name: 'Select slot' })).toBeInTheDocument()
 
     const call = fetchMock.mock.calls
       .map(([input]) => new URL(String(input), 'http://localhost'))
