@@ -30,7 +30,7 @@ const days: { key: Weekday; label: string }[] = [
 const changeLabels: Record<ChangeRow['type'], string> = {
   CANCEL: 'Cancelled',
   RESCHEDULE: 'Rescheduled',
-  RELOCATE: 'Hall changed',
+  RELOCATE: 'Relocated',
 }
 
 /** How many of the latest changes are listed (the CSV has them all). */
@@ -244,7 +244,7 @@ function Content({ data, onExport }: { data: Data; onExport: (r: ReportName) => 
           {[
             { label: 'Cancellations', value: changes.totals.cancellations },
             { label: 'Reschedules', value: changes.totals.reschedules },
-            { label: 'Hall changes', value: changes.totals.relocations },
+            { label: 'Relocations', value: changes.totals.relocations },
           ].map((s) => (
             <article key={s.label} className="coord-card">
               <p className="coord-stat-value">{s.value}</p>
@@ -261,7 +261,7 @@ function Content({ data, onExport }: { data: Data; onExport: (r: ReportName) => 
                   <th scope="col">Week of</th>
                   <th scope="col">Cancelled</th>
                   <th scope="col">Rescheduled</th>
-                  <th scope="col">Hall changed</th>
+                  <th scope="col">Relocated</th>
                 </tr>
               </thead>
               <tbody>

@@ -99,12 +99,11 @@ function Content({ dashboard, upcoming }: { dashboard: PersonalDashboard; upcomi
     { label: 'Classes today', value: String(today.length) },
     { label: 'Weekly teaching load', value: `${hours} h` },
     { label: 'Pending requests', value: String(dashboard.pendingRequests) },
-    { label: 'Unread notices', value: String(dashboard.unreadNotifications) },
   ]
 
   return (
     <>
-      <section aria-label="Summary" className="coord-stats">
+      <section aria-label="Summary" className="coord-stats coord-stats-3">
         {stats.map((s) => (
           <article key={s.label} className="coord-card">
             <p className="coord-stat-value">{s.value}</p>
@@ -143,6 +142,7 @@ function Content({ dashboard, upcoming }: { dashboard: PersonalDashboard; upcomi
                   <th scope="col">Time</th>
                   <th scope="col">Type</th>
                   <th scope="col">Hall</th>
+                  <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -155,6 +155,15 @@ function Content({ dashboard, upcoming }: { dashboard: PersonalDashboard; upcomi
                     <td>{classTime(c)}</td>
                     <td>{classType(c)}</td>
                     <td>{classPlace(c)}</td>
+                    <td>
+                      <Link
+                        to={`/lecturer/timetable?week=${mondayOf(c.date)}`}
+                        className="coord-link"
+                        aria-label={`View session ${c.subjectCode} on ${shortDate(c.date)}`}
+                      >
+                        View session
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -165,8 +174,11 @@ function Content({ dashboard, upcoming }: { dashboard: PersonalDashboard; upcomi
 
       <section className="coord-card" aria-labelledby="changes-title">
         <h2 id="changes-title" className="coord-card-title page-section-head">
-          Session changes this week
+          Session changes
         </h2>
+        <p className="coord-muted" style={{ marginBottom: 10 }}>
+          Changes to your classes this week. Affected students receive the approved timetable update.
+        </p>
         {dashboard.changesThisWeek.length === 0 ? (
           <p className="coord-muted">None of your classes changed this week.</p>
         ) : (
