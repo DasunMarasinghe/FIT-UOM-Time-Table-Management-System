@@ -32,7 +32,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      # Development also loads the sample data and test accounts (admin, student).
+      # Development also loads the sample data and test accounts (admin, student, lecturer).
       # Use Production for a real deployment.
       ASPNETCORE_ENVIRONMENT: ${API_ENVIRONMENT:-Development}
       Database__MigrateOnStartup: "true"
@@ -41,6 +41,7 @@ services:
       Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
       Seed__StudentPassword: ${SEED_STUDENT_PASSWORD:-}
+      Seed__LecturerPassword: ${SEED_LECTURER_PASSWORD:-}
     ports:
       - "${API_PORT:-5000}:8080"
 
