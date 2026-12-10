@@ -167,4 +167,112 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
+
+    // ---------- Lecturer accounts linked to lecturer records ----------
+    // Each test uses its own seeded lecturer, because the database is shared by the tests in this class.
+
+    private static Guid SeededLecturer(string name) => SeedIds.For($"lecturer:{name}");
+
+    private static object Lecturer(string email, Guid? lecturerId) => new
+    {
+        email, fullName = "Lecturer Account", password = "Lecturer123", role = Roles.Lecturer, lecturerId,
+    };
+
+    private async Task<JsonElement> ListedAsync(HttpClient admin, string email)
+    {
+        var page = await admin.GetFromJsonAsync<JsonElement>($"{Users}?search={email}");
+        return Assert.Single(page.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_lecturer_account_created_with_a_lecturer_record_is_linked_to_it()
+    {
+        var admin = await AdminAsync();
+        var email = NewEmail();
+        var lecturerId = SeededLecturer("Ishara Fernando");
+
+        var response = await admin.PostAsJsonAsync(Users, Lecturer(email, lecturerId));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(lecturerId, created.GetProperty("lecturerId").GetGuid());
+        Assert.Equal("Ishara Fernando", created.GetProperty("lecturerName").GetString());
+
+        var listed = await ListedAsync(admin, email);
+        Assert.Equal(lecturerId, listed.GetProperty("lecturerId").GetGuid());
+    }
+
+    [Fact]
+    public async Task A_lecturer_record_can_only_have_one_account()
+    {
+        var admin = await AdminAsync();
+        var lecturerId = SeededLecturer("Chamath Gunasekara");
+        (await admin.PostAsJsonAsync(Users, Lecturer(NewEmail(), lecturerId))).EnsureSuccessStatusCode();
+
+        // Creating a second account for it is a validation error...
+        var second = await admin.PostAsJsonAsync(Users, Lecturer(NewEmail(), lecturerId));
+        var body = await Problem(second, HttpStatusCode.BadRequest, "VALIDATION");
+        Assert.Equal("This lecturer already has an account.",
+            body.GetProperty("errors").GetProperty("LecturerId")[0].GetString());
+
+        // ...and so is linking an existing account to it.
+        var other = await (await admin.PostAsJsonAsync(Users, Lecturer(NewEmail(), null)))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var link = await admin.PutAsJsonAsync($"{Users}/{other.GetProperty("id").GetString()}/lecturer",
+            new { lecturerId });
+        await Problem(link, HttpStatusCode.Conflict, "LECTURER_LINKED");
+    }
+
+    [Fact]
+    public async Task An_admin_links_moves_and_unlinks_an_existing_lecturer_account()
+    {
+        var admin = await AdminAsync();
+        var email = NewEmail();
+        var created = await (await admin.PostAsJsonAsync(Users, Lecturer(email, null)))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var link = $"{Users}/{created.GetProperty("id").GetString()}/lecturer";
+        Assert.Equal(JsonValueKind.Null, created.GetProperty("lecturerId").ValueKind);
+
+        var first = SeededLecturer("Dilini Herath");
+        var linked = await admin.PutAsJsonAsync(link, new { lecturerId = first });
+        Assert.Equal(HttpStatusCode.OK, linked.StatusCode);
+        Assert.Equal("Dilini Herath",
+            (await linked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("lecturerName").GetString());
+
+        // Moving to another record frees the first one.
+        var second = SeededLecturer("Anura Jayawardena");
+        (await admin.PutAsJsonAsync(link, new { lecturerId = second })).EnsureSuccessStatusCode();
+        Assert.Equal(second, (await ListedAsync(admin, email)).GetProperty("lecturerId").GetGuid());
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.Null((await db.Lecturers.FindAsync(first))!.UserId);
+        }
+
+        var unlinked = await admin.PutAsJsonAsync(link, new { lecturerId = (Guid?)null });
+        Assert.Equal(HttpStatusCode.OK, unlinked.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await ListedAsync(admin, email)).GetProperty("lecturerId").ValueKind);
+    }
+
+    [Fact]
+    public async Task Only_lecturer_accounts_can_be_linked_and_unknown_ids_are_404()
+    {
+        var admin = await AdminAsync();
+        var student = await (await admin.PostAsJsonAsync(Users, Student(NewEmail())))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        var notLecturer = await admin.PutAsJsonAsync($"{Users}/{student.GetProperty("id").GetString()}/lecturer",
+            new { lecturerId = SeededLecturer("Nadeesha Perera") });
+        await Problem(notLecturer, HttpStatusCode.Conflict, "NOT_A_LECTURER");
+
+        var noUser = await admin.PutAsJsonAsync($"{Users}/no-such-user/lecturer",
+            new { lecturerId = SeededLecturer("Nadeesha Perera") });
+        await Problem(noUser, HttpStatusCode.NotFound, "NOT_FOUND");
+
+        var lecturer = await (await admin.PostAsJsonAsync(Users, Lecturer(NewEmail(), null)))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var noRecord = await admin.PutAsJsonAsync($"{Users}/{lecturer.GetProperty("id").GetString()}/lecturer",
+            new { lecturerId = Guid.NewGuid() });
+        await Problem(noRecord, HttpStatusCode.NotFound, "NOT_FOUND");
+    }
 }
