@@ -398,14 +398,10 @@ export default function FreeSlotFinderPage() {
                     <tr>
                       <th scope="col">Date / Time</th>
                       <th scope="col">Hall</th>
-                      <th scope="col">Spare seats</th>
-                      <th scope="col">Score</th>
-                      <th scope="col">Why</th>
-                      {isEditor && (
-                        <th scope="col">
-                          <span className="visually-hidden">Action</span>
-                        </th>
-                      )}
+                      <th scope="col">Capacity</th>
+                      <th scope="col">Equipment</th>
+                      <th scope="col">Availability</th>
+                      {isEditor && <th scope="col">Action</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -421,14 +417,26 @@ export default function FreeSlotFinderPage() {
                           </strong>
                         </td>
                         <td>{s.hallName}</td>
-                        <td>{s.spareSeats}</td>
-                        <td>{s.score}</td>
-                        <td>{s.reasons.join(' · ')}</td>
+                        <td>
+                          {s.hallCapacity} seats
+                          <br />
+                          <span className="coord-muted">
+                            {s.spareSeats >= 0 ? `${s.spareSeats} spare` : `${-s.spareSeats} too few`}
+                          </span>
+                        </td>
+                        <td>{s.hallEquipment.length > 0 ? s.hallEquipment.join(', ') : '—'}</td>
+                        <td>
+                          <span className="slot-available">Available</span>
+                          <br />
+                          <span className="coord-muted" title={`Fit score ${s.score} of 100`}>
+                            {s.reasons.length > 0 ? s.reasons.join(' · ') : `Fit ${s.score}/100`}
+                          </span>
+                        </td>
                         {isEditor && (
                           <td>
                             <button
                               type="button"
-                              className="coord-button"
+                              className="link-button"
                               onClick={() =>
                                 navigate(
                                   `/coordinator/timetable?${new URLSearchParams({
@@ -439,7 +447,7 @@ export default function FreeSlotFinderPage() {
                                 )
                               }
                             >
-                              Open in planner
+                              Select slot
                             </button>
                           </td>
                         )}

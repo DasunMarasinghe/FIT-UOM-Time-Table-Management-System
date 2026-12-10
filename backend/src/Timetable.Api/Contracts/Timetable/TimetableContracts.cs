@@ -146,6 +146,8 @@ public class FreeSlotQuery
 /// <param name="Score">0 to 100, higher is better.</param>
 /// <param name="HallId">The best-fit hall free on every date, or the hall that was asked for.</param>
 /// <param name="SpareSeats">Seats left over; negative when the hall asked for is too small.</param>
+/// <param name="HallCapacity">Seats in the hall.</param>
+/// <param name="HallEquipment">Names of the hall's working equipment, A to Z.</param>
 public record FreeSlotDto(
     DayOfWeek DayOfWeek,
     TimeOnly StartTime,
@@ -156,7 +158,9 @@ public record FreeSlotDto(
     IReadOnlyList<string> Reasons,
     Guid HallId,
     string HallName,
-    int SpareSeats);
+    int SpareSeats,
+    int HallCapacity,
+    IReadOnlyList<string> HallEquipment);
 
 // ---------- Coordinator dashboard ----------
 

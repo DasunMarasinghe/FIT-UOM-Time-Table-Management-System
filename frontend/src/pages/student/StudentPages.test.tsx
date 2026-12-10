@@ -10,6 +10,7 @@ import {
   testUser,
 } from '../../test/helpers'
 import type { User } from '../../services/authService'
+import type { MyClass } from '../../services/meService'
 import type {
   Notice,
   StudentClass,
@@ -56,6 +57,16 @@ function makeClass(overrides: Partial<StudentClass>): StudentClass {
   }
 }
 
+function asMyClass(c: StudentClass): MyClass {
+  return {
+    occurrenceId: c.id, date: c.date, startTime: c.startTime, endTime: c.endTime,
+    subjectCode: c.subjectCode, subjectName: 'Data Structures', sessionType: c.sessionType,
+    source: 'TIMETABLE', batchId: 'batch-it-2024', batchName: c.batchName, groupNumber: c.groupNumber,
+    lecturerName: c.lecturerName, hallName: 'Lecture Hall 01', isOnline: c.isOnline, status: c.status,
+    changedRecently: false, change: null,
+  }
+}
+
 interface Api {
   user?: User
   profile?: StudentProfile
@@ -87,6 +98,16 @@ function setup({
       const to = searchParams.get('to')!
       return jsonResponse(classes.filter((c) => c.date >= from && c.date <= to))
     }
+    if (pathname === '/api/v1/me/timetable') {
+      // The timetable page reads the same classes through /me/timetable.
+      const monday = mondayOf(searchParams.get('week') ?? today)
+      const days = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const date = addDays(monday, i)
+        return { date, classes: classes.filter((c) => c.date === date).map(asMyClass) }
+      })
+      return jsonResponse({ view: p.batchId ? 'BATCH' : 'NONE', weekStart: monday, days, movedAway: [] })
+    }
+    if (pathname === '/api/v1/semesters') return jsonResponse({ items: [], page: 1, pageSize: 100, total: 0 })
     if (pathname === '/api/v1/notifications/unread-count') return jsonResponse({ unread })
     if (pathname === '/api/v1/notifications') {
       return jsonResponse({ items: notices, page: 1, pageSize: 50, total: notices.length })
@@ -189,7 +210,7 @@ describe('What a student may open', () => {
     setup()
     renderApp('/timetable')
 
-    expect(await screen.findByRole('heading', { name: 'My Timetable' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Student Timetable' })).toBeInTheDocument()
   })
 })
 
@@ -232,19 +253,27 @@ describe('My Timetable', () => {
     const user = userEvent.setup()
     renderApp('/student/timetable')
 
-    expect(await screen.findByText('IN2101')).toBeInTheDocument()
-    expect(screen.getByText('CM2111')).toBeInTheDocument()
-    expect(screen.getByText('Lab · G1')).toBeInTheDocument()
-    expect(screen.queryByText('IS2101')).not.toBeInTheDocument()
-    expect(screen.getAllByRole('table')).toHaveLength(2)
+    const mondayColumn = await screen.findByRole('region', { name: /^Monday/ })
+    expect(await within(mondayColumn).findByText('IN2101 · Data Structures')).toBeInTheDocument()
+    expect(within(mondayColumn).getByText('Lecture · Dr. Nadeesha Perera · Lecture Hall 01')).toBeInTheDocument()
+    const thursday = screen.getByRole('region', { name: /^Thursday/ })
+    expect(within(thursday).getByText('Lab · G1 · Dr. Nadeesha Perera · Lecture Hall 01')).toBeInTheDocument()
+    expect(screen.queryByText(/^IS2101/)).not.toBeInTheDocument()
+
+    // The filter row names the batch; the grid links to calendar export.
+    const filters = screen.getByRole('region', { name: 'Timetable filters' })
+    expect(
+      await within(filters).findByText('IT 2024 Batch · BSc (Hons) in Information Technology'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Export to calendar' })).toHaveAttribute('href', '/account/calendar')
 
     await user.click(screen.getByRole('button', { name: 'Next week' }))
 
-    expect(await screen.findByText('IS2101')).toBeInTheDocument()
-    expect(screen.queryByText('IN2101')).not.toBeInTheDocument()
+    expect(await screen.findByText('IS2101 · Data Structures')).toBeInTheDocument()
+    expect(screen.queryByText(/^IN2101/)).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'This week' }))
-    expect(await screen.findByText('IN2101')).toBeInTheDocument()
+    expect(await screen.findByText('IN2101 · Data Structures')).toBeInTheDocument()
   })
 
   it('says when a week has no classes', async () => {
@@ -252,6 +281,17 @@ describe('My Timetable', () => {
     renderApp('/student/timetable')
 
     expect(await screen.findByText('No classes this week.')).toBeInTheDocument()
+  })
+
+  it('asks a student without a batch to contact the administrator', async () => {
+    setup({
+      profile: { ...profile, batchId: null, batchName: null, programmeName: null, intakeYear: null },
+    })
+    renderApp('/student/timetable')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Your account is not linked to a batch yet' }),
+    ).toBeInTheDocument()
   })
 })
 

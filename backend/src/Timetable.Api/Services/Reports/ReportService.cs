@@ -117,13 +117,19 @@ public sealed class ReportService(ApplicationDbContext db, AcademicCalendar cale
                 })
                 .ToList();
 
+            var peakDay = days.Where(d => d.Booked > TimeSpan.Zero)
+                .GroupBy(d => d.Date.DayOfWeek)
+                .OrderByDescending(g => Sum(g.Select(d => d.Booked))).ThenBy(g => g.Key)
+                .Select(g => (DayOfWeek?)g.Key)
+                .FirstOrDefault();
+
             var hallOpen = Sum(days.Select(d => d.Open));
             var hallBooked = Sum(days.Select(d => d.Booked));
             allOpen += hallOpen;
             allBooked += hallBooked;
             rows.Add(new HallUsageDto(
                 hall.Id, hall.Name, hall.BuildingName,
-                Hours(hallOpen), Hours(hallBooked), HallUsage.Percent(hallBooked, hallOpen), weeks));
+                Hours(hallOpen), Hours(hallBooked), HallUsage.Percent(hallBooked, hallOpen), weeks, peakDay));
         }
 
         return new UtilisationReportDto(

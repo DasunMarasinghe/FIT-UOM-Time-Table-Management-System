@@ -89,6 +89,7 @@ public class PlanningApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         {
             Assert.Equal(chosen, x.GetProperty("hallId").GetGuid());
             Assert.Equal(100, x.GetProperty("spareSeats").GetInt32()); // 200 seats, 100 students
+            Assert.Equal(200, x.GetProperty("hallCapacity").GetInt32());
         });
     }
 
@@ -334,7 +335,12 @@ public class PlanningApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         Assert.True(response.StatusCode == HttpStatusCode.OK, slots.ToString());
 
         Assert.NotEmpty(slots.EnumerateArray());
-        Assert.All(slots.EnumerateArray(), x => Assert.Equal(equipped, x.GetProperty("hallId").GetGuid()));
+        Assert.All(slots.EnumerateArray(), x =>
+        {
+            Assert.Equal(equipped, x.GetProperty("hallId").GetGuid());
+            // The results table lists the hall's working equipment by name.
+            Assert.Contains(equipment.Name, x.GetProperty("hallEquipment").EnumerateArray().Select(e => e.GetString()));
+        });
 
         // A chosen hall without it gives no slots at all.
         var other = s.Halls[4];
