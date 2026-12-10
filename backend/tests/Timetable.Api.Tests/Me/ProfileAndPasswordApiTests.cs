@@ -139,6 +139,7 @@ public class ProfileAndPasswordApiTests(ApiFactory factory) : IClassFixture<ApiF
         var profile = await (await Api().SignedInAsync(email, Password)).GetFromJsonAsync<JsonElement>(Profile);
 
         Assert.Equal("Dr.", profile.GetProperty("lecturerTitle").GetString());
+        Assert.Equal(SeedIds.For("lecturer:Sanduni Rathnayake"), profile.GetProperty("lecturerId").GetGuid());
         Assert.False(string.IsNullOrEmpty(profile.GetProperty("department").GetString()));
     }
 

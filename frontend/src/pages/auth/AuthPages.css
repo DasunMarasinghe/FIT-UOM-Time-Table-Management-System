@@ -1,0 +1,121 @@
+/* Forgot / reset password: one centred card, in the sign-in page's colours. */
+
+.auth-simple {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+  background: #f8fafc;
+}
+
+.auth-simple-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+}
+
+.auth-simple-card h1 {
+  margin: 0 0 6px;
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.auth-simple-card > p {
+  margin: 0 0 20px;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.auth-simple-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-simple-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.auth-simple-field input {
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 400;
+}
+
+.auth-simple-field input:focus-visible,
+.auth-simple-submit:focus-visible,
+.auth-simple-back:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.auth-simple-error {
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.auth-simple-alert,
+.auth-simple-done {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.auth-simple-alert {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.auth-simple-done {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.auth-simple-submit {
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-simple-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.auth-simple-back {
+  display: inline-block;
+  margin-top: 18px;
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.auth-simple-back:hover {
+  text-decoration: underline;
+}

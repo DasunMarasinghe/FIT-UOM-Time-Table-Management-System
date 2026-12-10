@@ -204,11 +204,11 @@ describe('Student pages are for students only', () => {
     },
   )
 
-  it('a lecturer is sent to the general dashboard', () => {
+  it('a lecturer is sent to their own dashboard', () => {
     setup({ user: { ...testUser, roles: ['Lecturer'] } })
     renderApp('/student/timetable')
 
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lecturer Dashboard' })).toBeInTheDocument()
   })
 
   it('a signed-out visitor is sent to the login page', () => {

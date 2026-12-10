@@ -57,7 +57,7 @@ public sealed class ProfileController(
 
         var lecturer = await db.Lecturers.AsNoTracking()
             .Where(l => l.UserId == user.Id)
-            .Select(l => new { l.Title, Department = l.Department.Name })
+            .Select(l => new { l.Id, l.Title, Department = l.Department.Name })
             .FirstOrDefaultAsync(ct);
 
         var batchName = user.BatchId is null
@@ -66,6 +66,6 @@ public sealed class ProfileController(
 
         return new ProfileDto(
             user.Id, user.Email ?? string.Empty, user.FullName, user.PhoneNumber, roles.Order().ToList(),
-            lecturer?.Department, batchName, lecturer?.Title);
+            lecturer?.Department, batchName, lecturer?.Id, lecturer?.Title);
     }
 }
