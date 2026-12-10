@@ -168,6 +168,9 @@ describe('Lecturer Timetable (screen 19)', () => {
     renderApp('/lecturer/timetable')
 
     const mondayColumn = await screen.findByRole('region', { name: /^Monday/ })
+    // The heading names the day once and the date once ("Monday" then "7 Dec 2026").
+    const dayTitle = within(mondayColumn).getByRole('heading', { level: 3 })
+    expect(dayTitle.firstChild?.textContent).toBe('Monday')
     expect(within(mondayColumn).getByText('IN2111 · Data Structures')).toBeInTheDocument()
     expect(within(mondayColumn).getByText('08:15–10:15')).toBeInTheDocument()
 
