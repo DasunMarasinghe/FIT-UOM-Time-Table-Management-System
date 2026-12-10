@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Timetable.Api.Domain.Identity;
 using Timetable.Domain.Timetable;
 using Occurrence = Timetable.Api.Domain.Timetable.Occurrence;
 
@@ -275,5 +278,98 @@ public class PlanningApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         Assert.Equal(HttpStatusCode.Forbidden, (await student.GetAsync(SlotsUrl(s))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await student.GetAsync($"/api/v1/offerings/unallocated?semesterId={s.SemesterId}")).StatusCode);
+    }
+
+    // ---------- Screen 06: time window, equipment, and lecturers searching for themselves ----------
+
+    [Fact]
+    public async Task Free_slots_stay_inside_the_time_window()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+
+        var response = await client.GetAsync(SlotsUrl(s, extra: "&earliestStart=10:00&latestEnd=15:00"));
+        var slots = await Json(response);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, slots.ToString());
+
+        Assert.NotEmpty(slots.EnumerateArray());
+        Assert.All(slots.EnumerateArray(), x =>
+        {
+            Assert.True(string.CompareOrdinal(x.GetProperty("startTime").GetString(), "10:00:00") >= 0);
+            Assert.True(string.CompareOrdinal(x.GetProperty("endTime").GetString(), "15:00:00") <= 0);
+        });
+    }
+
+    [Fact]
+    public async Task A_backwards_time_window_or_unknown_equipment_is_rejected()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+
+        var backwards = await client.GetAsync(SlotsUrl(s, extra: "&earliestStart=15:00&latestEnd=10:00"));
+        Assert.Equal(HttpStatusCode.BadRequest, backwards.StatusCode);
+
+        var unknown = await client.GetAsync(SlotsUrl(s, extra: $"&equipment={Guid.NewGuid()}"));
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+    }
+
+    [Fact]
+    public async Task Free_slots_only_offer_halls_with_the_equipment_asked_for()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+
+        // A new kind of equipment that only one hall has, in working order.
+        var equipped = s.Halls[3];
+        var equipment = new global::Timetable.Api.Domain.Halls.Equipment { Name = $"Smart board {Guid.NewGuid():N}" };
+        await factory.WithDbAsync(async db =>
+        {
+            db.Add(equipment);
+            db.Add(new global::Timetable.Api.Domain.Halls.HallEquipment { HallId = equipped, Equipment = equipment });
+            await db.SaveChangesAsync();
+        });
+
+        var response = await client.GetAsync(SlotsUrl(s, extra: $"&equipment={equipment.Id}"));
+        var slots = await Json(response);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, slots.ToString());
+
+        Assert.NotEmpty(slots.EnumerateArray());
+        Assert.All(slots.EnumerateArray(), x => Assert.Equal(equipped, x.GetProperty("hallId").GetGuid()));
+
+        // A chosen hall without it gives no slots at all.
+        var other = s.Halls[4];
+        var none = await Json(await client.GetAsync(SlotsUrl(s, extra: $"&equipment={equipment.Id}&hallId={other}")));
+        Assert.Empty(none.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_lecturer_can_find_free_slots_for_themselves_but_not_for_a_colleague()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var email = $"lecturer-{Guid.NewGuid():N}@test.local";
+        const string password = "TestLecturer123";
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser { UserName = email, Email = email, FullName = "Test Lecturer" };
+            Assert.True((await users.CreateAsync(user, password)).Succeeded);
+            await users.AddToRoleAsync(user, Roles.Lecturer);
+            await factory.WithDbAsync(db => db.Lecturers.Where(l => l.Id == s.LecturerA)
+                .ExecuteUpdateAsync(l => l.SetProperty(x => x.UserId, user.Id)));
+        }
+
+        var lecturer = await factory.ClientAsync(email, password);
+
+        var own = await lecturer.GetAsync(SlotsUrl(s));
+        Assert.True(own.StatusCode == HttpStatusCode.OK, await own.Content.ReadAsStringAsync());
+
+        var colleague = await lecturer.GetAsync(
+            $"/api/v1/free-slots?offeringId={s.It2101}&lecturerId={s.LecturerB}&minutes=120");
+        Assert.Equal(HttpStatusCode.Forbidden, colleague.StatusCode);
+        Assert.Equal("NOT_YOUR_LECTURER", (await Json(colleague)).GetProperty("code").GetString());
+
+        // Read only: lecturers still cannot change the timetable.
+        Assert.Equal(HttpStatusCode.Forbidden, (await lecturer.PostAsJsonAsync(Sessions, Body(s))).StatusCode);
     }
 }

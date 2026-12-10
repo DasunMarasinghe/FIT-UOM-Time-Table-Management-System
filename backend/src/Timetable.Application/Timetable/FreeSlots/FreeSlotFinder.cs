@@ -40,6 +40,15 @@ public sealed record FreeSlotRequest
     /// <summary>Only these days of the week; null for every teaching day.</summary>
     public IReadOnlyCollection<DayOfWeek>? Days { get; init; }
 
+    /// <summary>Earliest start time, e.g. 10:00. Null = the start of the teaching day.</summary>
+    public TimeOnly? EarliestStart { get; init; }
+
+    /// <summary>Latest end time, e.g. 15:00. Null = the end of the teaching day.</summary>
+    public TimeOnly? LatestEnd { get; init; }
+
+    /// <summary>Equipment the hall must have in working order, e.g. a projector.</summary>
+    public IReadOnlyCollection<Guid> RequiredEquipmentIds { get; init; } = [];
+
     /// <summary>Classes to ignore, e.g. the ones of a session that is being moved.</summary>
     public IReadOnlyCollection<Guid> ExcludedOccurrenceIds { get; init; } = [];
 }
@@ -148,8 +157,15 @@ public sealed class FreeSlotFinder(
                 continue;
             }
 
-            for (var start = TeachingDayRules.DayStart;
-                 start.AddMinutes(request.Duration.TotalMinutes) <= TeachingDayRules.DayEnd &&
+            var firstStart = request.EarliestStart is { } earliest && earliest > TeachingDayRules.DayStart
+                ? earliest
+                : TeachingDayRules.DayStart;
+            var lastEnd = request.LatestEnd is { } latest && latest < TeachingDayRules.DayEnd
+                ? latest
+                : TeachingDayRules.DayEnd;
+
+            for (var start = firstStart;
+                 start.AddMinutes(request.Duration.TotalMinutes) <= lastEnd &&
                  start < start.AddMinutes(request.Duration.TotalMinutes);
                  start = start.AddMinutes(StepMinutes))
             {
@@ -291,6 +307,11 @@ public sealed class FreeSlotFinder(
         if (request.Limit < 1)
         {
             throw new ArgumentException("The limit must be at least 1.", nameof(request));
+        }
+
+        if (request.EarliestStart is { } earliest && request.LatestEnd is { } latest && earliest >= latest)
+        {
+            throw new ArgumentException("The earliest start must be before the latest end.", nameof(request));
         }
     }
 }

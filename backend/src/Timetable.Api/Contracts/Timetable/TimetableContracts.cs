@@ -132,6 +132,13 @@ public class FreeSlotQuery
     public DateOnly? From { get; set; }
     public DateOnly? To { get; set; }
     public int Limit { get; set; } = 10;
+
+    /// <summary>Time window, e.g. earliestStart=10:00&amp;latestEnd=15:00. Either may be left out.</summary>
+    public TimeOnly? EarliestStart { get; set; }
+    public TimeOnly? LatestEnd { get; set; }
+
+    /// <summary>Equipment ids the hall must have, e.g. ?equipment={projector}&amp;equipment={...}.</summary>
+    public List<Guid> Equipment { get; set; } = [];
 }
 
 /// <param name="FirstDate">The first date the slot applies to.</param>

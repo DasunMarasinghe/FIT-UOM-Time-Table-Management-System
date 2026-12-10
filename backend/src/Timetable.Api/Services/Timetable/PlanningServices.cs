@@ -41,7 +41,10 @@ public sealed class FreeSlotService(ApplicationDbContext db, SlotsWithHallsFinde
             IsOnline = query.IsOnline,
             From = query.From,
             To = query.To,
-            Limit = query.Limit
+            Limit = query.Limit,
+            EarliestStart = query.EarliestStart,
+            LatestEnd = query.LatestEnd,
+            RequiredEquipmentIds = query.Equipment.Distinct().ToList()
         }, offering.ExpectedStudents, ct);
 
         return slots
