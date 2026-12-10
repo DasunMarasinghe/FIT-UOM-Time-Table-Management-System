@@ -108,6 +108,7 @@ builder.Services
 
 // Application services
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<PasswordResetService>();
 
 // Behind nginx (Docker) every request seems to come from the proxy. Read the real client
 // address from X-Forwarded-For, but only when the request comes from a private network
