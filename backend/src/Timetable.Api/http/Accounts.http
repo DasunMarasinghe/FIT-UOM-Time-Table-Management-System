@@ -1,0 +1,88 @@
+@host = http://localhost:5289
+
+# Accounts: linking lecturers, my profile, passwords, and the lecturer's free-slot search.
+
+# Sign in as the dev admin (password: user secrets, Seed:AdminPassword).
+# @name admin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@uom.example", "password": "REPLACE_WITH_SEED_ADMIN_PASSWORD" }
+
+###
+
+@adminToken = {{admin.response.body.$.token}}
+# Seeded lecturer records (SeedIds.For("lecturer:<name>")); look them up with GET /api/v1/lecturers.
+@lecturerId = REPLACE_WITH_A_LECTURER_ID
+
+### Create a lecturer account already linked to its lecturer record
+POST {{host}}/api/v1/users
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "email": "new.lecturer@uom.example",
+  "fullName": "New Lecturer",
+  "password": "Lecturer123",
+  "role": "Lecturer",
+  "lecturerId": "{{lecturerId}}"
+}
+
+### Link (or move) an existing lecturer account; "lecturerId": null unlinks it
+PUT {{host}}/api/v1/users/REPLACE_WITH_USER_ID/lecturer
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "lecturerId": "{{lecturerId}}" }
+
+### The accounts list shows lecturerId / lecturerName
+GET {{host}}/api/v1/users?role=Lecturer
+Authorization: Bearer {{adminToken}}
+
+###
+
+# Sign in as the dev lecturer (Dr. Kasun Wijesinghe; password: Seed:LecturerPassword).
+# @name lecturer
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "lecturer@uom.example", "password": "REPLACE_WITH_SEED_LECTURER_PASSWORD" }
+
+###
+
+@token = {{lecturer.response.body.$.token}}
+
+### My profile
+GET {{host}}/api/v1/me/profile
+Authorization: Bearer {{token}}
+
+### Edit my name and phone number
+PUT {{host}}/api/v1/me/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "fullName": "Kasun Wijesinghe", "phoneNumber": "+94 71 234 5678" }
+
+### Change my password
+POST {{host}}/api/auth/change-password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "currentPassword": "REPLACE_WITH_SEED_LECTURER_PASSWORD", "newPassword": "NewPassword123" }
+
+### Forgot password: the email (with the reset link) arrives in Mailpit, http://localhost:8025
+POST {{host}}/api/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "lecturer@uom.example" }
+
+### Reset with the email and token from that link
+POST {{host}}/api/auth/reset-password
+Content-Type: application/json
+
+{ "email": "lecturer@uom.example", "token": "REPLACE_WITH_TOKEN_FROM_LINK", "newPassword": "ResetPassword123" }
+
+### Free slots for my own class, 10:00-15:00, in a hall with a projector
+# Lecturers may only search for themselves (another lecturerId is 403 NOT_YOUR_LECTURER).
+GET {{host}}/api/v1/free-slots?offeringId=REPLACE_WITH_OFFERING_ID&lecturerId=REPLACE_WITH_MY_LECTURER_ID&minutes=120&earliestStart=10:00&latestEnd=15:00&equipment=REPLACE_WITH_EQUIPMENT_ID
+Authorization: Bearer {{token}}

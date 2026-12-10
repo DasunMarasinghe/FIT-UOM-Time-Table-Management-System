@@ -14,7 +14,8 @@ namespace Timetable.Api.Controllers.Auth;
 public class AuthController(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    TokenService tokenService) : ControllerBase
+    TokenService tokenService,
+    PasswordResetService passwordReset) : ControllerBase
 {
     private const string InvalidCredentialsMessage =
         "The email or password is incorrect.";
@@ -63,6 +64,80 @@ public class AuthController(
         var roles = await userManager.GetRolesAsync(user);
 
         return Ok(ToUserResponse(user, roles));
+    }
+
+    /// <summary>A signed-in user changes their own password (My Profile, screen 29).</summary>
+    [HttpPost("change-password")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request)
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (result.Succeeded)
+        {
+            return NoContent();
+        }
+
+        // Identity reports a wrong current password as "PasswordMismatch".
+        return result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch))
+            ? FieldProblem("currentPassword", ["The current password is incorrect."])
+            : FieldProblem("newPassword", result.Errors.Select(e => e.Description).ToArray());
+    }
+
+    /// <summary>
+    /// Emails a password reset link to the account's registered address. Always 202, whether or not
+    /// the email is registered, so this cannot be used to find accounts. Rate-limited like sign-in.
+    /// </summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken ct)
+    {
+        await passwordReset.SendResetLinkAsync(request.Email, ct);
+        return Accepted(new
+        {
+            message = "If an account uses that email, a link to reset the password has been sent to it.",
+        });
+    }
+
+    /// <summary>Sets a new password with the token from the reset email.</summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
+    {
+        var result = await passwordReset.ResetAsync(request.Email, request.Token, request.NewPassword);
+        if (result.Succeeded)
+        {
+            return NoContent();
+        }
+
+        return result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken))
+            ? FieldProblem("token", ["This reset link is invalid or has expired. Ask for a new one."])
+            : FieldProblem("newPassword", result.Errors.Select(e => e.Description).ToArray());
+    }
+
+    /// <summary>400 in the same shape as FluentValidationFilter: code VALIDATION, errors by field.</summary>
+    private BadRequestObjectResult FieldProblem(string field, string[] messages)
+    {
+        var problem = new ValidationProblemDetails(new Dictionary<string, string[]> { [field] = messages })
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "Validation failed",
+            Instance = HttpContext.Request.Path,
+        };
+        problem.Extensions["code"] = "VALIDATION";
+        return BadRequest(problem);
     }
 
     private static UserResponse ToUserResponse(

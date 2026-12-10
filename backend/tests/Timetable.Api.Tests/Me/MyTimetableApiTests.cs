@@ -55,6 +55,32 @@ public class MyTimetableApiTests(PostgresApiFactory factory) : IClassFixture<Pos
         return user;
     }
 
+    [Fact]
+    public async Task A_lecturer_account_linked_by_the_admin_opens_its_dashboard()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var admin = await factory.ClientAsync();
+        var email = $"linked-{Guid.NewGuid():N}@test.local";
+
+        var created = await (await admin.PostAsJsonAsync("/api/v1/users", new
+        {
+            email, fullName = "Tharindu Silva", password = Password, role = Roles.Lecturer,
+        })).Content.ReadFromJsonAsync<JsonElement>();
+        var lecturer = await factory.ClientAsync(email, Password);
+
+        // Not linked yet: the dashboard explains why it is empty.
+        var before = await lecturer.GetAsync("/api/v1/dashboard/lecturer");
+        Assert.Equal(HttpStatusCode.Forbidden, before.StatusCode);
+        Assert.Equal("NOT_A_LECTURER",
+            (await before.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+
+        (await admin.PutAsJsonAsync($"/api/v1/users/{created.GetProperty("id").GetString()}/lecturer",
+            new { lecturerId = s.LecturerC })).EnsureSuccessStatusCode();
+
+        var after = await lecturer.GetAsync("/api/v1/dashboard/lecturer");
+        Assert.Equal(HttpStatusCode.OK, after.StatusCode);
+    }
+
     private Task<HttpClient> CoordinatorAsync() =>
         factory.ClientAsync(PostgresApiFactory.CoordinatorEmail, PostgresApiFactory.CoordinatorPassword);
 

@@ -59,7 +59,8 @@ docker compose up --build -d
 - Website: http://localhost:8080 (nginx serves the React app and forwards `/api` to the API)
 - API: http://localhost:5000, health check at http://localhost:5000/health
 - With `API_ENVIRONMENT=Development` (the default) the sample data and the test accounts
-  `admin@uom.example` and `student@uom.example` are created, using the `SEED_*` passwords from `.env`.
+  `admin@uom.example`, `student@uom.example` and `lecturer@uom.example` (linked to the seeded lecturer
+  Dr. Kasun Wijesinghe) are created, using the `SEED_*` passwords from `.env`.
 
 Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `docker compose down -v`
 (stop and delete the database).
@@ -110,6 +111,8 @@ Requirements: .NET 10 SDK and Docker Desktop.
    dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=timetable;Username=timetable;Password=timetable_dev"
    dotnet user-secrets set "Jwt:Key" "<a base64 string of at least 32 random bytes>"
    dotnet user-secrets set "Seed:AdminPassword" "<password for the dev admin, admin@uom.example>"
+   dotnet user-secrets set "Seed:StudentPassword" "<password for student@uom.example>"     # optional
+   dotnet user-secrets set "Seed:LecturerPassword" "<password for lecturer@uom.example>"   # optional
    ```
    To make a key in PowerShell: `[Convert]::ToBase64String((1..64 | % { Get-Random -Max 256 }))`
 3. **Run the API**: `dotnet run` (http://localhost:5289). In Development it applies migrations and loads the seed data

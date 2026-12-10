@@ -55,6 +55,7 @@ public sealed class SlotsWithHallsFinder(
                         .ToList(),
                     Students = students,
                     SessionType = request.SessionType,
+                    RequiredEquipmentIds = request.RequiredEquipmentIds,
                     BatchId = request.BatchId,
                     ExcludedOccurrenceIds = request.ExcludedOccurrenceIds
                 },
@@ -88,6 +89,12 @@ public sealed class SlotsWithHallsFinder(
             cancellationToken);
 
         var hall = facts.Halls[hallId];
+
+        // The chosen hall lacks equipment the class needs: no time in it will do.
+        if (!request.RequiredEquipmentIds.All(hall.EquipmentIds.Contains))
+        {
+            return [];
+        }
 
         return found
             .Select(s => new SlotWithHall(s, hallId, hall.Name, hall.Capacity - students))
