@@ -7,6 +7,14 @@ import ComingSoonPage from '../pages/common/ComingSoonPage'
 import DashboardPage from '../pages/common/DashboardPage'
 import TimetablePage from '../pages/common/TimetablePage'
 import LoginPage from '../pages/auth/LoginPage'
+import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage'
+import ResetPasswordPage from '../pages/auth/ResetPasswordPage'
+import ProfilePage from '../pages/account/ProfilePage'
+import CalendarExportPage from '../pages/account/CalendarExportPage'
+import LecturerTimetablePage from '../pages/lecturer/LecturerTimetablePage'
+import FreeSlotFinderPage from '../pages/planning/FreeSlotFinderPage'
+import ReportsPage from '../pages/reports/ReportsPage'
+import UtilisationReportPage from '../pages/reports/UtilisationReportPage'
 import UsersPage from '../pages/admin/UsersPage'
 import PlannerPage from '../pages/coordinator/PlannerPage'
 import ProblemsPage from '../pages/coordinator/ProblemsPage'
@@ -19,7 +27,6 @@ const adminPages = [
   { path: 'lecturers', title: 'Lecturers' },
   { path: 'halls', title: 'Halls & Buildings' },
   { path: 'calendar', title: 'Academic Calendar' },
-  { path: 'reports', title: 'Reports' },
   { path: 'audit-log', title: 'Audit Log' },
 ]
 
@@ -28,15 +35,35 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/timetable" element={<TimetablePage />} />
+          <Route path="/account" element={<ProfilePage />} />
+          <Route path="/account/calendar" element={<CalendarExportPage />} />
+          <Route path="/admin/reports" element={<Navigate to="/reports" replace />} />
+
           <Route
-            path="/account"
-            element={<ComingSoonPage title="Account & notifications" />}
-          />
+            path="/reports"
+            element={<ProtectedRoute anyOf={[Roles.Coordinator, Roles.Admin]} />}
+          >
+            <Route index element={<ReportsPage />} />
+            <Route path="utilisation" element={<UtilisationReportPage />} />
+          </Route>
+
+          <Route
+            path="/free-slots"
+            element={<ProtectedRoute anyOf={[Roles.Coordinator, Roles.Admin, Roles.Lecturer]} />}
+          >
+            <Route index element={<FreeSlotFinderPage />} />
+          </Route>
+
+          <Route path="/lecturer" element={<ProtectedRoute role={Roles.Lecturer} />}>
+            <Route path="timetable" element={<LecturerTimetablePage />} />
+          </Route>
 
           <Route path="/admin" element={<ProtectedRoute role={Roles.Admin} />}>
             <Route path="users" element={<UsersPage />} />

@@ -6,6 +6,7 @@ namespace Timetable.Api.Contracts.Me;
 /// </summary>
 /// <param name="Department">The lecturer's department; null for other accounts.</param>
 /// <param name="BatchName">The student's batch; null for other accounts.</param>
+/// <param name="LecturerId">The linked lecturer record, e.g. for the free-slot search; null when not linked.</param>
 /// <param name="LecturerTitle">e.g. "Dr."; null when the account is not linked to a lecturer record.</param>
 public sealed record ProfileDto(
     string Id,
@@ -15,6 +16,7 @@ public sealed record ProfileDto(
     IReadOnlyList<string> Roles,
     string? Department,
     string? BatchName,
+    Guid? LecturerId,
     string? LecturerTitle);
 
 /// <summary>PUT /api/v1/me/profile: the details a person may change themselves.</summary>
