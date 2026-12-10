@@ -27,6 +27,8 @@ export interface HallUsage {
   bookedHours: number
   usedPercent: number | null
   weeks: { weekStart: string; openHours: number; bookedHours: number; usedPercent: number | null }[]
+  /** The weekday with the most booked hours; null when nothing is booked. */
+  peakDay: Weekday | null
 }
 
 /** One cell of the peak-hour grid. Times are "HH:MM:SS". */
@@ -127,6 +129,13 @@ export function fetchChanges(token: string, filter: ReportFilter = {}) {
 /** Workload is for the whole semester, so only the semester is used. */
 export function fetchWorkload(token: string, semesterId?: string) {
   return apiCall<WorkloadReport>(`/api/v1/reports/workload${query({ semesterId })}`, token)
+}
+
+/** How many teaching allocations (lecturer + subject offering) the semester has. */
+export async function fetchAllocationCount(token: string, semesterId: string) {
+  const query = new URLSearchParams({ semesterId, page: '1', pageSize: '1' })
+  const { total } = await apiCall<{ total: number }>(`/api/v1/allocations?${query}`, token)
+  return total
 }
 
 const fileNames: Record<ReportName, string> = {

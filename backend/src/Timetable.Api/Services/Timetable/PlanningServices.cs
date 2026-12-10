@@ -4,6 +4,7 @@ using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Timetable;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Academic;
+using Timetable.Api.Domain.Halls;
 using Timetable.Application.Timetable.FreeSlots;
 using Timetable.Domain.Timetable;
 
@@ -47,10 +48,23 @@ public sealed class FreeSlotService(ApplicationDbContext db, SlotsWithHallsFinde
             RequiredEquipmentIds = query.Equipment.Distinct().ToList()
         }, offering.ExpectedStudents, ct);
 
+        // Capacity and working equipment of the suggested halls, for the results table.
+        var hallIds = slots.Select(s => s.HallId).Distinct().ToList();
+        var capacity = await db.Halls.AsNoTracking()
+            .Where(h => hallIds.Contains(h.Id))
+            .ToDictionaryAsync(h => h.Id, h => h.Capacity, ct);
+        var equipment = (await db.HallEquipment.AsNoTracking()
+                .Where(e => hallIds.Contains(e.HallId) && e.Condition == EquipmentCondition.Working)
+                .Select(e => new { e.HallId, e.Equipment.Name })
+                .ToListAsync(ct))
+            .ToLookup(e => e.HallId, e => e.Name);
+
         return slots
             .Select(s => new FreeSlotDto(
                 s.Slot.Day, s.Slot.Start, s.Slot.End, s.Slot.FirstDate, s.Slot.DateCount, s.Slot.Score,
-                s.Slot.Reasons, s.HallId, s.HallName, s.SpareSeats))
+                s.Slot.Reasons, s.HallId, s.HallName, s.SpareSeats,
+                capacity.GetValueOrDefault(s.HallId),
+                equipment[s.HallId].Distinct().Order().ToList()))
             .ToList();
     }
 }

@@ -77,6 +77,7 @@ public class ReportsApiTests(PostgresApiFactory factory) : IClassFixture<Postgre
         Assert.Equal((40m, 0m), weeks[1]); // Monday was a holiday
         Assert.Equal((40m, 0m), weeks[2]); // Tuesday under maintenance, Monday's class cancelled
         Assert.Equal(2m, row.GetProperty("bookedHours").GetDecimal());
+        Assert.Equal("MONDAY", row.GetProperty("peakDay").GetString()); // the only booked class
 
         var peak = report.GetProperty("peakHours").EnumerateArray().ToList();
         Assert.Equal(20, peak.Count);

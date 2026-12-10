@@ -28,36 +28,6 @@
   line-height: 20px;
 }
 
-/* ---------- Weekly timetable (lecturer) ---------- */
-
-.week-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.week-grid .coord-day-title span {
-  display: block;
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.class-card-cancelled {
-  border-left-color: #94a3b8 !important;
-  opacity: 0.75;
-}
-
-.class-card-cancelled .coord-session-title {
-  text-decoration: line-through;
-}
-
-.class-change {
-  margin-top: 4px;
-  color: #92400e;
-  font-size: 11px;
-}
-
 /* ---------- Bars (lecturer workload) ---------- */
 
 .bar-list {
@@ -271,4 +241,308 @@ a.coord-button-primary {
 .bar-track,
 .bar-fill {
   display: block;
+}
+
+/* ---------- Week as a time grid (screens 19 and 25) ---------- */
+
+.filter-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.filter-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.filter-box-label {
+  display: block;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.filter-box-week {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.filter-box-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.filter-box-buttons .coord-button {
+  padding: 4px 10px;
+}
+
+.tt-scroll {
+  overflow-x: auto;
+}
+
+.tt-grid {
+  display: grid;
+  gap: 8px;
+  min-width: 720px;
+}
+
+.tt-head {
+  height: 40px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.tt-head span {
+  display: block;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.tt-body {
+  position: relative;
+}
+
+.tt-hour-label {
+  position: absolute;
+  left: 0;
+  padding-top: 8px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.tt-slot {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 58px;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.tt-class {
+  position: absolute;
+  overflow: hidden;
+  padding: 6px 10px;
+  border-left: 3px solid #2563eb;
+  border-radius: 6px;
+  background: #dbeafe;
+  color: #475569;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.tt-class p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-class-title {
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.tt-class-lab {
+  border-left-color: #7c3aed;
+  background: #ede9fe;
+}
+
+.tt-class-lab .tt-class-title {
+  color: #6d28d9;
+}
+
+.tt-class-tutorial {
+  border-left-color: #0d9488;
+  background: #ccfbf1;
+}
+
+.tt-class-tutorial .tt-class-title {
+  color: #0f766e;
+}
+
+.tt-class-cancelled {
+  border-left-color: #94a3b8;
+  background: #f1f5f9;
+}
+
+.tt-class-cancelled .tt-class-title {
+  color: #64748b;
+  text-decoration: line-through;
+}
+
+.tt-class-status {
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.tt-class-change {
+  color: #92400e;
+}
+
+@media (max-width: 900px) {
+  .filter-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Free slot results (screen 06) ---------- */
+
+.slot-available {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2563eb;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.link-button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.coord-stats.coord-stats-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ---------- Reports (screen 07) ---------- */
+
+.page-top-link {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -8px;
+}
+
+.filter-row .coord-field select,
+.filter-row .coord-field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.export-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.export-card > div {
+  flex: 1 1 420px;
+}
+
+.peak-day {
+  color: #2563eb;
+}
+
+/* ---------- Calendar export (screen 37) ---------- */
+
+.url-box {
+  padding: 14px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #0f172a;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.url-box .filter-box-label {
+  margin-bottom: 6px;
+}
+
+.subscribe-title {
+  margin-top: 32px !important;
+  margin-bottom: 10px !important;
+}
+
+/* ---------- My Profile (screen 29) ---------- */
+
+.field-boxes {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+}
+
+.field-boxes dt {
+  margin-bottom: 6px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.field-boxes dd {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.profile-edit {
+  margin-top: 24px;
+  padding: 10px 40px !important;
+}
+
+.prefs-table td {
+  height: 52px;
+}
+
+.pref-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pref-cell input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: #2563eb;
+}
+
+.pref-value {
+  color: #2563eb;
+}
+
+.profile-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.profile-buttons .coord-button {
+  min-width: 200px;
+  text-align: center;
 }

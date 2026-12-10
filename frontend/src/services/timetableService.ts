@@ -108,6 +108,9 @@ export interface FreeSlot {
   hallId: string
   hallName: string
   spareSeats: number
+  hallCapacity: number
+  /** The hall's working equipment, A to Z. */
+  hallEquipment: string[]
 }
 
 export interface TimetableProblem {
