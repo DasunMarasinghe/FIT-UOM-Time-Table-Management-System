@@ -16,7 +16,8 @@ export const adminNavItems: NavItem[] = [
   { label: 'Lecturers', to: '/admin/lecturers', icon: 'users' },
   { label: 'Halls & Buildings', to: '/admin/halls', icon: 'hall' },
   { label: 'Academic Calendar', to: '/admin/calendar', icon: 'calendar' },
-  { label: 'Reports', to: '/admin/reports', icon: 'report' },
+  { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
+  { label: 'Reports', to: '/reports', icon: 'report' },
   { label: 'Audit Log', to: '/admin/audit-log', icon: 'request' },
 ]
 
@@ -26,6 +27,16 @@ export const coordinatorNavItems: NavItem[] = [
   { label: 'Timetable Planner', to: '/coordinator/timetable', icon: 'calendar' },
   { label: 'Problems & Fixes', to: '/coordinator/problems', icon: 'request' },
   { label: 'Unscheduled Subjects', to: '/coordinator/unscheduled', icon: 'book' },
+  { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
+  { label: 'Reports', to: '/reports', icon: 'report' },
+]
+
+/** Lecturers see their own classes and can look for free times. */
+export const lecturerNavItems: NavItem[] = [
+  { label: 'My Dashboard', to: '/dashboard', icon: 'dashboard' },
+  { label: 'My Timetable', to: '/lecturer/timetable', icon: 'calendar' },
+  { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
+  { label: 'Calendar Export', to: '/account/calendar', icon: 'book' },
 ]
 
 /** Students only see their own pages: no admin or staff pages. */
@@ -33,6 +44,7 @@ export const studentNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'My Timetable', to: '/student/timetable', icon: 'calendar' },
   { label: 'Notifications', to: '/student/notifications', icon: 'bell' },
+  { label: 'Calendar Export', to: '/account/calendar', icon: 'book' },
 ]
 
 const defaultNavItems: NavItem[] = [
@@ -44,5 +56,6 @@ export function navItemsFor(user: User | null): NavItem[] {
   if (hasRole(user, Roles.Admin)) return adminNavItems
   if (hasRole(user, Roles.Coordinator)) return coordinatorNavItems
   if (hasRole(user, Roles.Student)) return studentNavItems
+  if (hasRole(user, Roles.Lecturer)) return lecturerNavItems
   return defaultNavItems
 }
