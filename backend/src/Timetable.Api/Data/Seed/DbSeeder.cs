@@ -48,9 +48,43 @@ public static class DbSeeder
             userManager, logger,
             configuration["Seed:StudentEmail"], configuration["Seed:StudentPassword"],
             "Sample Student", Roles.Student, batchId);
+
+        var lecturer = await EnsureUserAsync(
+            userManager, logger,
+            configuration["Seed:LecturerEmail"], configuration["Seed:LecturerPassword"],
+            DevLecturerName, Roles.Lecturer, batchId: null);
+
+        if (lecturer is not null)
+        {
+            await LinkDevLecturerAsync(db, lecturer.Id, logger);
+        }
     }
 
-    private static async Task EnsureUserAsync(
+    /// <summary>
+    /// The seeded lecturer record (AcademicSeeder) the development lecturer account signs in as.
+    /// Dr. Wijesinghe teaches the sample timetable's IN2111 classes, so the dashboard has data.
+    /// </summary>
+    public const string DevLecturerName = "Kasun Wijesinghe";
+
+    public static readonly Guid DevLecturerId = SeedIds.For($"lecturer:{DevLecturerName}");
+
+    private static async Task LinkDevLecturerAsync(ApplicationDbContext db, string userId, ILogger logger)
+    {
+        // Only a record that exists and is not linked yet (AcademicSeeder may not have run,
+        // or someone may have linked it to another account by hand).
+        var record = await db.Lecturers.SingleOrDefaultAsync(l => l.Id == DevLecturerId);
+        if (record is null || record.UserId is not null ||
+            await db.Lecturers.AnyAsync(l => l.UserId == userId))
+        {
+            return;
+        }
+
+        record.UserId = userId;
+        await db.SaveChangesAsync();
+        logger.LogInformation("Linked the development lecturer account to {Lecturer}.", record.FullName);
+    }
+
+    private static async Task<ApplicationUser?> EnsureUserAsync(
         UserManager<ApplicationUser> userManager,
         ILogger logger,
         string? email,
@@ -63,7 +97,7 @@ public static class DbSeeder
         {
             logger.LogWarning(
                 "Seed email or password for the development {Role} user is not set; skipping it.", role);
-            return;
+            return null;
         }
 
         var existing = await userManager.FindByEmailAsync(email);
@@ -75,7 +109,7 @@ public static class DbSeeder
                 existing.BatchId = batchId;
                 await userManager.UpdateAsync(existing);
             }
-            return;
+            return existing;
         }
 
         var user = new ApplicationUser
@@ -99,5 +133,6 @@ public static class DbSeeder
         await userManager.AddToRoleAsync(user, role);
 
         logger.LogInformation("Created development {Role} user {Email}.", role, email);
+        return user;
     }
 }

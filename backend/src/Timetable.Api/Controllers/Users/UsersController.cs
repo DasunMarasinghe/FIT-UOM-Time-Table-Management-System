@@ -58,12 +58,15 @@ public sealed class UsersController(
                 Roles = db.UserRoles.Where(ur => ur.UserId == u.Id)
                     .Join(db.Roles, ur => ur.RoleId, r => r.Id, (_, r) => r.Name!)
                     .ToList(),
+                Lecturer = db.Lecturers.Where(l => l.UserId == u.Id)
+                    .Select(l => new { l.Id, l.FullName }).FirstOrDefault(),
             })
             .ToListAsync(ct);
 
         var items = page
             .Select(u => new UserListItemDto(
-                u.Id, u.Email ?? string.Empty, u.FullName, u.Roles.Order().ToList(), u.BatchId, u.BatchName))
+                u.Id, u.Email ?? string.Empty, u.FullName, u.Roles.Order().ToList(), u.BatchId, u.BatchName,
+                u.Lecturer?.Id, u.Lecturer?.FullName))
             .ToList();
 
         return new PagedResult<UserListItemDto>(items, query.Page, query.PageSize, total);
@@ -112,8 +115,74 @@ public sealed class UsersController(
             ? null
             : await db.Batches.Where(b => b.Id == batchId).Select(b => b.Name).FirstOrDefaultAsync(ct);
 
+        string? lecturerName = null;
+        if (request.Role == Roles.Lecturer && request.LecturerId is { } lecturerId)
+        {
+            lecturerName = await LinkAsync(user.Id, lecturerId, ct);
+        }
+
         return StatusCode(StatusCodes.Status201Created,
-            new UserListItemDto(user.Id, email, user.FullName, [request.Role], batchId, batchName));
+            new UserListItemDto(user.Id, email, user.FullName, [request.Role], batchId, batchName,
+                lecturerName is null ? null : request.LecturerId, lecturerName));
+    }
+
+    /// <summary>
+    /// Links a lecturer's account to their lecturer record, so they see their own timetable and
+    /// dashboard. One record per account. Null unlinks.
+    /// </summary>
+    [HttpPut("{id}/lecturer")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<UserListItemDto> LinkLecturer(string id, LinkLecturerRequest request, CancellationToken ct)
+    {
+        var user = await userManager.FindByIdAsync(id)
+                   ?? throw new RecordNotFoundException("User not found", $"User {id} does not exist.");
+
+        var roles = await userManager.GetRolesAsync(user);
+        if (request.LecturerId is not null && !roles.Contains(Roles.Lecturer))
+        {
+            throw new ConflictException("NOT_A_LECTURER", "Not a lecturer account",
+                "Only an account with the Lecturer role can be linked to a lecturer record.");
+        }
+
+        // Unlink whatever this account was linked to before.
+        var previous = await db.Lecturers.Where(l => l.UserId == user.Id).ToListAsync(ct);
+        foreach (var lecturer in previous.Where(l => l.Id != request.LecturerId))
+        {
+            lecturer.UserId = null;
+        }
+        await db.SaveChangesAsync(ct);
+
+        string? lecturerName = null;
+        if (request.LecturerId is { } lecturerId)
+        {
+            lecturerName = await LinkAsync(user.Id, lecturerId, ct);
+        }
+
+        var batchName = user.BatchId is null
+            ? null
+            : await db.Batches.Where(b => b.Id == user.BatchId).Select(b => b.Name).FirstOrDefaultAsync(ct);
+
+        return new UserListItemDto(user.Id, user.Email ?? string.Empty, user.FullName, roles.Order().ToList(),
+            user.BatchId, batchName, request.LecturerId, lecturerName);
+    }
+
+    /// <summary>Sets the lecturer record's account. 404 if the record is missing, 409 if another account has it.</summary>
+    private async Task<string> LinkAsync(string userId, Guid lecturerId, CancellationToken ct)
+    {
+        var lecturer = await db.Lecturers.SingleOrDefaultAsync(l => l.Id == lecturerId, ct)
+                       ?? throw new NotFoundException("Lecturer", lecturerId);
+
+        if (lecturer.UserId is not null && lecturer.UserId != userId)
+        {
+            throw new ConflictException("LECTURER_LINKED", "Lecturer already has an account",
+                $"{lecturer.FullName} is already linked to another account. Unlink that account first.");
+        }
+
+        lecturer.UserId = userId;
+        await db.SaveChangesAsync(ct);
+        return lecturer.FullName;
     }
 
     /// <summary>400 in the same shape as FluentValidationFilter, with the password errors under "password".</summary>
