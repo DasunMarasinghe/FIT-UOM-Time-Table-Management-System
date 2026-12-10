@@ -108,7 +108,8 @@ function Week({ week }: { week: MyTimetable }) {
           {week.days.map((day) => (
             <section key={day.date} className="coord-day" aria-label={longDay(day.date)}>
               <h3 className="coord-day-title">
-                {longDay(day.date).split(',')[0]}
+                {/* "Monday 7 December" -> "Monday"; the date sits underneath. */}
+                {longDay(day.date).split(/[\s,]/)[0]}
                 <span>{shortDate(day.date)}</span>
               </h3>
               {day.classes.length === 0 && <p className="coord-muted">No classes</p>}
