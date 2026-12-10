@@ -355,6 +355,15 @@ export function findFreeSlots(
     groupNumber: number | null
     isOnline: boolean
     limit?: number
+    /** WEEKLY (default) or ONCE with from/to dates ("YYYY-MM-DD"). */
+    recurrence?: Recurrence
+    from?: string
+    to?: string
+    /** Time window, "HH:MM". */
+    earliestStart?: string
+    latestEnd?: string
+    /** Equipment the hall must have. */
+    equipment?: string[]
   },
 ) {
   const query = new URLSearchParams({
@@ -365,8 +374,37 @@ export function findFreeSlots(
     isOnline: String(params.isOnline),
     limit: String(params.limit ?? 5),
     ...(params.groupNumber !== null ? { groupNumber: String(params.groupNumber) } : {}),
+    ...(params.recurrence ? { recurrence: params.recurrence } : {}),
+    ...(params.from ? { from: params.from } : {}),
+    ...(params.to ? { to: params.to } : {}),
+    ...(params.earliestStart ? { earliestStart: params.earliestStart } : {}),
+    ...(params.latestEnd ? { latestEnd: params.latestEnd } : {}),
   })
+  for (const id of params.equipment ?? []) query.append('equipment', id)
   return call<FreeSlot[]>(token, `/api/v1/free-slots?${query}`)
+}
+
+export interface Equipment {
+  id: string
+  name: string
+}
+
+export function listEquipment(token: string) {
+  return all<Equipment>(token, '/api/v1/equipment', {})
+}
+
+/** A lecturer's teaching allocations in a semester: the offerings they may plan for. */
+export interface LecturerAllocation {
+  offeringId: string
+  subjectCode: string
+  subjectName: string
+  batchName: string
+  lecturerId: string
+  lecturerName: string
+}
+
+export function listLecturerAllocations(token: string, lecturerId: string, semesterId: string) {
+  return all<LecturerAllocation>(token, '/api/v1/allocations', { lecturerId, semesterId })
 }
 
 // ---------- problems, unscheduled, dashboard ----------

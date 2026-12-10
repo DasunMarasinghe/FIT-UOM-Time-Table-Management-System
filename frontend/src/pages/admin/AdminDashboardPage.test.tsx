@@ -100,11 +100,11 @@ describe('Administrator dashboard', () => {
 })
 
 describe('non-admin users', () => {
-  it('see the general dashboard, not the admin one', () => {
+  it('see their own dashboard, not the admin one', () => {
     signInAs(lecturer)
     renderApp('/dashboard')
 
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lecturer Dashboard' })).toBeInTheDocument()
     expect(screen.queryByText('Academic setup overview')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Users & Access' })).not.toBeInTheDocument()
   })
@@ -113,7 +113,7 @@ describe('non-admin users', () => {
     signInAs(lecturer)
     renderApp('/admin/users')
 
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lecturer Dashboard' })).toBeInTheDocument()
     expect(
       screen.queryByRole('heading', { name: 'Users & Access' }),
     ).not.toBeInTheDocument()

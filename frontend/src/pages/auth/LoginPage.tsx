@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
 import { AuthError } from '../../services/authService'
 import './LoginPage.css'
@@ -12,7 +12,6 @@ export default function LoginPage() {
   const redirectTo =
     (location.state as { from?: string } | null)?.from ?? '/dashboard'
   const errorDialog = useRef<HTMLDialogElement>(null)
-  const helpDialog = useRef<HTMLDialogElement>(null)
   const passwordInput = useRef<HTMLInputElement>(null)
 
   const [email, setEmail] = useState('')
@@ -229,13 +228,9 @@ export default function LoginPage() {
               </div>
 
               <div className="login-forgot-row">
-                <button
-                  type="button"
-                  className="login-text-button"
-                  onClick={() => helpDialog.current?.showModal()}
-                >
+                <Link to="/forgot-password" className="login-text-button">
                   Forgot Password?
-                </button>
+                </Link>
               </div>
 
               <button
@@ -272,24 +267,6 @@ export default function LoginPage() {
         </form>
       </dialog>
 
-      <dialog
-        ref={helpDialog}
-        className="login-dialog"
-        aria-labelledby="login-help-title"
-      >
-        <h2 id="login-help-title">Password reset unavailable</h2>
-
-        <p>
-          Password recovery is not available yet. Please contact the
-          faculty system administrator to reset your password.
-        </p>
-
-        <form method="dialog">
-          <button type="submit" autoFocus>
-            Close
-          </button>
-        </form>
-      </dialog>
     </main>
   )
 }
