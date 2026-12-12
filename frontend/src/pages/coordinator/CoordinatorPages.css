@@ -210,13 +210,7 @@
   margin-top: 6px;
 }
 
-/* ---------- Weekly planner grid ---------- */
-
-.coord-week {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-}
+/* ---------- Day columns (utilisation report) ---------- */
 
 .coord-day {
   display: flex;
@@ -233,40 +227,6 @@
   color: #0f172a;
   font-size: 14px;
   font-weight: 600;
-}
-
-.coord-session {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px;
-  border: 1px solid #e2e8f0;
-  border-left: 4px solid #2563eb;
-  border-radius: 8px;
-  background: #ffffff;
-  font-size: 12px;
-  color: #334155;
-}
-
-.coord-session-lab {
-  border-left-color: #7c3aed;
-}
-
-.coord-session-tutorial {
-  border-left-color: #0d9488;
-}
-
-.coord-session-title {
-  color: #0f172a;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.coord-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
 }
 
 .coord-badge {
@@ -286,16 +246,6 @@
 .coord-badge-warning {
   background: #fef3c7;
   color: #92400e;
-}
-
-.coord-session .coord-actions {
-  margin-top: 6px;
-}
-
-.coord-session .coord-button,
-.coord-session .coord-button-danger {
-  padding: 4px 10px;
-  font-size: 12px;
 }
 
 /* ---------- Session form ---------- */
@@ -382,10 +332,6 @@
 }
 
 @media (max-width: 1100px) {
-  .coord-week {
-    grid-template-columns: 1fr;
-  }
-
   .coord-stats,
   .coord-links,
   .coord-form-grid {
@@ -557,4 +503,178 @@
 .coord-link-large {
   font-size: 15px;
   font-weight: 600;
+}
+
+/* ---------- Semester Timetable Builder (Figma 03) ---------- */
+
+.coord-schedule {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.coord-schedule .coord-card-head {
+  margin-bottom: 0;
+}
+
+.coord-schedule-title {
+  color: #34425a;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.coord-button-large {
+  padding: 13px 18px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.coord-grid-wrapper {
+  overflow-x: auto;
+}
+
+/* A real table (row and column headers for screen readers) drawn as Figma's grid of boxes. */
+.coord-grid {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.coord-grid th,
+.coord-grid td {
+  padding: 0 14px 14px 0;
+  vertical-align: top;
+  text-align: left;
+}
+
+.coord-grid th:last-child,
+.coord-grid td:last-child {
+  padding-right: 0;
+}
+
+.coord-grid th {
+  color: #7c8ba3;
+  font-size: 15px;
+}
+
+.coord-grid thead th {
+  font-weight: 600;
+}
+
+.coord-grid thead th:first-child {
+  width: 90px;
+}
+
+.coord-grid tbody th {
+  padding-top: 10px;
+  font-weight: 400;
+}
+
+.coord-grid abbr {
+  text-decoration: none;
+}
+
+.coord-grid-empty {
+  height: 62px;
+  border-radius: 2px;
+  background: #ffffff;
+}
+
+.coord-grid-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 2px;
+  background: #dceaff;
+  color: #4674cf;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.coord-grid-cell + .coord-grid-cell {
+  margin-top: 6px;
+}
+
+.coord-grid-cell:hover {
+  background: #cbdffd;
+}
+
+.coord-grid-cell:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.coord-grid-code {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.coord-grid-markers {
+  font-weight: 600;
+}
+
+.coord-schedule-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  font-size: 15px;
+}
+
+.coord-schedule-foot .coord-link {
+  font-size: 15px;
+}
+
+/* ---------- Dialog extras (Figma 03A): a row of fields, a labelled group, more options ---------- */
+
+.coord-dialog-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.coord-dialog-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.coord-dialog-group-label {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.coord-dialog-more summary {
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.coord-dialog-more[open] summary {
+  margin-bottom: 14px;
+}
+
+/* ---------- Unallocated Sessions and Clash Resolution (Figma 08, 31) ---------- */
+
+.coord-badge-unallocated {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.coord-checks-line {
+  margin-top: 18px !important;
+  font-size: 13px;
 }

@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   jsonResponse,
   makeSession,
@@ -10,6 +10,7 @@ import {
   testUser,
 } from '../../test/helpers'
 import type { User } from '../../services/authService'
+import type { Allocation as SemesterAllocation, ClassOccurrence } from '../../services/allocationService'
 import type {
   ClashFixes,
   CoordinatorDashboard,
@@ -19,6 +20,9 @@ import type {
   TimetableProblem,
   UnscheduledOffering,
 } from '../../services/timetableService'
+
+// Dashboard, and Figma screens 03/03A (Semester Timetable Builder), 08 (Unallocated Sessions)
+// and 31 (Clash Resolution).
 
 const coordinator: User = {
   id: 'coord-1',
@@ -45,6 +49,10 @@ const offerings: Offering[] = [
     id: 'off-in2111', semesterId: 'sem-1', subjectCode: 'IN2111', subjectName: 'Databases',
     batchId: 'batch-it', batchName: 'IT 2024 Batch', expectedStudents: 110,
   },
+  {
+    id: 'off-se', semesterId: 'sem-1', subjectCode: 'SE2101', subjectName: 'Software Engineering',
+    batchId: 'batch-se', batchName: 'SE 2024 Batch', expectedStudents: 90,
+  },
 ]
 
 const halls = [
@@ -68,15 +76,48 @@ function makeSessionRow(overrides: Partial<Session> = {}): Session {
   }
 }
 
+function makeClass(overrides: Partial<ClassOccurrence> = {}): ClassOccurrence {
+  return {
+    id: 'occ-1', sessionId: 'session-1', date: '2026-12-14', startTime: '08:15:00', endTime: '10:15:00',
+    subjectCode: 'IN2101', sessionType: 'LECTURE', batchId: 'batch-it', batchName: 'IT 2024 Batch',
+    groupNumber: null, lecturerName: 'Dr. Nadeesha Perera', hallName: 'Lecture Hall 01', isOnline: false,
+    status: 'SCHEDULED', ...overrides,
+  }
+}
+
+/** Classes of session-1 after "today" (10 Dec 2026), one cancelled, plus another session's class. */
+const classes = [
+  makeClass(),
+  makeClass({ id: 'occ-2', date: '2026-12-21' }),
+  makeClass({ id: 'occ-3', date: '2026-12-28', status: 'CANCELLED' }),
+  makeClass({ id: 'occ-other', sessionId: 's-other', date: '2026-12-15', subjectCode: 'IN2111' }),
+]
+
 const paged = <T,>(items: T[]) => jsonResponse({ items, page: 1, pageSize: 100, total: items.length })
+
+const clashBody = {
+  status: 409, title: 'Timetable clash', code: 'HALL_CLASH',
+  detail: 'Lecture Hall 01 is booked for IN2111.',
+  clashes: [
+    { code: 'HALL_CLASH', message: 'Lecture Hall 01 is booked for IN2111, Mon 14 Dec.', date: '2026-12-14' },
+    { code: 'HALL_CLASH', message: 'Lecture Hall 01 is booked for IN2111, Mon 21 Dec.', date: '2026-12-21' },
+  ],
+  warnings: [],
+}
 
 interface Api {
   user?: User
   sessions?: Session[]
   createStatus?: 201 | 400 | 409
+  /** The clash check finds a clash. */
+  checkClash?: boolean
+  /** Rescheduling a class clashes. */
+  moveStatus?: 200 | 409
   problems?: TimetableProblem[]
   fixes?: ClashFixes
   unscheduled?: UnscheduledOffering[]
+  /** The semester's allocations (screen 08); per-subject lecturers come from a fixed list. */
+  semesterAllocations?: SemesterAllocation[]
   dashboard?: CoordinatorDashboard
 }
 
@@ -85,9 +126,12 @@ function setup({
   user = coordinator,
   sessions = [],
   createStatus = 201,
+  checkClash = false,
+  moveStatus = 200,
   problems = [],
   fixes,
   unscheduled = [],
+  semesterAllocations = [],
   dashboard,
 }: Api = {}) {
   storeSession({ ...makeSession(), user })
@@ -104,6 +148,7 @@ function setup({
     if (pathname === '/api/v1/halls') return paged(halls)
     if (pathname === '/api/v1/lecturers') return paged(lecturers)
     if (pathname === '/api/v1/allocations') {
+      if (searchParams.has('semesterId')) return paged(semesterAllocations)
       return paged([
         { lecturerId: 'lec-perera', lecturerName: 'Dr. Nadeesha Perera', role: 'MAIN' },
         { lecturerId: 'lec-fernando', lecturerName: 'Ms. Ishara Fernando', role: 'ASSISTANT' },
@@ -117,23 +162,17 @@ function setup({
       return paged(store.filter(matches))
     }
     if (pathname === '/api/v1/sessions/validate') {
-      return jsonResponse({
-        hasHardClashes: false, classCount: 14, hardClashes: [],
-        warnings: [{ code: 'HALL_CLOSED', message: 'Lecture Hall 01 is closed then.', date: '2026-12-14' }],
-      })
+      return jsonResponse(
+        checkClash
+          ? { hasHardClashes: true, classCount: 14, hardClashes: clashBody.clashes, warnings: [] }
+          : {
+              hasHardClashes: false, classCount: 14, hardClashes: [],
+              warnings: [{ code: 'HALL_CLOSED', message: 'Lecture Hall 01 is closed then.', date: '2026-12-14' }],
+            },
+      )
     }
     if (pathname === '/api/v1/sessions' && method === 'POST') {
-      if (createStatus === 409) {
-        return jsonResponse({
-          status: 409, title: 'Timetable clash', code: 'HALL_CLASH',
-          detail: 'Lecture Hall 01 is booked for IN2111.',
-          clashes: [
-            { code: 'HALL_CLASH', message: 'Lecture Hall 01 is booked for IN2111, Mon 14 Dec.', date: '2026-12-14' },
-            { code: 'HALL_CLASH', message: 'Lecture Hall 01 is booked for IN2111, Mon 21 Dec.', date: '2026-12-21' },
-          ],
-          warnings: [],
-        }, 409)
-      }
+      if (createStatus === 409) return jsonResponse(clashBody, 409)
       if (createStatus === 400) {
         return jsonResponse({
           status: 400, title: 'Validation failed', code: 'VALIDATION',
@@ -145,7 +184,13 @@ function setup({
       return jsonResponse({ session: created, warnings: [] }, 201)
     }
     if (pathname.startsWith('/api/v1/sessions/') && method === 'PUT') {
-      return jsonResponse({ session: makeSessionRow(body), warnings: [] })
+      const old = store.find((s) => pathname.endsWith(s.id))
+      return jsonResponse({ session: makeSessionRow({ ...old, ...body }), warnings: [] })
+    }
+    if (pathname.startsWith('/api/v1/sessions/') && method === 'DELETE') {
+      const index = store.findIndex((s) => pathname.endsWith(s.id))
+      if (index >= 0) store.splice(index, 1)
+      return new Response(null, { status: 204 })
     }
     if (pathname === '/api/v1/free-slots') {
       return jsonResponse([
@@ -156,11 +201,23 @@ function setup({
         },
       ])
     }
-    if (pathname === '/api/v1/clashes') return jsonResponse(problems)
-    if (pathname.startsWith('/api/v1/clashes/') && fixes) return jsonResponse(fixes)
+    if (pathname === '/api/v1/occurrences') {
+      const from = searchParams.get('from')!
+      const to = searchParams.get('to')!
+      return jsonResponse(classes.filter((c) => c.date >= from && c.date <= to))
+    }
     if (pathname.startsWith('/api/v1/occurrences/') && pathname.endsWith('/reschedule')) {
+      if (moveStatus === 409) return jsonResponse({ ...clashBody, suggestions: [] }, 409)
       return jsonResponse({ change: {}, warnings: [] })
     }
+    if (pathname.startsWith('/api/v1/occurrences/') && pathname.endsWith('/relocate')) {
+      return jsonResponse({ change: {}, warnings: [] })
+    }
+    if (pathname.startsWith('/api/v1/occurrences/') && pathname.endsWith('/cancel')) {
+      return jsonResponse({ change: {}, warnings: [] })
+    }
+    if (pathname === '/api/v1/clashes') return jsonResponse(problems)
+    if (pathname.startsWith('/api/v1/clashes/') && fixes) return jsonResponse(fixes)
     if (pathname === '/api/v1/offerings/unallocated') return paged(unscheduled)
     if (pathname === '/api/v1/dashboard/coordinator') {
       return dashboard
@@ -178,6 +235,31 @@ function calls(fetchMock: ReturnType<typeof mockFetch>, path: string, method: st
     ([url, init]) =>
       new URL(String(url), 'http://localhost').pathname === path && (init?.method ?? 'GET') === method,
   )
+}
+
+const bodyOf = (call: unknown[]) => JSON.parse(String((call[1] as RequestInit).body))
+
+/** The grid cell at a start time ("08:15") and weekday (0 = Monday). */
+async function cellAt(time: string, day: number) {
+  const table = await screen.findByRole('table', { name: 'Weekly schedule' })
+  const row = within(table).getByRole('rowheader', { name: time }).closest('tr')!
+  return within(row).getAllByRole('cell')[day]
+}
+
+/** Opens "Session details" for the first grid cell whose name starts with the text. */
+async function openDetails(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }))
+  return screen.getByRole('dialog', { name: 'Session details' })
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+/** "Today" in Sri Lanka is 10 Dec 2026, so the classes from 14 Dec on are still to come. */
+function fixToday() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-10T04:00:00Z'))
 }
 
 describe('Coordinator dashboard', () => {
@@ -199,9 +281,11 @@ describe('Coordinator dashboard', () => {
     expect(within(summary).getByText('Blocking problems')).toBeInTheDocument()
     expect(screen.getByText('2026/2027 · Semester 1')).toBeInTheDocument()
 
+    // The Figma names (screens 03, 31 and 08).
     const nav = screen.getByRole('navigation')
-    expect(within(nav).getByRole('link', { name: /Timetable Planner/ })).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: /Problems & Fixes/ })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: /Semester Timetable Builder/ })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: /Clash Resolution/ })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: /Unallocated Sessions/ })).toBeInTheDocument()
   })
 
   it('explains when no semester is active', async () => {
@@ -212,108 +296,136 @@ describe('Coordinator dashboard', () => {
   })
 })
 
-describe('Timetable planner', () => {
-  it('shows each session under its day', async () => {
+describe('Semester Timetable Builder (screen 03)', () => {
+  it('puts each session in its day and start-time cell', async () => {
     setup({
       sessions: [
         makeSessionRow(),
-        makeSessionRow({ id: 's2', subjectCode: 'IN2111', dayOfWeek: 'WEDNESDAY', sessionType: 'LAB', groupNumber: 2, recurrence: 'ODD_WEEKS' }),
+        makeSessionRow({ id: 's-g1', subjectCode: 'IN2111', offeringId: 'off-in2111', groupNumber: 1 }),
+        makeSessionRow({
+          id: 's2', subjectCode: 'IN2111', dayOfWeek: 'WEDNESDAY', startTime: '10:30:00', endTime: '12:30:00',
+          sessionType: 'LAB', groupNumber: 2, recurrence: 'ODD_WEEKS',
+        }),
       ],
     })
     renderApp('/coordinator/timetable')
 
-    const monday = await screen.findByRole('region', { name: 'Monday' })
-    expect(within(monday).getByText('08:15–10:15 · IN2101')).toBeInTheDocument()
-    expect(within(monday).getByText('Dr. Nadeesha Perera')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Semester Timetable Builder' })).toBeInTheDocument()
+    const monday = await cellAt('08:15', 0)
+    // Two classes at the same time stack in one cell.
+    expect(within(monday).getAllByRole('button')).toHaveLength(2)
+    expect(within(monday).getByRole('button', { name: /^IN2101, Monday 08:15–10:15, Lecture Hall 01, Dr. Nadeesha Perera$/ })).toBeInTheDocument()
+    expect(within(monday).getByRole('button', { name: /^IN2111 G1,/ })).toBeInTheDocument()
 
-    const wednesday = screen.getByRole('region', { name: 'Wednesday' })
-    expect(within(wednesday).getByText(/Lab · G2/)).toBeInTheDocument()
-    expect(within(wednesday).getByText('Odd weeks')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Tuesday' })).getByText('No sessions')).toBeInTheDocument()
+    const wednesday = await cellAt('10:30', 2)
+    expect(within(wednesday).getByText('IN2111 G2')).toBeInTheDocument()
+    expect(within(wednesday).getByText('Lab · Odd weeks')).toBeInTheDocument()
+    expect(within(await cellAt('08:15', 1)).queryByRole('button')).not.toBeInTheDocument()
+
+    expect(screen.getByText('Showing timetable for selected batch')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View unallocated sessions' })).toHaveAttribute(
+      'href',
+      '/coordinator/unscheduled?semesterId=sem-1',
+    )
   })
 
-  it('adds a session with the chosen values', async () => {
+  it('adds a session: check, then save, then "Session saved"', async () => {
     const { fetchMock } = setup()
     const user = userEvent.setup()
     renderApp('/coordinator/timetable')
 
-    await user.click(await screen.findByRole('button', { name: 'Add session' }))
-    const form = screen.getByRole('form', { name: 'Add session' })
-    await user.selectOptions(within(form).getByLabelText('Subject'), 'off-in2111')
-    await waitFor(() =>
-      expect(within(form).getByLabelText('Lecturer')).toHaveValue('lec-perera'),
-    )
-    await user.selectOptions(within(form).getByLabelText('Hall'), 'hall-l2')
-    await user.selectOptions(within(form).getByLabelText('Day'), 'TUESDAY')
-    await user.click(within(form).getByRole('button', { name: 'Save session' }))
+    expect(await screen.findByText('No sessions in this week yet.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add Session' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add Timetable Session' })
+    await user.selectOptions(within(dialog).getByLabelText('Subject / Batch'), 'off-in2111')
+    await waitFor(() => expect(within(dialog).getByLabelText('Lecturer')).toHaveValue('lec-perera'))
+    await user.selectOptions(within(dialog).getByLabelText('Hall'), 'hall-l2')
+    await user.selectOptions(within(dialog).getByLabelText('Day'), 'TUESDAY')
+    await user.click(within(dialog).getByRole('button', { name: 'Check session' }))
 
-    expect(await screen.findByText(/Saved IN2111 on Tuesdays: 14 classes/)).toBeInTheDocument()
-    const [, init] = calls(fetchMock, '/api/v1/sessions', 'POST')[0]
-    expect(JSON.parse(String(init!.body))).toMatchObject({
+    // Checking saves nothing.
+    expect(await screen.findByRole('dialog', { name: 'Session validation passed' })).toHaveAccessibleDescription(
+      /all pass\. Saving creates 14 classes\./,
+    )
+    expect(within(dialog).getByText(/Lecture Hall 01 is closed then/)).toBeInTheDocument()
+    expect(calls(fetchMock, '/api/v1/sessions', 'POST')).toHaveLength(0)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save session' }))
+    expect(await screen.findByRole('dialog', { name: 'Session saved' })).toHaveAccessibleDescription(
+      'IN2111 now runs on Tuesdays 08:15–10:15: 14 classes. Affected users are notified.',
+    )
+    expect(bodyOf(calls(fetchMock, '/api/v1/sessions', 'POST')[0])).toMatchObject({
       offeringId: 'off-in2111', lecturerId: 'lec-perera', hallId: 'hall-l2', dayOfWeek: 'TUESDAY',
       startTime: '08:15:00', endTime: '10:15:00', sessionType: 'LECTURE', recurrence: 'WEEKLY',
       onceDate: null, groupNumber: null,
     })
-    expect(await within(await screen.findByRole('region', { name: 'Tuesday' })).findByText(/IN2111/)).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(await cellAt('08:15', 1)).getByRole('button', { name: /^IN2111/ })).toBeInTheDocument()
   })
 
-  it('lists every clash when the save is refused', async () => {
+  it('stops at a clash, goes back with the values kept, and finds another slot', async () => {
+    setup({ checkClash: true })
+    const user = userEvent.setup()
+    renderApp('/coordinator/timetable')
+
+    await user.click(await screen.findByRole('button', { name: 'Add Session' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add Timetable Session' })
+    await user.selectOptions(within(dialog).getByLabelText('Hall'), 'hall-l1')
+    await user.click(within(dialog).getByRole('button', { name: 'Check session' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Session cannot be saved' })).toHaveAccessibleDescription(
+      'Lecture Hall 01 is booked for IN2111, Mon 14 Dec. Choose another free slot; invalid sessions cannot be saved.',
+    )
+    expect(within(within(dialog).getByRole('alert')).getAllByRole('listitem')).toHaveLength(2)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Back to session' }))
+    expect(within(dialog).getByLabelText('Hall')).toHaveValue('hall-l1')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Check session' }))
+    await user.click(await within(dialog).findByRole('button', { name: 'Find another slot' }))
+    expect(await screen.findByRole('dialog', { name: 'Add Timetable Session' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Use this time' }))
+
+    expect(within(dialog).getByLabelText('Day')).toHaveValue('WEDNESDAY')
+    expect(within(dialog).getByLabelText('Starts')).toHaveValue('13:15')
+    expect(within(dialog).getByLabelText('Ends')).toHaveValue('15:15')
+    expect(within(dialog).getByLabelText('Hall')).toHaveValue('hall-l2')
+  })
+
+  it('shows a clash found only when saving', async () => {
     setup({ createStatus: 409 })
     const user = userEvent.setup()
     renderApp('/coordinator/timetable')
 
-    await user.click(await screen.findByRole('button', { name: 'Add session' }))
-    await user.selectOptions(screen.getByLabelText('Hall'), 'hall-l1')
-    await user.click(screen.getByRole('button', { name: 'Save session' }))
+    await user.click(await screen.findByRole('button', { name: 'Add Session' }))
+    await user.click(screen.getByRole('button', { name: 'Check session' }))
+    await user.click(await screen.findByRole('button', { name: 'Save session' }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Lecture Hall 01 is booked for IN2111.')
-    expect(within(alert).getAllByRole('listitem')).toHaveLength(2)
+    expect(await screen.findByRole('dialog', { name: 'Session cannot be saved' })).toHaveAccessibleDescription(
+      /^Lecture Hall 01 is booked for IN2111\./,
+    )
   })
 
-  it('shows a field error next to the field', async () => {
+  it('shows a field error next to its field', async () => {
     setup({ createStatus: 400 })
     const user = userEvent.setup()
     renderApp('/coordinator/timetable')
 
-    await user.click(await screen.findByRole('button', { name: 'Add session' }))
-    await user.click(screen.getByRole('button', { name: 'Save session' }))
+    await user.click(await screen.findByRole('button', { name: 'Add Session' }))
+    await user.click(screen.getByRole('button', { name: 'Check session' }))
+    await user.click(await screen.findByRole('button', { name: 'Save session' }))
 
-    expect(await screen.findByText('A session cannot start before 08:15.')).toBeInTheDocument()
-  })
-
-  it('checks for clashes and shows warnings without saving', async () => {
-    const { fetchMock } = setup()
-    const user = userEvent.setup()
-    renderApp('/coordinator/timetable')
-
-    await user.click(await screen.findByRole('button', { name: 'Add session' }))
-    await user.click(screen.getByRole('button', { name: 'Check for clashes' }))
-
-    expect(await screen.findByText('No clashes. Saving would create 14 classes.')).toBeInTheDocument()
-    expect(screen.getByText(/Lecture Hall 01 is closed then/)).toBeInTheDocument()
-    expect(calls(fetchMock, '/api/v1/sessions', 'POST')).toHaveLength(0)
-  })
-
-  it('fills in day, time and hall from a free time', async () => {
-    setup()
-    const user = userEvent.setup()
-    renderApp('/coordinator/timetable')
-
-    await user.click(await screen.findByRole('button', { name: 'Add session' }))
-    await user.click(screen.getByRole('button', { name: 'Find a free time' }))
-    await user.click(await screen.findByRole('button', { name: 'Use this time' }))
-
-    expect(screen.getByLabelText('Day')).toHaveValue('WEDNESDAY')
-    expect(screen.getByLabelText('Starts')).toHaveValue('13:15')
-    expect(screen.getByLabelText('Ends')).toHaveValue('15:15')
-    expect(screen.getByLabelText('Hall')).toHaveValue('hall-l2')
+    const dialog = await screen.findByRole('dialog', { name: 'Add Timetable Session' })
+    expect(within(dialog).getByLabelText('Starts')).toHaveAccessibleDescription('A session cannot start before 08:15.')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Check the highlighted fields.')
   })
 
   it('lets an admin in', async () => {
     setup({ user: testUser })
     renderApp('/coordinator/timetable')
-    expect(await screen.findByRole('heading', { name: 'Timetable Planner' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Semester Timetable Builder' })).toBeInTheDocument()
   })
 
   // Sessions of two batches: Dr. Perera teaches both, Ms. Fernando one, in two halls.
@@ -335,50 +447,184 @@ describe('Timetable planner', () => {
     const user = userEvent.setup()
     renderApp('/coordinator/timetable')
 
-    await screen.findByRole('region', { name: 'Monday' })
+    await screen.findByRole('table', { name: 'Weekly schedule' })
     await user.selectOptions(screen.getByLabelText('View by'), 'lecturer')
     expect(screen.getByLabelText('Lecturer')).toHaveValue('lec-fernando')
     await user.selectOptions(screen.getByLabelText('Lecturer'), 'lec-perera')
 
-    const thursday = await screen.findByRole('region', { name: 'Thursday' })
-    expect(within(thursday).getByText('13:15–14:15 · SE2101')).toBeInTheDocument()
-    expect(within(thursday).getByText('SE 2024 Batch')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Monday' })).getByText('IT 2024 Batch')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Friday' })).getByText('No sessions')).toBeInTheDocument()
+    const thursday = await cellAt('13:15', 3)
+    expect(within(thursday).getByRole('button', { name: /^SE2101, Thursday 13:15–14:15, Lecture Hall 02, SE 2024 Batch, Odd weeks$/ })).toBeInTheDocument()
+    expect(within(await cellAt('08:15', 0)).getByText('IT 2024 Batch')).toBeInTheDocument()
+    expect(within(await cellAt('08:15', 4)).queryByRole('button')).not.toBeInTheDocument()
     // 2 hours every week, plus 1 hour in odd weeks only.
     expect(screen.getByText('2 sessions · 2.5 hours in a normal week')).toBeInTheDocument()
+    expect(screen.getByText('Showing timetable for selected lecturer')).toBeInTheDocument()
 
     // New sessions are added from a batch's week, where its subjects are known.
-    expect(screen.queryByRole('button', { name: 'Add session' })).not.toBeInTheDocument()
-    const lastGet = calls(fetchMock, '/api/v1/sessions', 'GET').at(-1)!
-    const query = new URL(String(lastGet[0]), 'http://localhost').searchParams
+    expect(screen.queryByRole('button', { name: 'Add Session' })).not.toBeInTheDocument()
+    const query = new URL(String(calls(fetchMock, '/api/v1/sessions', 'GET').at(-1)![0]), 'http://localhost').searchParams
     expect(query.get('lecturerId')).toBe('lec-perera')
     expect(query.has('batchId')).toBe(false)
   })
 
-  it("shows one hall's week and edits a session from it", async () => {
+  it("opens a session from a hall's week and edits it", async () => {
     const { fetchMock } = setup({ sessions: mixedWeek() })
     const user = userEvent.setup()
     renderApp('/coordinator/timetable?view=hall&hallId=hall-l2')
 
-    const friday = await screen.findByRole('region', { name: 'Friday' })
-    expect(within(friday).getByText('Ms. Ishara Fernando')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Monday' })).getByText('No sessions')).toBeInTheDocument()
+    const details = await openDetails(user, 'IN2111')
+    expect(details).toHaveAccessibleDescription(
+      'IN2111 · IT 2024 Batch · Ms. Ishara Fernando · Lecture Hall 02. Friday 08:15–10:15 · Every week · Lecture · 14 classes.',
+    )
+    await user.click(within(details).getByRole('button', { name: 'Edit session' }))
 
-    const card = within(friday).getByRole('article', { name: 'IN2111 Lecture' })
-    await user.click(within(card).getByRole('button', { name: 'Edit' }))
-    const form = screen.getByRole('form', { name: 'Edit session' })
-    await user.selectOptions(within(form).getByLabelText('Hall'), 'hall-l1')
-    await user.click(within(form).getByRole('button', { name: 'Save changes' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit Timetable Session' })
+    expect(within(dialog).getByLabelText('Subject / Batch')).toBeDisabled()
+    await user.selectOptions(within(dialog).getByLabelText('Hall'), 'hall-l1')
+    await user.click(within(dialog).getByRole('button', { name: 'Check session' }))
+    expect(await within(dialog).findByText(/Saving updates the session to 14 classes/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Save session' }))
 
-    expect(await screen.findByText(/Saved IN2101 on Fridays/)).toBeInTheDocument()
-    const [url, init] = calls(fetchMock, '/api/v1/sessions/s-fernando', 'PUT')[0]
-    expect(String(url)).toContain('s-fernando')
-    expect(JSON.parse(String(init!.body))).toMatchObject({ hallId: 'hall-l1', lecturerId: 'lec-fernando' })
+    expect(await screen.findByRole('dialog', { name: 'Session saved' })).toHaveAccessibleDescription(/^IN2111 now runs on Fridays/)
+    expect(bodyOf(calls(fetchMock, '/api/v1/sessions/s-fernando', 'PUT')[0])).toMatchObject({
+      hallId: 'hall-l1', lecturerId: 'lec-fernando',
+    })
+  })
+
+  it('deletes a session after asking', async () => {
+    const { fetchMock } = setup({ sessions: [makeSessionRow()] })
+    const user = userEvent.setup()
+    renderApp('/coordinator/timetable')
+
+    const details = await openDetails(user, 'IN2101')
+    await user.click(within(details).getByRole('button', { name: 'Delete session' }))
+    const confirm = screen.getByRole('dialog', { name: 'Delete timetable session?' })
+    expect(confirm).toHaveAccessibleDescription(/This is different from cancelling one class\.$/)
+    await user.click(within(confirm).getByRole('button', { name: 'Delete session' }))
+
+    const deleted = await screen.findByRole('dialog', { name: 'Session deleted' })
+    expect(calls(fetchMock, '/api/v1/sessions/session-1', 'DELETE')).toHaveLength(1)
+    await user.click(within(deleted).getByRole('button', { name: 'Close' }))
+    expect(await screen.findByText('No sessions in this week yet.')).toBeInTheDocument()
+  })
+
+  it('keeps a closed semester read-only', async () => {
+    setup({ sessions: [makeSessionRow()] })
+    const user = userEvent.setup()
+    const closed = { ...semester, status: 'CLOSED' }
+    mockFetch(async (url) => {
+      const { pathname } = new URL(url, 'http://localhost')
+      if (pathname === '/api/auth/me') return jsonResponse(coordinator)
+      if (pathname === '/api/v1/semesters') return paged([closed])
+      if (pathname === '/api/v1/offerings') return paged(offerings)
+      if (pathname === '/api/v1/halls') return paged(halls)
+      if (pathname === '/api/v1/lecturers') return paged(lecturers)
+      if (pathname === '/api/v1/sessions') return paged([makeSessionRow()])
+      return jsonResponse({}, 404)
+    })
+    renderApp('/coordinator/timetable')
+
+    const details = await openDetails(user, 'IN2101')
+    expect(within(details).getAllByRole('button')).toHaveLength(1)
+    expect(within(details).getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add Session' })).not.toBeInTheDocument()
   })
 })
 
-describe('Problems and fixes', () => {
+describe('Changing one class from the builder', () => {
+  it('reschedules one coming class', async () => {
+    fixToday()
+    const { fetchMock } = setup({ sessions: [makeSessionRow()] })
+    const user = userEvent.setup()
+    renderApp('/coordinator/timetable')
+
+    await user.click(within(await openDetails(user, 'IN2101')).getByRole('button', { name: 'Reschedule' }))
+    const dialog = screen.getByRole('dialog', { name: 'Reschedule a class' })
+
+    // Only this session's coming classes that are not cancelled.
+    const classSelect = within(dialog).getByLabelText('Class')
+    await waitFor(() => expect(within(classSelect).getAllByRole('option')).toHaveLength(2))
+    expect(classSelect).toHaveValue('occ-1')
+    expect(within(dialog).getByLabelText('New date')).toHaveValue('2026-12-14')
+
+    fireEvent.change(within(dialog).getByLabelText('New date'), { target: { value: '2026-12-16' } })
+    fireEvent.change(within(dialog).getByLabelText('Starts'), { target: { value: '10:30' } })
+    fireEvent.change(within(dialog).getByLabelText('Ends'), { target: { value: '12:30' } })
+    await user.click(within(dialog).getByRole('button', { name: 'Reschedule class' }))
+    // The reason is required.
+    expect(within(dialog).getByLabelText('Reason')).toHaveAccessibleDescription('Give a reason; students will see it.')
+    expect(calls(fetchMock, '/api/v1/occurrences/occ-1/reschedule', 'POST')).toHaveLength(0)
+
+    await user.type(within(dialog).getByLabelText('Reason'), 'Lecturer at a conference')
+    await user.click(within(dialog).getByRole('button', { name: 'Reschedule class' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Moved IN2101 from 14 Dec 2026 08:15 to 16 Dec 2026 10:30–12:30. IT 2024 Batch and the lecturer were told.',
+    )
+    expect(bodyOf(calls(fetchMock, '/api/v1/occurrences/occ-1/reschedule', 'POST')[0])).toEqual({
+      date: '2026-12-16', startTime: '10:30:00', endTime: '12:30:00', reason: 'Lecturer at a conference',
+    })
+  })
+
+  it('shows every clash when a class cannot move', async () => {
+    fixToday()
+    setup({ sessions: [makeSessionRow()], moveStatus: 409 })
+    const user = userEvent.setup()
+    renderApp('/coordinator/timetable')
+
+    await user.click(within(await openDetails(user, 'IN2101')).getByRole('button', { name: 'Reschedule' }))
+    const dialog = screen.getByRole('dialog', { name: 'Reschedule a class' })
+    await waitFor(() => expect(within(dialog).getByLabelText('Class')).toHaveValue('occ-1'))
+    await user.type(within(dialog).getByLabelText('Reason'), 'Exam')
+    await user.click(within(dialog).getByRole('button', { name: 'Reschedule class' }))
+
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent('Lecture Hall 01 is booked for IN2111.')
+    expect(within(alert).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('relocates one class to another hall', async () => {
+    fixToday()
+    const { fetchMock } = setup({ sessions: [makeSessionRow()] })
+    const user = userEvent.setup()
+    renderApp('/coordinator/timetable')
+
+    await user.click(within(await openDetails(user, 'IN2101')).getByRole('button', { name: 'Relocate' }))
+    const dialog = screen.getByRole('dialog', { name: 'Relocate a class' })
+    await waitFor(() => expect(within(dialog).getByLabelText('Class')).toHaveValue('occ-1'))
+    await user.selectOptions(within(dialog).getByLabelText('Class'), 'occ-2')
+    // The session's own hall is not offered.
+    expect(within(within(dialog).getByLabelText('New hall')).queryByRole('option', { name: /Lecture Hall 01/ })).not.toBeInTheDocument()
+    await user.selectOptions(within(dialog).getByLabelText('New hall'), 'hall-l2')
+    await user.type(within(dialog).getByLabelText('Reason'), 'Projector repair')
+    await user.click(within(dialog).getByRole('button', { name: 'Relocate class' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Moved IN2101 on 21 Dec 2026 to Lecture Hall 02.')
+    expect(bodyOf(calls(fetchMock, '/api/v1/occurrences/occ-2/relocate', 'POST')[0])).toEqual({
+      hallId: 'hall-l2', reason: 'Projector repair',
+    })
+  })
+
+  it("cancels one of the session's classes", async () => {
+    fixToday()
+    const { fetchMock } = setup({ sessions: [makeSessionRow()] })
+    const user = userEvent.setup()
+    renderApp('/coordinator/timetable')
+
+    await user.click(within(await openDetails(user, 'IN2101')).getByRole('button', { name: 'Cancel session' }))
+    const dialog = screen.getByRole('dialog', { name: 'Cancel session' })
+    expect(within(dialog).queryByLabelText('Date')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(within(dialog).getByLabelText('Class')).getAllByRole('option')).toHaveLength(2))
+    await user.selectOptions(within(dialog).getByLabelText('Class'), 'occ-2')
+    await user.type(within(dialog).getByLabelText('Reason'), 'Public holiday')
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm cancellation' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Cancelled IN2101 on 21 Dec 2026 at 08:15.')
+    expect(bodyOf(calls(fetchMock, '/api/v1/occurrences/occ-2/cancel', 'POST')[0])).toEqual({ reason: 'Public holiday' })
+  })
+})
+
+describe('Clash Resolution (screen 31)', () => {
   const problem: TimetableProblem = {
     id: 'session-1-HALL_TOO_SMALL', code: 'HALL_TOO_SMALL', severity: 'WARNING',
     message: 'Lecture Hall 01 seats 100, but 110 students are expected.', sessionId: 'session-1',
@@ -392,6 +638,32 @@ describe('Problems and fixes', () => {
     startTime: '08:15:00', endTime: '10:15:00', sessionType: 'LECTURE' as const,
     recurrence: 'WEEKLY' as const, onceDate: null, isOnline: false, groupNumber: null,
   }
+
+  it('counts blocked sessions, warnings and classes, and names the right action', async () => {
+    setup({
+      problems: [
+        problem,
+        {
+          ...problem, id: 's2-LECTURER_CLASH', code: 'LECTURER_CLASH', severity: 'BLOCKING', sessionId: 's2',
+          subjectCode: 'IN2111', message: 'Dr. Nadeesha Perera already teaches IN2101 then.',
+          affectsEveryDate: false, dates: ['2026-12-16'],
+        },
+      ],
+    })
+    renderApp('/coordinator/problems')
+
+    expect(await screen.findByRole('heading', { name: 'Clash Resolution' })).toBeInTheDocument()
+    const summary = await screen.findByRole('region', { name: 'Summary' })
+    expect(within(summary).getByText('Blocked sessions').previousSibling).toHaveTextContent('1')
+    expect(within(summary).getByText('Warnings').previousSibling).toHaveTextContent('1')
+    expect(within(summary).getByText('Classes affected').previousSibling).toHaveTextContent('3')
+
+    const table = screen.getByRole('table', { name: 'Timetable problems' })
+    expect(within(table).getByRole('button', { name: 'Find suitable hall: IN2101 Hall too small' })).toBeInTheDocument()
+    expect(within(table).getByRole('button', { name: 'Choose another slot: IN2111 Lecturer clash' })).toBeInTheDocument()
+    expect(within(table).getByText(/Every class \(2\)/)).toBeInTheDocument()
+    expect(screen.getByText(/^Validation: batch · lecturer/)).toBeInTheDocument()
+  })
 
   it('applies a whole-session fix and reloads the list', async () => {
     const { fetchMock } = setup({
@@ -411,14 +683,13 @@ describe('Problems and fixes', () => {
 
     const table = await screen.findByRole('table', { name: 'Timetable problems' })
     expect(within(table).getByText('Hall too small')).toBeInTheDocument()
-    expect(within(table).getByText('Every class (2)')).toBeInTheDocument()
 
-    await user.click(within(table).getByRole('button', { name: 'Show fixes' }))
+    await user.click(within(table).getByRole('button', { name: /^Find suitable hall/ }))
+    expect(within(table).getByRole('button', { name: /^Hide fixes/ })).toHaveAttribute('aria-expanded', 'true')
     await user.click(await screen.findByRole('button', { name: 'Apply to the session' }))
 
     expect(await screen.findByText(/Applied: Move to Lecture Hall 02/)).toBeInTheDocument()
-    const [, init] = calls(fetchMock, '/api/v1/sessions/session-1', 'PUT')[0]
-    expect(JSON.parse(String(init!.body))).toEqual(update)
+    expect(bodyOf(calls(fetchMock, '/api/v1/sessions/session-1', 'PUT')[0])).toEqual(update)
     expect(calls(fetchMock, '/api/v1/clashes', 'GET').length).toBeGreaterThan(1)
   })
 
@@ -439,15 +710,14 @@ describe('Problems and fixes', () => {
     const user = userEvent.setup()
     renderApp('/coordinator/problems')
 
-    await user.click(await screen.findByRole('button', { name: 'Show fixes' }))
+    await user.click(await screen.findByRole('button', { name: 'Find suitable hall: IN2101 Maintenance' }))
     const reason = await screen.findByLabelText('Reason (students will see it)')
     await user.clear(reason)
     await user.type(reason, 'Projector repair in Hall 01')
     await user.click(screen.getByRole('button', { name: 'Move this class' }))
 
     await screen.findByText(/Applied: Move the Mon 14 Dec class/)
-    const [, init] = calls(fetchMock, '/api/v1/occurrences/occ-9/reschedule', 'POST')[0]
-    expect(JSON.parse(String(init!.body))).toEqual({
+    expect(bodyOf(calls(fetchMock, '/api/v1/occurrences/occ-9/reschedule', 'POST')[0])).toEqual({
       date: '2026-12-14', startTime: '08:15:00', endTime: '10:15:00', hallId: 'hall-l2',
       reason: 'Projector repair in Hall 01',
     })
@@ -460,24 +730,106 @@ describe('Problems and fixes', () => {
   })
 })
 
-describe('Unscheduled subjects', () => {
-  it('opens the planner form for the subject to schedule', async () => {
-    setup({
-      unscheduled: [{
-        offeringId: 'off-in2111', semesterId: 'sem-1', subjectCode: 'IN2111', subjectName: 'Databases',
-        batchId: 'batch-it', batchName: 'IT 2024 Batch', requiredHours: 4, plannedHours: 0,
-        missingHours: 4, status: 'NOT_SCHEDULED',
-      }],
-    })
+describe('Unallocated Sessions (screen 08)', () => {
+  // IN2101 has a lecturer but missing hours; IN2111 misses both; SE2101 is timetabled but has
+  // no lecturer (its allocation was removed).
+  const unscheduled: UnscheduledOffering[] = [
+    {
+      offeringId: 'off-in2101', semesterId: 'sem-1', subjectCode: 'IN2101', subjectName: 'Data Structures',
+      batchId: 'batch-it', batchName: 'IT 2024 Batch', requiredHours: 4, plannedHours: 2,
+      missingHours: 2, status: 'PARTLY_SCHEDULED',
+    },
+    {
+      offeringId: 'off-in2111', semesterId: 'sem-1', subjectCode: 'IN2111', subjectName: 'Databases',
+      batchId: 'batch-it', batchName: 'IT 2024 Batch', requiredHours: 4, plannedHours: 0,
+      missingHours: 4, status: 'NOT_SCHEDULED',
+    },
+  ]
+  const semesterAllocations: SemesterAllocation[] = [
+    {
+      id: 'alloc-1', offeringId: 'off-in2101', semesterId: 'sem-1', subjectCode: 'IN2101',
+      subjectName: 'Data Structures', batchName: 'IT 2024 Batch', lecturerId: 'lec-perera',
+      lecturerName: 'Dr. Nadeesha Perera', weeklyHours: 4, role: 'MAIN',
+    },
+  ]
+
+  const row = (table: HTMLElement, code: string) =>
+    within(table).getByText(new RegExp(`^${code} ·`)).closest('tr')!
+
+  it('counts what is missing and links each subject to the right fix', async () => {
+    setup({ unscheduled, semesterAllocations })
+    renderApp('/coordinator/unscheduled')
+
+    expect(await screen.findByRole('heading', { name: 'Unallocated Sessions' })).toBeInTheDocument()
+    const summary = await screen.findByRole('region', { name: 'Summary' })
+    expect(within(summary).getByText('Missing lecturers').previousSibling).toHaveTextContent('2')
+    expect(within(summary).getByText('Missing timetable hours').previousSibling).toHaveTextContent('2')
+    expect(within(summary).getByText('Missing both').previousSibling).toHaveTextContent('1')
+
+    const table = screen.getByRole('table', { name: 'Sessions requiring allocation' })
+    const partly = row(table, 'IN2101')
+    expect(within(partly).getByText('2 of 4 hours planned')).toBeInTheDocument()
+    expect(within(partly).getByText('Dr. Nadeesha Perera')).toBeInTheDocument()
+    expect(within(partly).getByText('Partly scheduled')).toBeInTheDocument()
+    expect(within(partly).getByRole('link', { name: 'Schedule: IN2101 IT 2024 Batch' })).toHaveAttribute(
+      'href',
+      '/coordinator/timetable?semesterId=sem-1&batchId=batch-it&offeringId=off-in2101',
+    )
+
+    const both = row(table, 'IN2111')
+    expect(within(both).getByText('Unallocated')).toBeInTheDocument()
+    expect(within(both).getByText('Not scheduled')).toBeInTheDocument()
+    expect(within(both).getByRole('link', { name: 'Resolve allocation: IN2111 IT 2024 Batch' })).toHaveAttribute(
+      'href',
+      '/coordinator/allocations?semesterId=sem-1&offeringId=off-in2111',
+    )
+
+    const noLecturer = row(table, 'SE2101')
+    expect(within(noLecturer).getByText('All hours planned')).toBeInTheDocument()
+    expect(within(noLecturer).getByRole('link', { name: 'Allocate lecturer: SE2101 SE 2024 Batch' })).toBeInTheDocument()
+  })
+
+  it('filters by what is missing and by batch', async () => {
+    setup({ unscheduled, semesterAllocations })
     const user = userEvent.setup()
     renderApp('/coordinator/unscheduled')
 
-    const row = (await screen.findByRole('cell', { name: 'IN2111 · Databases' })).closest('tr')!
-    expect(within(row).getByText('Not scheduled')).toBeInTheDocument()
-    await user.click(within(row).getByRole('button', { name: 'Schedule' }))
+    const table = await screen.findByRole('table', { name: 'Sessions requiring allocation' })
+    await user.selectOptions(screen.getByLabelText('Missing'), 'lecturer')
+    expect(within(table).queryByText(/^IN2101 ·/)).not.toBeInTheDocument()
+    expect(within(table).getByText(/^SE2101 ·/)).toBeInTheDocument()
 
-    const form = await screen.findByRole('form', { name: 'Add session' })
-    expect(within(form).getByLabelText('Subject')).toHaveValue('off-in2111')
+    await user.selectOptions(screen.getByLabelText('Missing'), 'both')
+    expect(within(table).getAllByRole('row')).toHaveLength(2)
+    expect(within(table).getByText(/^IN2111 ·/)).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Missing'), '')
+    await user.selectOptions(screen.getByLabelText('Batch'), 'batch-se')
+    expect(within(table).getAllByRole('row')).toHaveLength(2)
+    expect(within(table).getByText(/^SE2101 ·/)).toBeInTheDocument()
+  })
+
+  it('opens the builder form for the subject to schedule', async () => {
+    setup({ unscheduled, semesterAllocations })
+    const user = userEvent.setup()
+    renderApp('/coordinator/unscheduled')
+
+    await user.click(await screen.findByRole('link', { name: 'Schedule: IN2101 IT 2024 Batch' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Add Timetable Session' })
+    expect(within(dialog).getByLabelText('Subject / Batch')).toHaveValue('off-in2101')
+  })
+
+  it('says when nothing is missing', async () => {
+    setup({
+      semesterAllocations: offerings.map((o, i) => ({
+        ...semesterAllocations[0], id: `alloc-${i}`, offeringId: o.id, subjectCode: o.subjectCode,
+      })),
+    })
+    renderApp('/coordinator/unscheduled')
+    expect(
+      await screen.findByText('Every subject in this semester has a lecturer and all its weekly hours in the timetable.'),
+    ).toBeInTheDocument()
   })
 
   it('keeps students out of coordinator pages', async () => {
@@ -485,7 +837,7 @@ describe('Unscheduled subjects', () => {
     renderApp('/coordinator/unscheduled')
 
     await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Unscheduled Subjects' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('heading', { name: 'Unallocated Sessions' })).not.toBeInTheDocument(),
     )
   })
 })

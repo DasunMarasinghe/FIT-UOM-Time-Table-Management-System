@@ -25,6 +25,12 @@ type FixesState =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: ClashFixes }
 
+/** Problems a better hall solves; the others need another time. */
+const hallCodes = new Set(['HALL_CLASH', 'HALL_TOO_SMALL', 'HALL_CLOSED', 'MAINTENANCE', 'MISSING_EQUIPMENT'])
+
+const actionLabel = (p: TimetableProblem) => (hallCodes.has(p.code) ? 'Find suitable hall' : 'Choose another slot')
+
+/** Figma 31 "Clash Resolution": why each saved session is blocked, and the fixes that work. */
 export default function ProblemsPage() {
   const { token } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -109,26 +115,15 @@ export default function ProblemsPage() {
 
   const loading = !problems || problems.key !== key
   const items = problems?.items ?? []
+  const blockedSessions = new Set(items.filter((p) => p.severity === 'BLOCKING').map((p) => p.sessionId)).size
+  const warnings = items.filter((p) => p.severity === 'WARNING').length
+  const classesAffected = items.reduce((sum, p) => sum + p.dates.length, 0)
 
   return (
     <>
-      <PageHeader title="Problems and Fixes" subtitle="Clashes and warnings in the saved timetable" />
+      <PageHeader title="Clash Resolution" subtitle="Find the exact blocking reason and apply a safe fix" />
 
       <div className="page-body coord-page">
-        {semesters !== null && (
-          <div className="coord-toolbar">
-            <SemesterPicker
-              semesters={semesters}
-              value={semesterId}
-              onChange={(id) => {
-                setParams({ semesterId: id })
-                setOpenId(null)
-                setMessage(null)
-              }}
-            />
-          </div>
-        )}
-
         {error && (
           <p role="alert" className="coord-error">
             {error}
@@ -142,88 +137,134 @@ export default function ProblemsPage() {
 
         {semesterId && loading && !error && <p role="status">Loading problems…</p>}
 
-        {!loading && items.length === 0 && (
-          <section className="coord-card">
-            <p className="coord-muted">No problems in this semester&apos;s timetable.</p>
+        {!loading && (
+          <section aria-label="Summary" className="coord-stats coord-stats-3">
+            <div className={`coord-card${blockedSessions > 0 ? ' coord-stat-alert' : ''}`}>
+              <p className="coord-stat-value">{blockedSessions}</p>
+              <p className="coord-stat-label">Blocked sessions</p>
+            </div>
+            <div className="coord-card">
+              <p className={`coord-stat-value${warnings > 0 ? ' coord-stat-value-warning' : ''}`}>{warnings}</p>
+              <p className="coord-stat-label">Warnings</p>
+            </div>
+            <div className="coord-card">
+              <p className="coord-stat-value">{classesAffected}</p>
+              <p className="coord-stat-label">Classes affected</p>
+            </div>
           </section>
         )}
 
-        {!loading && items.length > 0 && (
-          <section className="coord-card coord-table-wrapper">
-            <table className="coord-table" aria-label="Timetable problems">
-              <thead>
-                <tr>
-                  <th scope="col">Problem</th>
-                  <th scope="col">Class</th>
-                  <th scope="col">When</th>
-                  <th scope="col">Details</th>
-                  <th scope="col">
-                    <span className="visually-hidden">Fixes</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((p) => (
-                  <Fragment key={p.id}>
-                    <tr>
-                      <td>
-                        <span
-                          className={`coord-badge coord-badge-${p.severity === 'BLOCKING' ? 'blocking' : 'warning'}`}
-                        >
-                          {p.severity === 'BLOCKING' ? 'Blocking' : 'Warning'}
-                        </span>{' '}
-                        {codeLabel(p.code)}
-                      </td>
-                      <td>
-                        {p.subjectCode} · {p.batchName}
-                        {p.groupNumber !== null && ` · G${p.groupNumber}`}
-                        <br />
-                        <span className="coord-muted">
-                          {p.lecturerName} · {p.hallName}
-                        </span>
-                      </td>
-                      <td>
-                        {dayLabels[p.dayOfWeek]} {toInputTime(p.startTime)}–{toInputTime(p.endTime)}
-                        <br />
-                        <span className="coord-muted">
-                          {p.dates.length === 0
-                            ? 'No classes'
-                            : p.affectsEveryDate
-                              ? `Every class (${p.dates.length})`
-                              : p.dates.map(shortDate).join(', ')}
-                        </span>
-                      </td>
-                      <td>{p.message}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="coord-button"
-                          aria-expanded={openId === p.id}
-                          onClick={() => showFixes(p)}
-                        >
-                          {openId === p.id ? 'Hide fixes' : 'Show fixes'}
-                        </button>
-                      </td>
-                    </tr>
-                    {openId === p.id && (
+        <section className="coord-card" aria-labelledby="problems-title">
+          <div className="coord-card-head">
+            <h2 id="problems-title" className="coord-card-title">
+              Sessions needing correction
+            </h2>
+            {semesters !== null && (
+              <SemesterPicker
+                semesters={semesters}
+                value={semesterId}
+                onChange={(id) => {
+                  setParams({ semesterId: id })
+                  setOpenId(null)
+                  setMessage(null)
+                }}
+              />
+            )}
+          </div>
+
+          {!loading && items.length === 0 && (
+            <p className="coord-muted">No problems in this semester&apos;s timetable.</p>
+          )}
+
+          {!loading && items.length > 0 && (
+            <div className="coord-table-wrapper">
+              <table className="coord-table coord-table-figma" aria-label="Timetable problems">
+                <thead>
+                  <tr>
+                    <th scope="col">Session</th>
+                    <th scope="col">Blocking reason</th>
+                    <th scope="col">Conflict details</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((p) => (
+                    <Fragment key={p.id}>
                       <tr>
-                        <td colSpan={5}>
-                          <FixList
-                            problem={p}
-                            state={fixes}
-                            reason={reason}
-                            onReason={setReason}
-                            onApply={(fix) => void apply(p, fix)}
-                          />
+                        <td>
+                          {p.subjectCode} · {p.batchName}
+                          {p.groupNumber !== null && ` · G${p.groupNumber}`}
+                          <br />
+                          <span className="coord-muted">
+                            {p.lecturerName} · {p.hallName}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            className={`coord-badge coord-badge-${p.severity === 'BLOCKING' ? 'blocking' : 'warning'}`}
+                          >
+                            {p.severity === 'BLOCKING' ? 'Blocking' : 'Warning'}
+                          </span>{' '}
+                          {codeLabel(p.code)}
+                        </td>
+                        <td>
+                          {p.message}
+                          <br />
+                          <span className="coord-muted">
+                            {dayLabels[p.dayOfWeek]} {toInputTime(p.startTime)}–{toInputTime(p.endTime)} ·{' '}
+                            {p.dates.length === 0
+                              ? 'No classes'
+                              : p.affectsEveryDate
+                                ? `Every class (${p.dates.length})`
+                                : p.dates.map(shortDate).join(', ')}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="coord-link-button"
+                            aria-expanded={openId === p.id}
+                            aria-label={`${openId === p.id ? 'Hide fixes' : actionLabel(p)}: ${p.subjectCode} ${codeLabel(p.code)}`}
+                            onClick={() => showFixes(p)}
+                          >
+                            {openId === p.id ? 'Hide fixes' : actionLabel(p)}
+                          </button>
                         </td>
                       </tr>
-                    )}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        )}
+                      {openId === p.id && (
+                        <tr>
+                          <td colSpan={4}>
+                            <FixList
+                              problem={p}
+                              state={fixes}
+                              reason={reason}
+                              onReason={setReason}
+                              onApply={(fix) => void apply(p, fix)}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <p className="coord-muted coord-checks-line">
+            Validation: batch · lecturer · allocation · availability · hall occupancy · capacity
+          </p>
+        </section>
+
+        <section className="coord-card" aria-labelledby="blocked-title">
+          <h2 id="blocked-title" className="coord-card-title">
+            Save blocked until resolved
+          </h2>
+          <p className="coord-muted">
+            Each new or edited session, and its whole recurring series, is checked before saving. Two
+            bookings cannot reserve the same hall, lecturer or batch at once.
+          </p>
+        </section>
       </div>
     </>
   )
@@ -247,14 +288,12 @@ function FixList({ problem, state, reason, onReason, onApply }: FixListProps) {
   return (
     <div className="coord-fixes" aria-label={`Fixes for ${problem.subjectCode}`}>
       {fixes.length === 0 && <p className="coord-muted">{note ?? 'No fix was found.'}</p>}
-
       {oneClass && (
         <label className="coord-field">
           <span>Reason (students will see it)</span>
           <input value={reason} onChange={(e) => onReason(e.target.value)} />
         </label>
       )}
-
       {fixes.map((fix) => (
         <div key={fix.rank} className="coord-fix">
           <span>

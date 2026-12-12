@@ -427,9 +427,14 @@ export function getFixes(token: string, problemId: string) {
 export function rescheduleClass(
   token: string,
   occurrenceId: string,
-  change: { date: string; startTime: string; endTime: string; hallId: string; reason: string },
+  change: { date: string; startTime: string; endTime: string; hallId?: string; reason: string },
 ) {
   return call<unknown>(token, `/api/v1/occurrences/${occurrenceId}/reschedule`, send('POST', change))
+}
+
+/** Moves one class to another hall at the same time. A clash is a 409 like a session's. */
+export function relocateClass(token: string, occurrenceId: string, change: { hallId: string; reason: string }) {
+  return call<unknown>(token, `/api/v1/occurrences/${occurrenceId}/relocate`, send('POST', change))
 }
 
 export function listUnscheduled(token: string, semesterId: string) {
