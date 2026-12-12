@@ -12,11 +12,16 @@ import ResetPasswordPage from '../pages/auth/ResetPasswordPage'
 import ProfilePage from '../pages/account/ProfilePage'
 import CalendarExportPage from '../pages/account/CalendarExportPage'
 import LecturerTimetablePage from '../pages/lecturer/LecturerTimetablePage'
+import MyAvailabilityPage from '../pages/lecturer/MyAvailabilityPage'
+import MyWorkloadPage from '../pages/lecturer/MyWorkloadPage'
 import FreeSlotFinderPage from '../pages/planning/FreeSlotFinderPage'
 import ReportsPage from '../pages/reports/ReportsPage'
 import UtilisationReportPage from '../pages/reports/UtilisationReportPage'
 import UsersPage from '../pages/admin/UsersPage'
+import AllocationPage from '../pages/coordinator/AllocationPage'
 import PlannerPage from '../pages/coordinator/PlannerPage'
+import SessionChangesPage from '../pages/coordinator/SessionChangesPage'
+import WorkloadBalancePage from '../pages/coordinator/WorkloadBalancePage'
 import ProblemsPage from '../pages/coordinator/ProblemsPage'
 import UnscheduledPage from '../pages/coordinator/UnscheduledPage'
 import StudentNotificationsPage from '../pages/student/StudentNotificationsPage'
@@ -63,6 +68,8 @@ export default function AppRoutes() {
 
           <Route path="/lecturer" element={<ProtectedRoute role={Roles.Lecturer} />}>
             <Route path="timetable" element={<LecturerTimetablePage />} />
+            <Route path="availability" element={<MyAvailabilityPage />} />
+            <Route path="workload" element={<MyWorkloadPage />} />
           </Route>
 
           <Route path="/admin" element={<ProtectedRoute role={Roles.Admin} />}>
@@ -83,6 +90,9 @@ export default function AppRoutes() {
             <Route path="timetable" element={<PlannerPage />} />
             <Route path="problems" element={<ProblemsPage />} />
             <Route path="unscheduled" element={<UnscheduledPage />} />
+            <Route path="changes" element={<SessionChangesPage />} />
+            <Route path="allocations" element={<AllocationPage />} />
+            <Route path="workload" element={<WorkloadBalancePage />} />
           </Route>
 
           <Route path="/student" element={<ProtectedRoute role={Roles.Student} />}>
