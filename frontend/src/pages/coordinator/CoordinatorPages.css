@@ -402,3 +402,159 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ---------- Dialog (Figma "Support / NN / ..." cards) ---------- */
+
+.coord-dialog {
+  width: min(640px, calc(100% - 32px));
+  padding: 28px;
+  border: 0;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 20%);
+}
+
+.coord-dialog::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+
+.coord-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.coord-dialog-description {
+  margin: 0 0 18px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.coord-dialog form,
+.coord-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.coord-dialog .coord-field {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.coord-dialog .coord-field input,
+.coord-dialog .coord-field select {
+  padding: 10px 12px;
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  font-size: 14px;
+}
+
+.coord-dialog-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.coord-dialog-buttons button {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.coord-dialog-buttons .coord-button {
+  border-color: #f1f5f9;
+  background: #f1f5f9;
+}
+
+.coord-dialog .coord-error,
+.coord-dialog .coord-warning-box {
+  margin: 0;
+}
+
+/* ---------- Badges used by tables (Figma pills) ---------- */
+
+.coord-badge-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.coord-badge-info {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+/* "Data card" pattern: card title row with an action link on the right. */
+.coord-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.coord-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2563eb;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.coord-link-button:hover {
+  text-decoration: underline;
+}
+
+/* Figma data tables (screens 04, 09, 20, 30, 38): a grey header band and roomier rows.
+   Opt-in, so the older tables keep their look. */
+.coord-table-figma thead th {
+  padding: 12px;
+  border-bottom: 0;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+}
+
+.coord-table-figma tbody th,
+.coord-table-figma td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.coord-note-text {
+  color: #2563eb;
+}
+
+.coord-stat-value-warning {
+  color: #b45309;
+}
+
+.coord-dialog-buttons .coord-dialog-link {
+  display: block;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+}
+
+.coord-link-large {
+  font-size: 15px;
+  font-weight: 600;
+}
