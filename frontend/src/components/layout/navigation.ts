@@ -12,6 +12,9 @@ export const adminNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'Users & Access', to: '/admin/users', icon: 'users' },
   { label: 'Timetable Planner', to: '/coordinator/timetable', icon: 'calendar' },
+  { label: 'Session Changes', to: '/coordinator/changes', icon: 'request' },
+  { label: 'Lecturer Allocation', to: '/coordinator/allocations', icon: 'users' },
+  { label: 'Workload Balance', to: '/coordinator/workload', icon: 'report' },
   { label: 'Academic Data', to: '/admin/academic-data', icon: 'book' },
   { label: 'Lecturers', to: '/admin/lecturers', icon: 'users' },
   { label: 'Halls & Buildings', to: '/admin/halls', icon: 'hall' },
@@ -25,8 +28,11 @@ export const adminNavItems: NavItem[] = [
 export const coordinatorNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'Timetable Planner', to: '/coordinator/timetable', icon: 'calendar' },
+  { label: 'Session Changes', to: '/coordinator/changes', icon: 'request' },
   { label: 'Problems & Fixes', to: '/coordinator/problems', icon: 'request' },
   { label: 'Unscheduled Subjects', to: '/coordinator/unscheduled', icon: 'book' },
+  { label: 'Lecturer Allocation', to: '/coordinator/allocations', icon: 'users' },
+  { label: 'Workload Balance', to: '/coordinator/workload', icon: 'report' },
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
   { label: 'Reports', to: '/reports', icon: 'report' },
 ]
@@ -35,6 +41,8 @@ export const coordinatorNavItems: NavItem[] = [
 export const lecturerNavItems: NavItem[] = [
   { label: 'My Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'My Timetable', to: '/lecturer/timetable', icon: 'calendar' },
+  { label: 'My Availability', to: '/lecturer/availability', icon: 'calendar' },
+  { label: 'My Workload', to: '/lecturer/workload', icon: 'report' },
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
   { label: 'Calendar Export', to: '/account/calendar', icon: 'book' },
 ]
