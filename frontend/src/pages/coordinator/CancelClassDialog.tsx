@@ -7,10 +7,13 @@ import type { Semester } from '../../services/timetableService'
 import Dialog from '../common/Dialog'
 import Field from '../common/Field'
 import { hhmm, shortDate, sriLankaToday } from '../student/studentDates'
+import useSessionClasses, { classDateLabel } from './useSessionClasses'
 
 interface CancelClassDialogProps {
   token: string
   semester: Semester
+  /** From the timetable builder: list only this weekly session's coming classes. */
+  sessionId?: string
   onDone: (message: string) => void
   onClose: () => void
 }
@@ -26,7 +29,7 @@ const classLabel = (c: ClassOccurrence) =>
   `${c.batchName} · ${c.isOnline ? 'Online' : c.hallName}`
 
 /** Figma 09 "Cancel session": pick a class on a date, give a reason, confirm. */
-export default function CancelClassDialog({ token, semester, onDone, onClose }: CancelClassDialogProps) {
+export default function CancelClassDialog({ token, semester, sessionId, onDone, onClose }: CancelClassDialogProps) {
   const today = sriLankaToday()
   const firstDate = today > semester.startDate && today < semester.endDate ? today : semester.startDate
   const [date, setDate] = useState(firstDate)
@@ -35,9 +38,10 @@ export default function CancelClassDialog({ token, semester, onDone, onClose }: 
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [errors, setErrors] = useState<{ class?: string; reason?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
+  const sessionClasses = useSessionClasses(token, semester, sessionId)
 
   useEffect(() => {
-    if (!date) return
+    if (!date || sessionId) return
     let cancelled = false
     listClasses(token, date, date, semester.id)
       .then((found) => {
@@ -54,11 +58,12 @@ export default function CancelClassDialog({ token, semester, onDone, onClose }: 
     return () => {
       cancelled = true
     }
-  }, [token, date, semester.id])
+  }, [token, date, semester.id, sessionId])
 
   const current = loaded?.date === date ? loaded : null
-  const classes = current?.classes ?? []
-  const chosen = classes.find((c) => c.id === classId)
+  const classes = sessionId ? sessionClasses.classes : (current?.classes ?? [])
+  // From the builder, the first coming class is chosen until another is picked.
+  const chosen = classes.find((c) => c.id === classId) ?? (sessionId ? classes[0] : undefined)
 
   async function confirm(event: FormEvent) {
     event.preventDefault()
@@ -99,33 +104,56 @@ export default function CancelClassDialog({ token, semester, onDone, onClose }: 
           </p>
         )}
 
-        <Field label="Date">
-          {(input) => (
-            <input
-              {...input}
-              type="date"
-              min={semester.startDate}
-              max={semester.endDate}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          )}
-        </Field>
+        {sessionId ? (
+          <>
+            <Field label="Class" error={errors.class}>
+              {(input) => (
+                <select {...input} value={chosen?.id ?? ''} onChange={(e) => setClassId(e.target.value)}>
+                  {sessionClasses.loading && <option value="">Loading classes…</option>}
+                  {!sessionClasses.loading && classes.length === 0 && (
+                    <option value="">No coming classes</option>
+                  )}
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {classDateLabel(c)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            {sessionClasses.error && <p className="coord-error">{sessionClasses.error}</p>}
+          </>
+        ) : (
+          <>
+            <Field label="Date">
+              {(input) => (
+                <input
+                  {...input}
+                  type="date"
+                  min={semester.startDate}
+                  max={semester.endDate}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              )}
+            </Field>
 
-        <Field label="Class" error={errors.class}>
-          {(input) => (
-            <select {...input} value={classId} onChange={(e) => setClassId(e.target.value)}>
-              {!current && <option value="">Loading classes…</option>}
-              {current && classes.length === 0 && <option value="">No classes on this date</option>}
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {classLabel(c)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        {current?.error && <p className="coord-error">{current.error}</p>}
+            <Field label="Class" error={errors.class}>
+              {(input) => (
+                <select {...input} value={classId} onChange={(e) => setClassId(e.target.value)}>
+                  {!current && <option value="">Loading classes…</option>}
+                  {current && classes.length === 0 && <option value="">No classes on this date</option>}
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {classLabel(c)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            {current?.error && <p className="coord-error">{current.error}</p>}
+          </>
+        )}
 
         <Field label="Reason" error={errors.reason}>
           {(input) => (

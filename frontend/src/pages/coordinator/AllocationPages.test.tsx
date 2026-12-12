@@ -223,6 +223,17 @@ describe('Lecturer Allocation (screen 04)', () => {
     })
   })
 
+  it('opens the dialog for the subject named in the address (from Unallocated Sessions)', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderApp('/coordinator/allocations?semesterId=sem-1&offeringId=off-in2104')
+
+    const dialog = await screen.findByRole('dialog', { name: 'Allocate Lecturer' })
+    expect(within(dialog).getByLabelText('Subject')).toHaveValue('off-in2104')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('warns about a lecturer over their limit and explains a duplicate', async () => {
     setup({ createStatus: 409 })
     const user = userEvent.setup()

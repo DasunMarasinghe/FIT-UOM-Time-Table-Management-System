@@ -2,9 +2,11 @@ import type {
   FixKind,
   Recurrence,
   Semester,
+  Session,
   SessionType,
   Weekday,
 } from '../../services/timetableService'
+import { shortDate } from '../student/studentDates'
 
 export const dayLabels: Record<Weekday, string> = {
   MONDAY: 'Monday',
@@ -32,6 +34,25 @@ export const fixKindLabels: Record<FixKind, string> = {
   OTHER_TIME_SAME_DAY: 'Another time, same day',
   OTHER_DAY: 'Another day',
   ONE_CLASS: 'Move one class',
+}
+
+/** "IN2101 · IT 2024 Batch · G1 · Dr. Perera · Lecture Hall 01" */
+export function sessionLabel(s: Session) {
+  return [
+    s.subjectCode,
+    s.batchName,
+    ...(s.groupNumber !== null ? [`G${s.groupNumber}`] : []),
+    s.lecturerName,
+    s.isOnline ? 'Online' : s.hallName,
+  ].join(' · ')
+}
+
+/** "Monday 08:15–10:15 · Every week · Lecture · 14 classes" */
+export function sessionWhen(s: Session) {
+  const time = `${toInputTime(s.startTime)}–${toInputTime(s.endTime)}`
+  const repeat = s.recurrence === 'ONCE' && s.onceDate ? `Once on ${shortDate(s.onceDate)}` : recurrenceLabels[s.recurrence]
+  const classes = `${s.classCount} ${s.classCount === 1 ? 'class' : 'classes'}`
+  return `${dayLabels[s.dayOfWeek]} ${time} · ${repeat} · ${typeLabels[s.sessionType]} · ${classes}`
 }
 
 /** "2026/2027 · Semester 1 (active)" */
