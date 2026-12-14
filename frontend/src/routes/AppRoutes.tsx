@@ -24,6 +24,7 @@ import SessionChangesPage from '../pages/coordinator/SessionChangesPage'
 import WorkloadBalancePage from '../pages/coordinator/WorkloadBalancePage'
 import ProblemsPage from '../pages/coordinator/ProblemsPage'
 import UnscheduledPage from '../pages/coordinator/UnscheduledPage'
+import ClassRequestsPage from '../pages/requests/ClassRequestsPage'
 import StudentNotificationsPage from '../pages/student/StudentNotificationsPage'
 import StudentTimetablePage from '../pages/student/StudentTimetablePage'
 
@@ -70,6 +71,7 @@ export default function AppRoutes() {
             <Route path="timetable" element={<LecturerTimetablePage />} />
             <Route path="availability" element={<MyAvailabilityPage />} />
             <Route path="workload" element={<MyWorkloadPage />} />
+            <Route path="requests" element={<ClassRequestsPage />} />
           </Route>
 
           <Route path="/admin" element={<ProtectedRoute role={Roles.Admin} />}>
@@ -93,9 +95,11 @@ export default function AppRoutes() {
             <Route path="changes" element={<SessionChangesPage />} />
             <Route path="allocations" element={<AllocationPage />} />
             <Route path="workload" element={<WorkloadBalancePage />} />
+            <Route path="requests" element={<ClassRequestsPage />} />
           </Route>
 
-          <Route path="/student" element={<ProtectedRoute role={Roles.Student} />}>
+          <Route path="/student" element={<ProtectedRoute anyOf={[Roles.Student, Roles.StudentRep]} />}>
+            <Route path="requests" element={<ClassRequestsPage />} />
             <Route path="timetable" element={<StudentTimetablePage />} />
             <Route path="notifications" element={<StudentNotificationsPage />} />
           </Route>
