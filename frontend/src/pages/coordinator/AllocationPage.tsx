@@ -104,8 +104,22 @@ export default function AllocationPage() {
     setMessage(null)
   }
 
-  function done(text: string) {
+  // "Allocate lecturer" on Unallocated Sessions opens the dialog for one subject.
+  const preselected = params.get('offeringId')
+  const openDialog: DialogState =
+    dialog ?? (preselected && ready?.offerings.some((o) => o.id === preselected) ? { offeringId: preselected } : null)
+
+  function closeDialog() {
     setDialog(null)
+    if (preselected) {
+      const next = new URLSearchParams(params)
+      next.delete('offeringId')
+      setParams(next)
+    }
+  }
+
+  function done(text: string) {
+    closeDialog()
     setMessage(text)
     setReload((n) => n + 1)
   }
@@ -315,15 +329,15 @@ export default function AllocationPage() {
         )}
       </div>
 
-      {dialog && token && ready && (
+      {openDialog && token && ready && (
         <AllocationDialog
           token={token}
           semesterId={semesterId}
           offerings={ready.offerings}
-          allocation={dialog.allocation}
-          offeringId={dialog.offeringId}
+          allocation={openDialog.allocation}
+          offeringId={openDialog.offeringId}
           onDone={done}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
         />
       )}
     </>
