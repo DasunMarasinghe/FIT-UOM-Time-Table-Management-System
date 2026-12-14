@@ -210,6 +210,14 @@ else
 
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddScoped<NotificationEmailDispatcher>();
+
+// "Class starts soon" notices, sent in the background (Member 5)
+builder.Services.Configure<ReminderOptions>(builder.Configuration.GetSection(ReminderOptions.Section));
+builder.Services.AddScoped<ClassReminderService>();
+if (builder.Configuration.GetValue("Reminders:WorkerEnabled", true))
+{
+    builder.Services.AddHostedService<ClassReminderWorker>();
+}
 if (emailOptions.WorkerEnabled)
 {
     builder.Services.AddHostedService<NotificationEmailWorker>();
