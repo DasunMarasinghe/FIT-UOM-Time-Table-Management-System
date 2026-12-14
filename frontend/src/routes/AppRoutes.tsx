@@ -9,6 +9,7 @@ import TimetablePage from '../pages/common/TimetablePage'
 import LoginPage from '../pages/auth/LoginPage'
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage'
+import PublicTimetablePage from '../pages/public/PublicTimetablePage'
 import ProfilePage from '../pages/account/ProfilePage'
 import CalendarExportPage from '../pages/account/CalendarExportPage'
 import LecturerTimetablePage from '../pages/lecturer/LecturerTimetablePage'
@@ -24,6 +25,7 @@ import SessionChangesPage from '../pages/coordinator/SessionChangesPage'
 import WorkloadBalancePage from '../pages/coordinator/WorkloadBalancePage'
 import ProblemsPage from '../pages/coordinator/ProblemsPage'
 import UnscheduledPage from '../pages/coordinator/UnscheduledPage'
+import ClassRequestsPage from '../pages/requests/ClassRequestsPage'
 import StudentChangesPage from '../pages/student/StudentChangesPage'
 import StudentNotificationsPage from '../pages/student/StudentNotificationsPage'
 import StudentTimetablePage from '../pages/student/StudentTimetablePage'
@@ -43,6 +45,7 @@ export default function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/public/timetable" element={<PublicTimetablePage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
@@ -71,6 +74,7 @@ export default function AppRoutes() {
             <Route path="timetable" element={<LecturerTimetablePage />} />
             <Route path="availability" element={<MyAvailabilityPage />} />
             <Route path="workload" element={<MyWorkloadPage />} />
+            <Route path="requests" element={<ClassRequestsPage />} />
           </Route>
 
           <Route path="/admin" element={<ProtectedRoute role={Roles.Admin} />}>
@@ -94,9 +98,11 @@ export default function AppRoutes() {
             <Route path="changes" element={<SessionChangesPage />} />
             <Route path="allocations" element={<AllocationPage />} />
             <Route path="workload" element={<WorkloadBalancePage />} />
+            <Route path="requests" element={<ClassRequestsPage />} />
           </Route>
 
-          <Route path="/student" element={<ProtectedRoute role={Roles.Student} />}>
+          <Route path="/student" element={<ProtectedRoute anyOf={[Roles.Student, Roles.StudentRep]} />}>
+            <Route path="requests" element={<ClassRequestsPage />} />
             <Route path="timetable" element={<StudentTimetablePage />} />
             <Route path="changes" element={<StudentChangesPage />} />
             <Route path="notifications" element={<StudentNotificationsPage />} />

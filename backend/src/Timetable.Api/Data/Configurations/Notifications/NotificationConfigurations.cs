@@ -33,3 +33,14 @@ public class NotificationPreferenceConfiguration : IEntityTypeConfiguration<Noti
             .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public class ClassReminderConfiguration : IEntityTypeConfiguration<ClassReminder>
+{
+    public void Configure(EntityTypeBuilder<ClassReminder> b)
+    {
+        // The guard against reminding twice, even if two API instances run at once.
+        b.HasIndex(x => new { x.OccurrenceId, x.StartsAt }).IsUnique().HasFilter("deleted_at IS NULL");
+
+        b.HasOne(x => x.Occurrence).WithMany().HasForeignKey(x => x.OccurrenceId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

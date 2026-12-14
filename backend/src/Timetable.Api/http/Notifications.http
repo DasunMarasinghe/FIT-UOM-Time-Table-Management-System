@@ -1,0 +1,51 @@
+# Notifications and notification preferences (Member 5). Every signed-in user has their own.
+# Run the API first (see README "Backend: local setup"). Notices are created by other actions:
+# changing a class, deciding a request, or a class about to start.
+# Email copies go to Mailpit at http://localhost:8025 when the Email section is set up.
+
+@host = http://localhost:5289
+
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@uom.example",
+  "password": "REPLACE_WITH_SEED_ADMIN_PASSWORD"
+}
+
+###
+
+@token = {{login.response.body.$.token}}
+
+### 1. My notices, newest first (filters: unreadOnly, page, pageSize)
+GET {{host}}/api/v1/notifications?unreadOnly=true&pageSize=20
+Authorization: Bearer {{token}}
+
+### 2. How many are unread (the bell icon)
+GET {{host}}/api/v1/notifications/unread-count
+Authorization: Bearer {{token}}
+
+### 3. Mark one as read (use an id from request 1; someone else's notice returns 404)
+POST {{host}}/api/v1/notifications/REPLACE_WITH_NOTIFICATION_ID/read
+Authorization: Bearer {{token}}
+
+### 4. Mark all as read
+POST {{host}}/api/v1/notifications/read-all
+Authorization: Bearer {{token}}
+
+### 5. My preferences
+GET {{host}}/api/v1/me/notification-preferences
+Authorization: Bearer {{token}}
+
+### 6. Turn off class reminders and emails, keep the in-app notices
+PUT {{host}}/api/v1/me/notification-preferences
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "timetableChanges": true,
+  "requestDecisions": true,
+  "classReminders": false,
+  "emailEnabled": false
+}

@@ -1,0 +1,113 @@
+# Class requests, and cancelling, rescheduling and moving single classes (Member 5).
+# Run the API first (see README "Backend: local setup"), then run these requests in order.
+# The admin account can approve requests and change any class. A lecturer account (see
+# Accounts.http) can request extra classes and change their own classes.
+
+@host = http://localhost:5289
+@offeringIN2111 = 5b0b0df8-dd7b-87ec-2153-170029cdf6eb
+@hallL1 = f0796dec-1f52-09d4-0916-c3598fa5555e
+@semester = 2b3768d7-2cab-4840-0c7c-f765d40bcc0e
+
+# Take a class id from GET {{host}}/api/v1/me/timetable (or the planner) and a closure id from /maintenance.
+@occurrence = REPLACE_WITH_OCCURRENCE_ID
+@maintenance = REPLACE_WITH_MAINTENANCE_ID
+
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@uom.example",
+  "password": "REPLACE_WITH_SEED_ADMIN_PASSWORD"
+}
+
+###
+
+@token = {{login.response.body.$.token}}
+
+### 1. Request an extra class. Type: EXTRA, MAKEUP or REVISION. Needs a date in the future.
+# @name newRequest
+POST {{host}}/api/v1/class-requests
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "type": "EXTRA",
+  "offeringId": "{{offeringIN2111}}",
+  "hallId": "{{hallL1}}",
+  "date": "2030-03-12",
+  "startTime": "08:15:00",
+  "endTime": "10:15:00",
+  "purpose": "Revision before the mid-semester test"
+}
+
+###
+
+@requestId = {{newRequest.response.body.$.request.id}}
+
+### 2. List requests (filter: status=PENDING, APPROVED, REJECTED, NEEDS_NEW_TIME, CANCELLED)
+GET {{host}}/api/v1/class-requests?status=PENDING
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/class-requests/{{requestId}}
+Authorization: Bearer {{token}}
+
+### 3. Approve it. The final approval re-checks the clash rules and books the class.
+POST {{host}}/api/v1/class-requests/{{requestId}}/approve
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "comment": "Approved" }
+
+### 4. Or reject it (a reason is required)
+POST {{host}}/api/v1/class-requests/{{requestId}}/reject
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "reason": "No free hall that day" }
+
+### 5. Cancel your own pending request
+POST {{host}}/api/v1/class-requests/{{requestId}}/cancel
+Authorization: Bearer {{token}}
+
+### 6. Cancel one class (the reason is shown to students)
+POST {{host}}/api/v1/occurrences/{{occurrence}}/cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "reason": "Lecturer unwell" }
+
+### 7. Reschedule one class. Leave hallId out to keep the hall. A clash returns 409 with other free times.
+POST {{host}}/api/v1/occurrences/{{occurrence}}/reschedule
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "date": "2030-03-14",
+  "startTime": "13:15:00",
+  "endTime": "15:15:00",
+  "reason": "Clash with a seminar"
+}
+
+### 8. Move one class to another hall at the same time (hall managers may do this for their own halls)
+POST {{host}}/api/v1/occurrences/{{occurrence}}/relocate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "hallId": "{{hallL1}}", "reason": "Projector broken" }
+
+### 9. The history of changes (filters: occurrenceId, batchId, from, to)
+GET {{host}}/api/v1/session-changes?from=2030-03-01&to=2030-03-31
+Authorization: Bearer {{token}}
+
+### 10. Hall closure: the proposed moves, then apply them. Send {"occurrenceIds": [...]} to move only some.
+GET {{host}}/api/v1/maintenance/{{maintenance}}/relocation-plan
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/v1/maintenance/{{maintenance}}/relocate-classes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
