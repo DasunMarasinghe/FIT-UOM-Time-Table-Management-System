@@ -17,6 +17,7 @@ namespace Timetable.Api.Controllers.Changes;
 [Produces("application/json")]
 public sealed class ClassChangesController(
     ClassChangeService service,
+    MaintenanceRelocationService maintenance,
     UserManager<ApplicationUser> userManager) : ControllerBase
 {
     private const string Teachers = Roles.Admin + "," + Roles.Coordinator + "," + Roles.Lecturer;
@@ -47,6 +48,18 @@ public sealed class ClassChangesController(
     public async Task<ActionResult<ClassChangeResultDto>> Relocate(
         Guid id, RelocateClassRequest request, CancellationToken ct) =>
         ToResponse(await service.RelocateAsync(Caller, id, request, ct));
+
+    /// <summary>
+    /// Moves the classes hit by a hall closure to the halls its relocation plan proposes.
+    /// Classes with no free hall stay and are listed; send occurrenceIds to move only some.
+    /// </summary>
+    [HttpPost("maintenance/{id:guid}/relocate-classes")]
+    [Authorize(Roles = Roles.Admin + "," + Roles.Coordinator + "," + Roles.HallManager)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<ApplyRelocationResultDto> RelocateClasses(
+        Guid id, ApplyRelocationRequest request, CancellationToken ct) =>
+        maintenance.ApplyAsync(Caller, id, request, ct);
 
     /// <summary>Newest first. Coordinators see all; others see their classes, batch or halls.</summary>
     [HttpGet("session-changes")]
