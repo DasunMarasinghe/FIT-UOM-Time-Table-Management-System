@@ -1,0 +1,76 @@
+.public-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  color: #0f172a;
+}
+.public-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.public-head h1 {
+  margin: 0;
+  font-size: 28px;
+}
+.public-sub {
+  margin: 4px 0 0;
+  color: #475569;
+}
+.public-signin {
+  color: #1d4ed8;
+  font-weight: 600;
+}
+.public-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 16px;
+}
+.public-controls h2 {
+  margin: 0;
+  font-size: 18px;
+  min-width: 220px;
+  text-align: center;
+}
+.public-controls button {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.public-controls label {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.public-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+.public-table th,
+.public-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.public-table th {
+  background: #f8fafc;
+  font-size: 13px;
+  color: #475569;
+}
+.public-row-changed td {
+  background: #fff7ed;
+}
+.public-empty,
+.public-updated {
+  color: #475569;
+}
+.public-error {
+  color: #b91c1c;
+}
