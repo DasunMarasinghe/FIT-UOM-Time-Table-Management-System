@@ -12,6 +12,7 @@ export const adminNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'Users & Access', to: '/admin/users', icon: 'users' },
   { label: 'Semester Timetable Builder', to: '/coordinator/timetable', icon: 'calendar' },
+  { label: 'Class Requests', to: '/coordinator/requests', icon: 'request' },
   { label: 'Session Changes', to: '/coordinator/changes', icon: 'request' },
   { label: 'Lecturer Allocation', to: '/coordinator/allocations', icon: 'users' },
   { label: 'Workload Balance', to: '/coordinator/workload', icon: 'report' },
@@ -28,6 +29,7 @@ export const adminNavItems: NavItem[] = [
 export const coordinatorNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'Semester Timetable Builder', to: '/coordinator/timetable', icon: 'calendar' },
+  { label: 'Class Requests', to: '/coordinator/requests', icon: 'request' },
   { label: 'Session Changes', to: '/coordinator/changes', icon: 'request' },
   { label: 'Clash Resolution', to: '/coordinator/problems', icon: 'request' },
   { label: 'Unallocated Sessions', to: '/coordinator/unscheduled', icon: 'book' },
@@ -43,6 +45,7 @@ export const lecturerNavItems: NavItem[] = [
   { label: 'My Timetable', to: '/lecturer/timetable', icon: 'calendar' },
   { label: 'My Availability', to: '/lecturer/availability', icon: 'calendar' },
   { label: 'My Workload', to: '/lecturer/workload', icon: 'report' },
+  { label: 'My Requests', to: '/lecturer/requests', icon: 'request' },
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
   { label: 'Calendar Export', to: '/account/calendar', icon: 'book' },
 ]
@@ -63,6 +66,10 @@ const defaultNavItems: NavItem[] = [
 export function navItemsFor(user: User | null): NavItem[] {
   if (hasRole(user, Roles.Admin)) return adminNavItems
   if (hasRole(user, Roles.Coordinator)) return coordinatorNavItems
+  if (hasRole(user, Roles.StudentRep)) {
+    const requests: NavItem = { label: 'Revision Requests', to: '/student/requests', icon: 'request' }
+    return [...studentNavItems.slice(0, 2), requests, ...studentNavItems.slice(2)]
+  }
   if (hasRole(user, Roles.Student)) return studentNavItems
   if (hasRole(user, Roles.Lecturer)) return lecturerNavItems
   return defaultNavItems
