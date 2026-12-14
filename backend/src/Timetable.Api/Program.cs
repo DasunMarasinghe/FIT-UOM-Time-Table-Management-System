@@ -186,6 +186,7 @@ builder.Services.AddScoped<Timetable.Api.Services.Requests.ClassRequestService>(
 
 // Cancel, reschedule and relocate single classes (Member 5)
 builder.Services.AddScoped<Timetable.Api.Services.Changes.ClassChangeService>();
+builder.Services.AddScoped<Timetable.Api.Services.Changes.MaintenanceRelocationService>();
 
 // Personal timetable and the lecturer and student dashboards (Member 5)
 builder.Services.AddScoped<Timetable.Api.Services.Me.MyTimetableService>();
