@@ -10,7 +10,7 @@ namespace Timetable.Api.Services.Halls;
 
 /// <summary>
 /// What a hall closure affects, and where those classes could go. Nothing here changes the
-/// timetable: applying the moves needs Member 5's change handling, so that each change is
+/// timetable: POST /maintenance/{id}/relocate-classes (Member 5) applies the moves, so that each change is
 /// recorded and the people affected are told.
 /// </summary>
 public sealed class MaintenanceImpactService(
