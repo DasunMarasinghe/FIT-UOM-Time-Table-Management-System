@@ -47,3 +47,26 @@ public record SessionChangeDto(
 
 /// <summary>The saved change and any warnings the clash check raised (for example a small hall).</summary>
 public record ClassChangeResultDto(SessionChangeDto Change, IReadOnlyList<ClashItemDto> Warnings);
+
+// ---------- Applying a maintenance relocation plan ----------
+
+/// <summary>POST /api/v1/maintenance/{id}/relocate-classes. Leave OccurrenceIds out to move every class that has a new hall.</summary>
+public record ApplyRelocationRequest(IReadOnlyList<Guid>? OccurrenceIds = null);
+
+public enum RelocationResult
+{
+    Moved,
+
+    /// <summary>The plan found no free hall, so the class stays; reschedule it by hand.</summary>
+    NotPlaced,
+
+    /// <summary>Something changed since the plan was made, for example the new hall was booked.</summary>
+    Failed,
+}
+
+public record RelocatedClassDto(
+    Guid OccurrenceId, DateOnly Date, TimeOnly StartTime, string SubjectCode, string BatchName,
+    RelocationResult Result, string? NewHallName, string? Message);
+
+public record ApplyRelocationResultDto(
+    Guid MaintenanceId, int Moved, int NotPlaced, int Failed, IReadOnlyList<RelocatedClassDto> Classes);
