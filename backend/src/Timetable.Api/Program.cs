@@ -189,6 +189,7 @@ builder.Services.AddScoped<Timetable.Api.Services.Changes.ClassChangeService>();
 
 // Personal timetable and the lecturer and student dashboards (Member 5)
 builder.Services.AddScoped<Timetable.Api.Services.Me.MyTimetableService>();
+builder.Services.AddScoped<Timetable.Api.Services.Me.RoleDashboardService>();
 
 // Reports and calendar subscriptions (Member 5). QuestPDF is free for publicly funded
 // universities and for learning under its Community licence.
