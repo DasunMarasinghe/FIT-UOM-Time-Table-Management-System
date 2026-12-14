@@ -190,6 +190,7 @@ builder.Services.AddScoped<Timetable.Api.Services.Changes.MaintenanceRelocationS
 
 // Personal timetable and the lecturer and student dashboards (Member 5)
 builder.Services.AddScoped<Timetable.Api.Services.Me.MyTimetableService>();
+builder.Services.AddScoped<Timetable.Api.Services.Me.RoleDashboardService>();
 
 // Reports and calendar subscriptions (Member 5). QuestPDF is free for publicly funded
 // universities and for learning under its Community licence.
@@ -211,6 +212,14 @@ else
 
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddScoped<NotificationEmailDispatcher>();
+
+// "Class starts soon" notices, sent in the background (Member 5)
+builder.Services.Configure<ReminderOptions>(builder.Configuration.GetSection(ReminderOptions.Section));
+builder.Services.AddScoped<ClassReminderService>();
+if (builder.Configuration.GetValue("Reminders:WorkerEnabled", true))
+{
+    builder.Services.AddHostedService<ClassReminderWorker>();
+}
 if (emailOptions.WorkerEnabled)
 {
     builder.Services.AddHostedService<NotificationEmailWorker>();
