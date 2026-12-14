@@ -51,6 +51,7 @@ export const lecturerNavItems: NavItem[] = [
 export const studentNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'My Timetable', to: '/student/timetable', icon: 'calendar' },
+  { label: 'Session Changes', to: '/student/changes', icon: 'request' },
   { label: 'Notifications', to: '/student/notifications', icon: 'bell' },
   { label: 'Calendar Export', to: '/account/calendar', icon: 'book' },
 ]
