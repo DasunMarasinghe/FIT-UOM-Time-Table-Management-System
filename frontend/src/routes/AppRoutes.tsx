@@ -9,6 +9,7 @@ import TimetablePage from '../pages/common/TimetablePage'
 import LoginPage from '../pages/auth/LoginPage'
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage'
+import PublicTimetablePage from '../pages/public/PublicTimetablePage'
 import ProfilePage from '../pages/account/ProfilePage'
 import CalendarExportPage from '../pages/account/CalendarExportPage'
 import LecturerTimetablePage from '../pages/lecturer/LecturerTimetablePage'
@@ -43,6 +44,7 @@ export default function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/public/timetable" element={<PublicTimetablePage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
