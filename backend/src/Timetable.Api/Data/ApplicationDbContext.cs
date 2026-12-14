@@ -55,6 +55,7 @@ public class ApplicationDbContext
     public DbSet<ApprovalRecord> ApprovalRecords => Set<ApprovalRecord>();
     public DbSet<SessionChange> SessionChanges => Set<SessionChange>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<ClassReminder> ClassReminders => Set<ClassReminder>();
 
     // Member 3: timetable
     public DbSet<Session> Sessions => Set<Session>();

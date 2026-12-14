@@ -46,6 +46,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         // The tests run the email sender themselves; no background worker.
         builder.UseSetting("Email:WorkerEnabled", "false");
+        builder.UseSetting("Reminders:WorkerEnabled", "false");
         // Tests sign in many times from one address; RateLimitTests checks the limit itself.
         builder.UseSetting("RateLimiting:LoginsPerMinute", "10000");
 

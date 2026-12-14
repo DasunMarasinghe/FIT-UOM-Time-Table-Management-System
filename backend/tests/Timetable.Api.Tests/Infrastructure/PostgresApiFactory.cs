@@ -45,6 +45,7 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:AdminPassword", ApiFactory.AdminPassword);
         // Tests sign in many times from one address; RateLimitTests checks the limit itself.
         builder.UseSetting("RateLimiting:LoginsPerMinute", "10000");
+        builder.UseSetting("Reminders:WorkerEnabled", "false");
     }
 
     public async Task InitializeAsync()
