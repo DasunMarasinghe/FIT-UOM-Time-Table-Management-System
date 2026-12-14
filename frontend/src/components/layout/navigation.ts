@@ -11,7 +11,7 @@ export interface NavItem {
 export const adminNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'Users & Access', to: '/admin/users', icon: 'users' },
-  { label: 'Timetable Planner', to: '/coordinator/timetable', icon: 'calendar' },
+  { label: 'Semester Timetable Builder', to: '/coordinator/timetable', icon: 'calendar' },
   { label: 'Session Changes', to: '/coordinator/changes', icon: 'request' },
   { label: 'Lecturer Allocation', to: '/coordinator/allocations', icon: 'users' },
   { label: 'Workload Balance', to: '/coordinator/workload', icon: 'report' },
@@ -27,10 +27,10 @@ export const adminNavItems: NavItem[] = [
 /** The timetable coordinator plans sessions and fixes problems. */
 export const coordinatorNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
-  { label: 'Timetable Planner', to: '/coordinator/timetable', icon: 'calendar' },
+  { label: 'Semester Timetable Builder', to: '/coordinator/timetable', icon: 'calendar' },
   { label: 'Session Changes', to: '/coordinator/changes', icon: 'request' },
-  { label: 'Problems & Fixes', to: '/coordinator/problems', icon: 'request' },
-  { label: 'Unscheduled Subjects', to: '/coordinator/unscheduled', icon: 'book' },
+  { label: 'Clash Resolution', to: '/coordinator/problems', icon: 'request' },
+  { label: 'Unallocated Sessions', to: '/coordinator/unscheduled', icon: 'book' },
   { label: 'Lecturer Allocation', to: '/coordinator/allocations', icon: 'users' },
   { label: 'Workload Balance', to: '/coordinator/workload', icon: 'report' },
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
