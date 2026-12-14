@@ -1,0 +1,79 @@
+# My timetable, dashboards, calendar feed, public timetable and reports (Member 5).
+# Run the API first (see README "Backend: local setup"). A student sees their batch, a lecturer
+# their own classes, a hall manager their halls. Classes in a DRAFT semester are never shown.
+
+@host = http://localhost:5289
+@semester = 2b3768d7-2cab-4840-0c7c-f765d40bcc0e
+
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@uom.example",
+  "password": "REPLACE_WITH_SEED_ADMIN_PASSWORD"
+}
+
+###
+
+@token = {{login.response.body.$.token}}
+
+### 1. My week (any date in the week; leave out for this week). Cancelled and moved classes are included.
+GET {{host}}/api/v1/me/timetable?week=2030-03-12
+Authorization: Bearer {{token}}
+
+### 2. Dashboards: lecturer, student (and student rep), admin, hall manager (admins see every hall)
+GET {{host}}/api/v1/dashboard/lecturer
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/dashboard/student
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/dashboard/admin
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/dashboard/hall
+Authorization: Bearer {{token}}
+
+### 3. Calendar feed: create (or replace) my private link. The path is shown only once.
+# @name feed
+POST {{host}}/api/v1/me/calendar-feed
+Authorization: Bearer {{token}}
+
+###
+
+@feedPath = {{feed.response.body.$.path}}
+
+### Whether I have a link, and when it was last used
+GET {{host}}/api/v1/me/calendar-feed
+Authorization: Bearer {{token}}
+
+### What Google Calendar or Outlook fetch. No sign-in: the secret is in the link.
+GET {{host}}{{feedPath}}
+
+### A one-off download of my timetable
+GET {{host}}/api/v1/me/calendar.ics
+Authorization: Bearer {{token}}
+
+### Remove the link
+DELETE {{host}}/api/v1/me/calendar-feed
+Authorization: Bearer {{token}}
+
+### 4. Public timetable: no sign-in, no lecturer names or reasons (date defaults to today)
+GET {{host}}/api/v1/public/timetable?date=2030-03-12
+
+### 5. Reports for Coordinator and Admin. format: json (default), csv or pdf.
+# Filters: semesterId (default: the active semester), from, to, departmentId.
+GET {{host}}/api/v1/reports/utilisation?semesterId={{semester}}
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/reports/changes?semesterId={{semester}}&format=csv
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/reports/workload?semesterId={{semester}}&format=pdf
+Authorization: Bearer {{token}}
