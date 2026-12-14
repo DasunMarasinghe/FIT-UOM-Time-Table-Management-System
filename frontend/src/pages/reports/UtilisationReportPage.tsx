@@ -9,6 +9,7 @@ import type {
   ChangeRow,
   PeakHour,
   ReportFilter,
+  ReportFormat,
   ReportName,
   UtilisationReport,
   Weekday,
@@ -95,10 +96,10 @@ export default function UtilisationReportPage() {
     setParams(next)
   }
 
-  async function download(report: ReportName) {
+  async function download(report: ReportName, format: ReportFormat = 'csv') {
     setExportError(null)
     try {
-      await exportReport(token!, report, filter)
+      await exportReport(token!, report, filter, format)
     } catch (e) {
       setExportError((e as Error).message)
     }
@@ -153,7 +154,7 @@ export default function UtilisationReportPage() {
   )
 }
 
-function Content({ data, onExport }: { data: Data; onExport: (r: ReportName) => void }) {
+function Content({ data, onExport }: { data: Data; onExport: (r: ReportName, format?: ReportFormat) => void }) {
   const { utilisation, changes } = data
   const period = utilisation.period
 
@@ -181,6 +182,9 @@ function Content({ data, onExport }: { data: Data; onExport: (r: ReportName) => 
           </h2>
           <button type="button" className="coord-button" onClick={() => onExport('utilisation')}>
             Export spreadsheet
+          </button>
+          <button type="button" className="coord-button" onClick={() => onExport('utilisation', 'pdf')}>
+            Export PDF
           </button>
         </div>
         <p className="coord-muted" style={{ marginBottom: 12 }}>
@@ -237,6 +241,9 @@ function Content({ data, onExport }: { data: Data; onExport: (r: ReportName) => 
           </h2>
           <button type="button" className="coord-button" onClick={() => onExport('changes')}>
             Export spreadsheet
+          </button>
+          <button type="button" className="coord-button" onClick={() => onExport('changes', 'pdf')}>
+            Export PDF
           </button>
         </div>
 

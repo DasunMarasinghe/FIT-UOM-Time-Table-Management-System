@@ -139,6 +139,21 @@ describe('Reports (screen 07)', () => {
     ).toBe(true)
   })
 
+  it('exports a report as a PDF', async () => {
+    const createObjectURL = vi.fn(() => 'blob:pdf')
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }))
+    const fetchMock = setup()
+    renderApp('/reports')
+
+    await screen.findByRole('region', { name: 'Lecturer workload' })
+    await userEvent.click(screen.getByRole('button', { name: 'Export PDF' }))
+
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled())
+    expect(
+      fetchMock.mock.calls.some(([input]) => String(input) === '/api/v1/reports/workload?semesterId=sem-1&format=pdf'),
+    ).toBe(true)
+  })
+
   it('is not open to lecturers', async () => {
     setup({ ...coordinator, roles: ['Lecturer'] })
     renderApp('/reports')

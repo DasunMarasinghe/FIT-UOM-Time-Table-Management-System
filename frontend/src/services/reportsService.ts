@@ -108,7 +108,9 @@ export interface ReportFilter {
   to?: string
 }
 
-function query(filter: ReportFilter, format?: 'csv') {
+export type ReportFormat = 'csv' | 'pdf'
+
+function query(filter: ReportFilter, format?: ReportFormat) {
   const params = new URLSearchParams()
   if (filter.semesterId) params.set('semesterId', filter.semesterId)
   if (filter.from) params.set('from', filter.from)
@@ -139,13 +141,18 @@ export async function fetchAllocationCount(token: string, semesterId: string) {
 }
 
 const fileNames: Record<ReportName, string> = {
-  utilisation: 'hall-utilisation.csv',
-  changes: 'timetable-changes.csv',
-  workload: 'lecturer-workload.csv',
+  utilisation: 'hall-utilisation',
+  changes: 'timetable-changes',
+  workload: 'lecturer-workload',
 }
 
-/** "Export spreadsheet": the report as a CSV file. */
-export function exportReport(token: string, report: ReportName, filter: ReportFilter = {}) {
+/** "Export spreadsheet" (CSV) or "Export PDF": the report as a file. */
+export function exportReport(
+  token: string,
+  report: ReportName,
+  filter: ReportFilter = {},
+  format: ReportFormat = 'csv',
+) {
   const f = report === 'workload' ? { semesterId: filter.semesterId } : filter
-  return downloadFile(`/api/v1/reports/${report}${query(f, 'csv')}`, token, fileNames[report])
+  return downloadFile(`/api/v1/reports/${report}${query(f, format)}`, token, `${fileNames[report]}.${format}`)
 }

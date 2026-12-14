@@ -11,6 +11,7 @@ import {
 } from '../../services/reportsService'
 import type {
   ChangeReport,
+  ReportFormat,
   ReportName,
   UtilisationReport,
   Weekday,
@@ -85,10 +86,10 @@ export default function ReportsPage() {
     }
   }, [token, semesterId])
 
-  async function download() {
+  async function download(format: ReportFormat = 'csv') {
     setExportError(null)
     try {
-      await exportReport(token!, report, { semesterId })
+      await exportReport(token!, report, { semesterId }, format)
     } catch (e) {
       setExportError((e as Error).message)
     }
@@ -190,8 +191,11 @@ export default function ReportsPage() {
               .
             </p>
           </div>
-          <button type="button" className="coord-button" onClick={download} disabled={!semesterId}>
+          <button type="button" className="coord-button" onClick={() => void download()} disabled={!semesterId}>
             Export spreadsheet
+          </button>
+          <button type="button" className="coord-button" onClick={() => void download('pdf')} disabled={!semesterId}>
+            Export PDF
           </button>
         </section>
       </div>
