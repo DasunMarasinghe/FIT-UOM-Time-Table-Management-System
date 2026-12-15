@@ -158,3 +158,22 @@ export function fetchMyTimetable(token: string, week?: string) {
 export function fetchLecturerDashboard(token: string) {
   return apiCall<PersonalDashboard>('/api/v1/dashboard/lecturer', token)
 }
+
+// ---------- Administrator dashboard ----------
+
+export interface AdminDashboard {
+  userAccounts: number
+  subjects: number
+  batches: number
+  halls: number
+  roles: number
+  degreeProgrammes: number
+  lecturers: number
+  activeSemester: { id: string; name: string } | null
+  availableHalls: number
+  hallsUnderMaintenance: number
+}
+
+export function fetchAdminDashboard(token: string) {
+  return apiCall<AdminDashboard>('/api/v1/dashboard/admin', token)
+}
