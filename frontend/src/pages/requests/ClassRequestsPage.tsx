@@ -295,7 +295,7 @@ export default function ClassRequestsPage() {
           token={token}
           request={details}
           canDecide={canDecide}
-          isRequester={details.requestedBy === user?.id}
+          isRequester={details.requestedById === user?.id}
           onChanged={finish}
           onClose={() => setDetails(null)}
         />

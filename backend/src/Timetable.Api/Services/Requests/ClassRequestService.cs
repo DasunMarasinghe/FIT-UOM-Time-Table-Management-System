@@ -458,6 +458,7 @@ public sealed class ClassRequestService(
             r.Type,
             r.Status,
             db.Users.Where(u => u.Id == r.RequestedByUserId).Select(u => u.FullName).FirstOrDefault() ?? "",
+            r.RequestedByUserId,
             r.OfferingId,
             r.Offering.Subject.Code,
             r.Offering.Subject.Name,
