@@ -1,9 +1,10 @@
-// Sample figures from the Figma design. Replace with API data once the
-// backend has endpoints for users, subjects, batches and halls.
+// What the administrator dashboard shows, built from GET /api/v1/dashboard/admin.
+import type { AdminDashboard } from '../../services/meService'
 
 export interface StatCard {
   label: string
-  value: number
+  /** null while loading. */
+  value: number | null
 }
 
 export interface SetupArea {
@@ -13,49 +14,50 @@ export interface SetupArea {
   actionTo: string
 }
 
-export const statCards: StatCard[] = [
-  { label: 'User accounts', value: 126 },
-  { label: 'Subjects', value: 24 },
-  { label: 'Batches', value: 6 },
-  { label: 'Halls', value: 16 },
-]
+export function statCards(data: AdminDashboard | null): StatCard[] {
+  return [
+    { label: 'User accounts', value: data?.userAccounts ?? null },
+    { label: 'Subjects', value: data?.subjects ?? null },
+    { label: 'Batches', value: data?.batches ?? null },
+    { label: 'Halls', value: data?.halls ?? null },
+  ]
+}
 
-export const setupAreas: SetupArea[] = [
-  {
-    area: 'User accounts and roles',
-    status: 'Six role types configured',
-    actionLabel: 'Manage users',
-    actionTo: '/admin/users',
-  },
-  {
-    area: 'Subjects and degree programmes',
-    status: '24 subjects · 2 programmes',
-    actionLabel: 'Manage academic data',
-    actionTo: '/admin/academic-data',
-  },
-  {
-    area: 'Lecturer profiles',
-    status: '32 active lecturers',
-    actionLabel: 'Manage lecturers',
-    actionTo: '/admin/lecturers',
-  },
-  {
-    area: 'Academic calendar',
-    status: 'Semester 1 active',
-    actionLabel: 'Manage calendar',
-    actionTo: '/admin/calendar',
-  },
-  {
-    area: 'Halls and buildings',
-    status: '15 available · 1 maintenance',
-    actionLabel: 'Manage halls',
-    actionTo: '/admin/halls',
-  },
-]
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export const recentActivity =
-  'Academic calendar updated · Lecturer profile edited · User role changed. ' +
-  'All important changes are recorded in the audit log.'
-
-export const dataNote =
-  'Illustrative sample data · Academic year 2026/2027 · Semester 1'
+/** The links are always shown; the statuses read "…" until the figures arrive. */
+export function setupAreas(data: AdminDashboard | null): SetupArea[] {
+  const status = (text: (d: AdminDashboard) => string) => (data ? text(data) : '…')
+  return [
+    {
+      area: 'User accounts and roles',
+      status: status((d) => `${count(d.roles, 'role type')} configured`),
+      actionLabel: 'Manage users',
+      actionTo: '/admin/users',
+    },
+    {
+      area: 'Subjects and degree programmes',
+      status: status((d) => `${count(d.subjects, 'subject')} · ${count(d.degreeProgrammes, 'programme')}`),
+      actionLabel: 'Manage academic data',
+      actionTo: '/admin/academic-data',
+    },
+    {
+      area: 'Lecturer profiles',
+      status: status((d) => count(d.lecturers, 'lecturer')),
+      actionLabel: 'Manage lecturers',
+      actionTo: '/admin/lecturers',
+    },
+    {
+      area: 'Academic calendar',
+      status: status((d) => (d.activeSemester ? `${d.activeSemester.name} active` : 'No active semester')),
+      actionLabel: 'Manage calendar',
+      actionTo: '/admin/calendar',
+    },
+    {
+      area: 'Halls and buildings',
+      status: status((d) => `${d.availableHalls} available · ${d.hallsUnderMaintenance} maintenance`),
+      actionLabel: 'Manage halls',
+      actionTo: '/admin/halls',
+    },
+  ]
+}
