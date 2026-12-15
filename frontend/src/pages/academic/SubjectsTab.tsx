@@ -3,9 +3,10 @@ import { listDepartments, listSubjects } from '../../services/academicService'
 import type { Department, Subject } from '../../services/academicService'
 import { listOfferings } from '../../services/timetableService'
 import type { Offering } from '../../services/timetableService'
-import Dialog from '../common/Dialog'
 import { semesterLabel } from '../coordinator/coordinatorText'
 import { useSemesters } from '../reports/useSemesters'
+import SavedDialog from './SavedDialog'
+import type { SavedResult } from './SavedDialog'
 import SubjectDialog from './SubjectDialog'
 
 type DialogState = { subject?: Subject } | null
@@ -30,7 +31,7 @@ export default function SubjectsTab({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
   const [dialog, setDialog] = useState<DialogState>(null)
-  const [saved, setSaved] = useState<{ title: string; message: string } | null>(null)
+  const [saved, setSaved] = useState<SavedResult | null>(null)
 
   // The active semester until the admin picks another one.
   const semesterId = chosenSemester ?? semesters?.[0]?.id ?? ''
@@ -98,7 +99,7 @@ export default function SubjectsTab({ token }: { token: string }) {
 
   const list = subjects?.items ?? null
 
-  function done(result: { title: string; message: string }) {
+  function done(result: SavedResult) {
     setDialog(null)
     setSaved(result)
     setReload((n) => n + 1)
@@ -207,15 +208,7 @@ export default function SubjectsTab({ token }: { token: string }) {
         />
       )}
 
-      {saved && (
-        <Dialog title={saved.title} description={saved.message} onClose={() => setSaved(null)}>
-          <div className="coord-dialog-buttons">
-            <button type="button" className="coord-button-primary" onClick={() => setSaved(null)}>
-              Continue
-            </button>
-          </div>
-        </Dialog>
-      )}
+      {saved && <SavedDialog result={saved} onClose={() => setSaved(null)} />}
     </section>
   )
 }

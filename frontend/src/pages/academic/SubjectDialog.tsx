@@ -5,6 +5,7 @@ import { createSubject, deleteSubject, updateSubject } from '../../services/acad
 import type { Department, Subject } from '../../services/academicService'
 import Dialog from '../common/Dialog'
 import Field from '../common/Field'
+import type { SavedResult } from './SavedDialog'
 
 interface SubjectDialogProps {
   token: string
@@ -12,7 +13,7 @@ interface SubjectDialogProps {
   /** Set when editing; a new subject otherwise. */
   subject?: Subject
   /** Called after a save or delete, with the message for the confirmation. */
-  onDone: (result: { title: string; message: string }) => void
+  onDone: (result: SavedResult) => void
   onClose: () => void
 }
 
