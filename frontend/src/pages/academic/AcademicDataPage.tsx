@@ -1,28 +1,54 @@
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
+import BatchesTab from './BatchesTab'
+import ProgrammesTab from './ProgrammesTab'
 import SubjectsTab from './SubjectsTab'
 import '../coordinator/CoordinatorPages.css'
 import '../common/SharedPages.css'
 import './AcademicPages.css'
 
+/** Each tab is one Figma screen: its header, its card and its note at the bottom. */
 const tabs = [
-  { key: 'subjects', label: 'Subjects' },
-  { key: 'batches', label: 'Batches' },
-  { key: 'programmes', label: 'Degree Programmes' },
+  {
+    key: 'subjects',
+    label: 'Subjects',
+    title: 'Academic Data',
+    subtitle: 'Maintain subjects, batches and degree programmes',
+    noteTitle: 'Related academic records',
+    note:
+      'Batch records include degree programme, academic year and batch size. Degree programmes ' +
+      'organise the associated batches and subjects.',
+  },
+  {
+    key: 'batches',
+    label: 'Batches',
+    title: 'Student Batches',
+    subtitle: 'Maintain batch size, programme and academic year',
+    noteTitle: 'Scheduling capacity',
+    note: 'The batch size is checked against hall capacity whenever a session is created or changed.',
+  },
+  {
+    key: 'programmes',
+    label: 'Degree Programmes',
+    title: 'Degree Programmes',
+    subtitle: 'Maintain programmes and their associated student batches',
+    noteTitle: 'Programme records',
+    note:
+      'Programme and batch records provide the academic context used in timetable and subject ' +
+      'allocation views.',
+  },
 ] as const
 
-type TabKey = (typeof tabs)[number]['key']
-
-/** Figma 13 "Academic Data": subjects, batches and degree programmes, one tab each. */
+/** Figma 13 "Academic Data", 34 "Student Batches" and 35 "Degree Programmes", one tab each. */
 export default function AcademicDataPage() {
   const { token } = useAuth()
   const [params, setParams] = useSearchParams()
-  const tab: TabKey = tabs.find((t) => t.key === params.get('tab'))?.key ?? 'subjects'
+  const tab = tabs.find((t) => t.key === params.get('tab')) ?? tabs[0]
 
   return (
     <>
-      <PageHeader title="Academic Data" subtitle="Maintain subjects, batches and degree programmes" />
+      <PageHeader title={tab.title} subtitle={tab.subtitle} />
 
       <div className="page-body coord-page">
         <nav className="coord-card acad-tabs" aria-label="Academic data">
@@ -30,8 +56,8 @@ export default function AcademicDataPage() {
             <button
               key={t.key}
               type="button"
-              className={`acad-tab${t.key === tab ? ' acad-tab-active' : ''}`}
-              aria-current={t.key === tab ? 'page' : undefined}
+              className={`acad-tab${t.key === tab.key ? ' acad-tab-active' : ''}`}
+              aria-current={t.key === tab.key ? 'page' : undefined}
               onClick={() => setParams({ tab: t.key })}
             >
               {t.label}
@@ -39,21 +65,15 @@ export default function AcademicDataPage() {
           ))}
         </nav>
 
-        {token && tab === 'subjects' && <SubjectsTab token={token} />}
-        {tab !== 'subjects' && (
-          <section className="coord-card">
-            <p className="coord-muted">This tab is being built.</p>
-          </section>
-        )}
+        {token && tab.key === 'subjects' && <SubjectsTab token={token} />}
+        {token && tab.key === 'batches' && <BatchesTab token={token} />}
+        {token && tab.key === 'programmes' && <ProgrammesTab token={token} />}
 
-        <section className="coord-card" aria-labelledby="related-title">
-          <h2 id="related-title" className="acad-related-title">
-            Related academic records
+        <section className="coord-card" aria-labelledby="note-title">
+          <h2 id="note-title" className="acad-related-title">
+            {tab.noteTitle}
           </h2>
-          <p className="coord-muted acad-related-text">
-            Batch records include degree programme, academic year and batch size. Degree programmes
-            organise the associated batches and subjects.
-          </p>
+          <p className="coord-muted acad-related-text">{tab.note}</p>
         </section>
       </div>
     </>

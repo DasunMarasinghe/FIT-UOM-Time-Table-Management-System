@@ -74,3 +74,91 @@ export const updateSubject = (token: string, id: string, request: SubjectRequest
 
 export const deleteSubject = (token: string, id: string) =>
   apiCall<void>(`/api/v1/subjects/${id}`, token, { method: 'DELETE' })
+
+// ---------- Degree programmes ----------
+
+export type ProgrammeStatus = 'ACTIVE' | 'INACTIVE'
+
+export interface Programme {
+  id: string
+  code: string
+  name: string
+  departmentId: string
+  departmentCode: string
+  status: ProgrammeStatus
+}
+
+export interface ProgrammeRequest {
+  code: string
+  name: string
+  departmentId: string
+  status: ProgrammeStatus
+}
+
+export async function listProgrammes(
+  token: string,
+  filters: { search?: string; departmentId?: string; status?: ProgrammeStatus | '' } = {},
+) {
+  const params: Record<string, string> = {}
+  if (filters.search?.trim()) params.search = filters.search.trim()
+  if (filters.departmentId) params.departmentId = filters.departmentId
+  if (filters.status) params.status = filters.status
+  return byCode(await all<Programme>(token, '/api/v1/programmes', params))
+}
+
+export const createProgramme = (token: string, request: ProgrammeRequest) =>
+  apiCall<Programme>('/api/v1/programmes', token, { method: 'POST', body: request })
+
+export const updateProgramme = (token: string, id: string, request: ProgrammeRequest) =>
+  apiCall<Programme>(`/api/v1/programmes/${id}`, token, { method: 'PUT', body: request })
+
+export const deleteProgramme = (token: string, id: string) =>
+  apiCall<void>(`/api/v1/programmes/${id}`, token, { method: 'DELETE' })
+
+// ---------- Batches ----------
+
+export interface Batch {
+  id: string
+  name: string
+  degreeProgrammeId: string
+  degreeProgrammeCode: string
+  intakeYear: number
+  size: number
+}
+
+export interface BatchRequest {
+  name: string
+  degreeProgrammeId: string
+  intakeYear: number
+  size: number
+}
+
+/** Newest intake first, then by name. */
+export async function listBatches(
+  token: string,
+  filters: { search?: string; degreeProgrammeId?: string } = {},
+) {
+  const params: Record<string, string> = {}
+  if (filters.search?.trim()) params.search = filters.search.trim()
+  if (filters.degreeProgrammeId) params.degreeProgrammeId = filters.degreeProgrammeId
+  const batches = await all<Batch>(token, '/api/v1/batches', params)
+  return batches.sort((a, b) => b.intakeYear - a.intakeYear || a.name.localeCompare(b.name))
+}
+
+export const createBatch = (token: string, request: BatchRequest) =>
+  apiCall<Batch>('/api/v1/batches', token, { method: 'POST', body: request })
+
+export const updateBatch = (token: string, id: string, request: BatchRequest) =>
+  apiCall<Batch>(`/api/v1/batches/${id}`, token, { method: 'PUT', body: request })
+
+export const deleteBatch = (token: string, id: string) =>
+  apiCall<void>(`/api/v1/batches/${id}`, token, { method: 'DELETE' })
+
+/**
+ * The batch's year of study in a semester: the semester's first calendar year minus the
+ * intake year (2026/2027 makes the 2024 intake "Year 2"), at least 1.
+ */
+export function yearOfStudy(intakeYear: number, academicYear: string) {
+  const start = Number(academicYear.slice(0, 4))
+  return Number.isFinite(start) ? Math.max(1, start - intakeYear) : null
+}
