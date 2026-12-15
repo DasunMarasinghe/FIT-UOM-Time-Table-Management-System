@@ -22,6 +22,7 @@ export const adminNavItems: NavItem[] = [
   { label: 'Academic Calendar', to: '/admin/calendar', icon: 'calendar' },
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
   { label: 'Reports', to: '/reports', icon: 'report' },
+  { label: 'Notifications', to: '/notifications', icon: 'bell' },
   { label: 'Audit Log', to: '/admin/audit-log', icon: 'request' },
 ]
 
@@ -37,6 +38,7 @@ export const coordinatorNavItems: NavItem[] = [
   { label: 'Workload Balance', to: '/coordinator/workload', icon: 'report' },
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
   { label: 'Reports', to: '/reports', icon: 'report' },
+  { label: 'Notifications', to: '/notifications', icon: 'bell' },
 ]
 
 /** Lecturers see their own classes and can look for free times. */
@@ -47,6 +49,7 @@ export const lecturerNavItems: NavItem[] = [
   { label: 'My Workload', to: '/lecturer/workload', icon: 'report' },
   { label: 'My Requests', to: '/lecturer/requests', icon: 'request' },
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
+  { label: 'Notifications', to: '/notifications', icon: 'bell' },
   { label: 'Calendar Export', to: '/account/calendar', icon: 'book' },
 ]
 
@@ -62,6 +65,7 @@ export const studentNavItems: NavItem[] = [
 const defaultNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: 'dashboard' },
   { label: 'Timetable', to: '/timetable', icon: 'calendar' },
+  { label: 'Notifications', to: '/notifications', icon: 'bell' },
 ]
 
 export function navItemsFor(user: User | null): NavItem[] {

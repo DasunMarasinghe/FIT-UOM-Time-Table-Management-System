@@ -9,6 +9,7 @@ import TimetablePage from '../pages/common/TimetablePage'
 import LoginPage from '../pages/auth/LoginPage'
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage'
+import NotificationsPage from '../pages/notifications/NotificationsPage'
 import PublicTimetablePage from '../pages/public/PublicTimetablePage'
 import ProfilePage from '../pages/account/ProfilePage'
 import CalendarExportPage from '../pages/account/CalendarExportPage'
@@ -52,6 +53,7 @@ export default function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/timetable" element={<TimetablePage />} />
           <Route path="/account" element={<ProfilePage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/account/calendar" element={<CalendarExportPage />} />
           <Route path="/admin/reports" element={<Navigate to="/reports" replace />} />
 
