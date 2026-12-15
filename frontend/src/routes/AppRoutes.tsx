@@ -20,6 +20,7 @@ import FreeSlotFinderPage from '../pages/planning/FreeSlotFinderPage'
 import ReportsPage from '../pages/reports/ReportsPage'
 import UtilisationReportPage from '../pages/reports/UtilisationReportPage'
 import UsersPage from '../pages/admin/UsersPage'
+import AcademicDataPage from '../pages/academic/AcademicDataPage'
 import AllocationPage from '../pages/coordinator/AllocationPage'
 import PlannerPage from '../pages/coordinator/PlannerPage'
 import SessionChangesPage from '../pages/coordinator/SessionChangesPage'
@@ -32,7 +33,6 @@ import StudentNotificationsPage from '../pages/student/StudentNotificationsPage'
 import StudentTimetablePage from '../pages/student/StudentTimetablePage'
 
 const adminPages = [
-  { path: 'academic-data', title: 'Academic Data' },
   { path: 'lecturers', title: 'Lecturers' },
   { path: 'halls', title: 'Halls & Buildings' },
   { path: 'calendar', title: 'Academic Calendar' },
@@ -81,6 +81,7 @@ export default function AppRoutes() {
 
           <Route path="/admin" element={<ProtectedRoute role={Roles.Admin} />}>
             <Route path="users" element={<UsersPage />} />
+            <Route path="academic-data" element={<AcademicDataPage />} />
             {adminPages.map((page) => (
               <Route
                 key={page.path}
