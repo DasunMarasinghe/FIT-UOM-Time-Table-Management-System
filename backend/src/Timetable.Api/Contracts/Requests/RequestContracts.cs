@@ -40,6 +40,7 @@ public record ClassRequestDto(
     ClassRequestType Type,
     ClassRequestStatus Status,
     string RequestedBy,
+    string RequestedById,
     Guid OfferingId,
     string SubjectCode,
     string SubjectName,
