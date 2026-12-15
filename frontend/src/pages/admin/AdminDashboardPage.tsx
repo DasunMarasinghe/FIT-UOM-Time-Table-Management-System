@@ -1,14 +1,32 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
-import {
-  dataNote,
-  recentActivity,
-  setupAreas,
-  statCards,
-} from './adminDashboardData'
+import { fetchAdminDashboard } from '../../services/meService'
+import type { AdminDashboard } from '../../services/meService'
+import { setupAreas, statCards } from './adminDashboardData'
 import './AdminDashboardPage.css'
 
 export default function AdminDashboardPage() {
+  const { token } = useAuth()
+  const [data, setData] = useState<AdminDashboard | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!token) return
+    let stopped = false
+    fetchAdminDashboard(token)
+      .then((found) => {
+        if (!stopped) setData(found)
+      })
+      .catch((e: Error) => {
+        if (!stopped) setError(e.message)
+      })
+    return () => {
+      stopped = true
+    }
+  }, [token])
+
   return (
     <>
       <PageHeader
@@ -17,10 +35,12 @@ export default function AdminDashboardPage() {
       />
 
       <div className="page-body admin-dashboard">
+        {error && <p role="alert">{error}</p>}
+
         <section aria-label="Summary" className="admin-stats">
-          {statCards.map((card) => (
+          {statCards(data).map((card) => (
             <article key={card.label} className="admin-card admin-stat">
-              <p className="admin-stat-value">{card.value}</p>
+              <p className="admin-stat-value">{card.value ?? '…'}</p>
               <p className="admin-stat-label">{card.label}</p>
             </article>
           ))}
@@ -44,7 +64,7 @@ export default function AdminDashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {setupAreas.map((row) => (
+                {setupAreas(data).map((row) => (
                   <tr key={row.area}>
                     <td>{row.area}</td>
                     <td>{row.status}</td>
@@ -67,10 +87,14 @@ export default function AdminDashboardPage() {
           <h2 id="admin-activity-title" className="admin-card-title-small">
             Recent administrative activity
           </h2>
-          <p>{recentActivity}</p>
+          <p>Administrative changes are not recorded yet. They will appear here with the audit log.</p>
         </section>
 
-        <p className="admin-data-note">{dataNote}</p>
+        {data && (
+          <p className="admin-data-note">
+            {data.activeSemester ? data.activeSemester.name : 'No active semester'}
+          </p>
+        )}
       </div>
     </>
   )
