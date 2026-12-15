@@ -23,6 +23,7 @@ import UsersPage from '../pages/admin/UsersPage'
 import AcademicDataPage from '../pages/academic/AcademicDataPage'
 import LecturersPage from '../pages/academic/LecturersPage'
 import CalendarPage from '../pages/academic/CalendarPage'
+import RolloverPage from '../pages/academic/RolloverPage'
 import AllocationPage from '../pages/coordinator/AllocationPage'
 import PlannerPage from '../pages/coordinator/PlannerPage'
 import SessionChangesPage from '../pages/coordinator/SessionChangesPage'
@@ -103,6 +104,7 @@ export default function AppRoutes() {
             <Route path="changes" element={<SessionChangesPage />} />
             <Route path="allocations" element={<AllocationPage />} />
             <Route path="workload" element={<WorkloadBalancePage />} />
+            <Route path="rollover" element={<RolloverPage />} />
             <Route path="requests" element={<ClassRequestsPage />} />
           </Route>
 

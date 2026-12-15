@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
 import {
@@ -131,13 +132,18 @@ export default function CalendarPage() {
             <h2 id="semesters-title" className="coord-card-title">
               Semesters and week patterns
             </h2>
-            <button
-              type="button"
-              className="coord-button-primary acad-add-button"
-              onClick={() => setDialog({ kind: 'semester' })}
-            >
-              + Add Semester
-            </button>
+            <div className="acad-head-actions">
+              <Link className="coord-link" to="/coordinator/rollover">
+                Semester rollover →
+              </Link>
+              <button
+                type="button"
+                className="coord-button-primary acad-add-button"
+                onClick={() => setDialog({ kind: 'semester' })}
+              >
+                + Add Semester
+              </button>
+            </div>
           </div>
 
           {!data && !error && <p role="status">Loading semesters…</p>}
