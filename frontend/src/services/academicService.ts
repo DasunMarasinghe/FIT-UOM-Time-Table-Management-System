@@ -210,3 +210,105 @@ export const deleteLecturer = (token: string, id: string) =>
 /** "Dr. Nimal Perera" */
 export const lecturerDisplayName = (l: Pick<Lecturer, 'title' | 'fullName'>) =>
   `${l.title} ${l.fullName}`.trim()
+
+// ---------- Semesters ----------
+
+export type SemesterStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED'
+export type WeekPattern = 'WEEKLY' | 'ODD_EVEN'
+
+export interface Semester {
+  id: string
+  academicYear: string
+  number: number
+  /** ISO dates, e.g. "2026-10-19". */
+  startDate: string
+  endDate: string
+  weekPattern: WeekPattern
+  status: SemesterStatus
+}
+
+export interface SemesterRequest {
+  academicYear: string
+  number: number
+  startDate: string
+  endDate: string
+  weekPattern: WeekPattern
+  status: SemesterStatus
+}
+
+/** Newest first. */
+export async function listAcademicSemesters(token: string) {
+  const semesters = await all<Semester>(token, '/api/v1/semesters')
+  return semesters.sort((a, b) => b.startDate.localeCompare(a.startDate))
+}
+
+export const createSemester = (token: string, request: SemesterRequest) =>
+  apiCall<Semester>('/api/v1/semesters', token, { method: 'POST', body: request })
+
+/**
+ * Status only moves forward (DRAFT -> ACTIVE -> CLOSED). The API refuses with a 409 when
+ * another semester is active, the semester is closed, its dates change while it has classes,
+ * or it has unresolved clashes on activation; the message explains which.
+ */
+export const updateSemester = (token: string, id: string, request: SemesterRequest) =>
+  apiCall<Semester>(`/api/v1/semesters/${id}`, token, { method: 'PUT', body: request })
+
+export const deleteSemester = (token: string, id: string) =>
+  apiCall<void>(`/api/v1/semesters/${id}`, token, { method: 'DELETE' })
+
+export interface TeachingWeek {
+  number: number
+  startsOn: string
+  endsOn: string
+  parity: 'ODD' | 'EVEN'
+  teachingDays: string[]
+}
+
+/** Numbered teaching weeks, leaving out exam and study weeks. */
+export const listTeachingWeeks = (token: string, semesterId: string) =>
+  apiCall<TeachingWeek[]>(`/api/v1/semesters/${semesterId}/teaching-weeks`, token)
+
+export const semesterName = (s: Pick<Semester, 'academicYear' | 'number'>) =>
+  `${s.academicYear} · Semester ${s.number}`
+
+// ---------- Calendar events (non-teaching dates) ----------
+
+export type CalendarEventType = 'HOLIDAY' | 'EXAM_WEEK' | 'STUDY_WEEK'
+
+export interface CalendarEvent {
+  id: string
+  semesterId: string
+  startsOn: string
+  endsOn: string
+  type: CalendarEventType
+  name: string
+}
+
+export interface CalendarEventRequest {
+  semesterId: string
+  startsOn: string
+  endsOn: string
+  type: CalendarEventType
+  name: string
+}
+
+/** Earliest first. */
+export async function listCalendarEvents(token: string, semesterId: string) {
+  const events = await all<CalendarEvent>(token, '/api/v1/calendar-events', { semesterId })
+  return events.sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+}
+
+export const createCalendarEvent = (token: string, request: CalendarEventRequest) =>
+  apiCall<CalendarEvent>('/api/v1/calendar-events', token, { method: 'POST', body: request })
+
+export const updateCalendarEvent = (token: string, id: string, request: CalendarEventRequest) =>
+  apiCall<CalendarEvent>(`/api/v1/calendar-events/${id}`, token, { method: 'PUT', body: request })
+
+export const deleteCalendarEvent = (token: string, id: string) =>
+  apiCall<void>(`/api/v1/calendar-events/${id}`, token, { method: 'DELETE' })
+
+/** "2026-10-19" -> "19 Oct 2026" */
+export function formatDate(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+}

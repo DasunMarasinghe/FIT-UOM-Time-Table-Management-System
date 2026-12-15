@@ -22,6 +22,7 @@ import UtilisationReportPage from '../pages/reports/UtilisationReportPage'
 import UsersPage from '../pages/admin/UsersPage'
 import AcademicDataPage from '../pages/academic/AcademicDataPage'
 import LecturersPage from '../pages/academic/LecturersPage'
+import CalendarPage from '../pages/academic/CalendarPage'
 import AllocationPage from '../pages/coordinator/AllocationPage'
 import PlannerPage from '../pages/coordinator/PlannerPage'
 import SessionChangesPage from '../pages/coordinator/SessionChangesPage'
@@ -35,7 +36,6 @@ import StudentTimetablePage from '../pages/student/StudentTimetablePage'
 
 const adminPages = [
   { path: 'halls', title: 'Halls & Buildings' },
-  { path: 'calendar', title: 'Academic Calendar' },
   { path: 'audit-log', title: 'Audit Log' },
 ]
 
@@ -83,6 +83,7 @@ export default function AppRoutes() {
             <Route path="users" element={<UsersPage />} />
             <Route path="academic-data" element={<AcademicDataPage />} />
             <Route path="lecturers" element={<LecturersPage />} />
+            <Route path="calendar" element={<CalendarPage />} />
             {adminPages.map((page) => (
               <Route
                 key={page.path}
