@@ -94,3 +94,30 @@
     grid-template-columns: 1fr;
   }
 }
+
+.acad-add-button-wide {
+  min-width: 204px;
+}
+
+/* Programme status pill (Figma 35 "Active badge"). */
+.acad-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 86px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.acad-status-active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.acad-status-inactive {
+  background: #f1f5f9;
+  color: #475569;
+}
