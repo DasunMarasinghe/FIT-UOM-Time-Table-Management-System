@@ -312,3 +312,69 @@ export function formatDate(iso: string) {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 }
+
+// ---------- Semester rollover (screen 10) ----------
+
+/** How many records a list has, without loading them (one item per page). */
+async function count(token: string, path: string, params: Record<string, string> = {}) {
+  const query = new URLSearchParams({ ...params, page: '1', pageSize: '1' })
+  const result = await apiCall<Paged<unknown>>(`${path}?${query}`, token)
+  return result.total
+}
+
+export interface RolloverPreview {
+  offerings: number
+  allocations: number
+  sessions: number
+  halls: number
+  /** Offerings already in the target: the rollover needs an empty target. */
+  targetOfferings: number
+}
+
+/** What a rollover from source to target would copy. The API has no dry run, so this counts. */
+export async function previewRollover(token: string, sourceId: string, targetId: string): Promise<RolloverPreview> {
+  const [offerings, allocations, sessions, halls, targetOfferings] = await Promise.all([
+    count(token, '/api/v1/offerings', { semesterId: sourceId }),
+    count(token, '/api/v1/allocations', { semesterId: sourceId }),
+    count(token, '/api/v1/sessions', { semesterId: sourceId }),
+    count(token, '/api/v1/halls'),
+    count(token, '/api/v1/offerings', { semesterId: targetId }),
+  ])
+  return { offerings, allocations, sessions, halls, targetOfferings }
+}
+
+export interface RolloverSkip {
+  kind: string
+  item: string
+  reason: string
+}
+
+export interface RolloverClash {
+  sessionId: string
+  item: string
+  problems: string[]
+}
+
+export interface RolloverReport {
+  sourceSemesterId: string
+  targetSemesterId: string
+  /** Years each batch moves on, e.g. 1 for 2026/2027 -> 2027/2028. */
+  yearShift: number
+  offeringsCopied: number
+  allocationsCopied: number
+  sessionsCopied: number
+  classesCreated: number
+  skipped: RolloverSkip[]
+  /** Copied sessions saved without classes because they clash; fix them in Clash Resolution. */
+  clashes: RolloverClash[]
+}
+
+/**
+ * Copies the source semester's offerings, allocations and weekly sessions into an empty DRAFT
+ * target. 409 TARGET_NOT_DRAFT / TARGET_NOT_EMPTY / INVALID_ROLLOVER explain a refusal.
+ */
+export const runRollover = (token: string, sourceId: string, targetId: string) =>
+  apiCall<RolloverReport>(`/api/v1/semesters/${sourceId}/rollover`, token, {
+    method: 'POST',
+    body: { targetSemesterId: targetId },
+  })
