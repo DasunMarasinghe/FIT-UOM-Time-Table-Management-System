@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   jsonResponse,
   makeSession,
@@ -314,5 +314,25 @@ describe('Notifications', () => {
     expect(await screen.findByText('IN2101 moved')).toBeInTheDocument()
     expect(screen.getByText('Welcome')).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByText('New')).toHaveLength(1))
+  })
+
+  it('marks a notice as read', async () => {
+    setup({
+      notices: [
+        {
+          id: 'n1', type: 'TIMETABLE_CHANGE', title: 'IN2101 moved', body: 'Moved to Hall 2.',
+          link: null, createdAt: '2026-12-01T04:00:00Z', readAt: null,
+        },
+      ],
+    })
+    // The server answers the "read" call with no content.
+    const answer = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'POST' ? Promise.resolve(new Response(null, { status: 204 })) : answer(input, init),
+    )
+    renderApp('/student/notifications')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark IN2101 moved as read' }))
+    await waitFor(() => expect(screen.queryByText('New')).not.toBeInTheDocument())
   })
 })
