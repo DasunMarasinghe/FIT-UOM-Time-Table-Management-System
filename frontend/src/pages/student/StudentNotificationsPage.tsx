@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
-import { fetchNotices } from '../../services/studentService'
+import { fetchNotices, markAllNoticesRead, markNoticeRead } from '../../services/studentService'
 import type { Notice } from '../../services/studentService'
 import './StudentPages.css'
 
@@ -31,6 +31,24 @@ export default function StudentNotificationsPage() {
     }
   }, [token])
 
+  const [markError, setMarkError] = useState<string | null>(null)
+
+  /** Saves on the server first, then shows the chosen notices as read. */
+  async function mark(save: () => Promise<void>, matches: (id: string) => boolean) {
+    setMarkError(null)
+    try {
+      await save()
+      const now = new Date().toISOString()
+      setState((s) =>
+        s.status === 'ready'
+          ? { status: 'ready', notices: s.notices.map((n) => (matches(n.id) && !n.readAt ? { ...n, readAt: now } : n)) }
+          : s,
+      )
+    } catch (e) {
+      setMarkError((e as Error).message)
+    }
+  }
+
   return (
     <>
       <PageHeader title="Notifications" subtitle="Timetable changes and notices for you" />
@@ -44,11 +62,27 @@ export default function StudentNotificationsPage() {
           </p>
         )}
 
+        {markError && (
+          <p role="alert" className="student-error">
+            {markError}
+          </p>
+        )}
+
         {state.status === 'ready' && (
           <section className="student-card student-section" aria-label="Notifications">
             {state.notices.length === 0 ? (
               <p className="student-empty">You have no notifications.</p>
             ) : (
+              <>
+              {state.notices.some((n) => !n.readAt) && (
+                <button
+                  type="button"
+                  className="student-link"
+                  onClick={() => void mark(() => markAllNoticesRead(token!), () => true)}
+                >
+                  Mark all as read
+                </button>
+              )}
               <ul className="student-notices">
                 {state.notices.map((notice) => (
                   <li key={notice.id} className={notice.readAt ? undefined : 'student-notice-unread'}>
@@ -64,9 +98,20 @@ export default function StudentNotificationsPage() {
                         timeStyle: 'short',
                       })}
                     </p>
+                    {!notice.readAt && (
+                      <button
+                        type="button"
+                        className="student-link"
+                        aria-label={`Mark ${notice.title} as read`}
+                        onClick={() => void mark(() => markNoticeRead(token!, notice.id), (id) => id === notice.id)}
+                      >
+                        Mark as read
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
+              </>
             )}
           </section>
         )}

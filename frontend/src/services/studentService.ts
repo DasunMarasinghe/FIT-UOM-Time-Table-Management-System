@@ -100,3 +100,18 @@ export async function fetchNotices(token: string) {
   )
   return items
 }
+
+async function post(url: string, token: string) {
+  const response = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {
+    throw new ApiError(0, 'Could not reach the server. Check your connection and try again.')
+  })
+  if (!response.ok) throw new ApiError(response.status, 'Could not mark it as read. Please try again.')
+}
+
+export function markNoticeRead(token: string, id: string) {
+  return post(`/api/v1/notifications/${id}/read`, token)
+}
+
+export function markAllNoticesRead(token: string) {
+  return post('/api/v1/notifications/read-all', token)
+}
