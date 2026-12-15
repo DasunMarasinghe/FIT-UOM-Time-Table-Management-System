@@ -162,3 +162,51 @@ export function yearOfStudy(intakeYear: number, academicYear: string) {
   const start = Number(academicYear.slice(0, 4))
   return Number.isFinite(start) ? Math.max(1, start - intakeYear) : null
 }
+
+// ---------- Lecturers ----------
+
+export interface Lecturer {
+  id: string
+  fullName: string
+  email: string | null
+  /** The sign-in account linked to this lecturer, if any. */
+  userId: string | null
+  departmentId: string
+  departmentCode: string
+  title: string
+  maxWeeklyHours: number
+}
+
+export interface LecturerRequest {
+  fullName: string
+  email: string | null
+  userId: string | null
+  departmentId: string
+  title: string
+  maxWeeklyHours: number
+}
+
+/** Sorted by name. Search matches the name or email. */
+export async function listLecturers(
+  token: string,
+  filters: { search?: string; departmentId?: string } = {},
+) {
+  const params: Record<string, string> = {}
+  if (filters.search?.trim()) params.search = filters.search.trim()
+  if (filters.departmentId) params.departmentId = filters.departmentId
+  const lecturers = await all<Lecturer>(token, '/api/v1/lecturers', params)
+  return lecturers.sort((a, b) => a.fullName.localeCompare(b.fullName))
+}
+
+export const createLecturer = (token: string, request: LecturerRequest) =>
+  apiCall<Lecturer>('/api/v1/lecturers', token, { method: 'POST', body: request })
+
+export const updateLecturer = (token: string, id: string, request: LecturerRequest) =>
+  apiCall<Lecturer>(`/api/v1/lecturers/${id}`, token, { method: 'PUT', body: request })
+
+export const deleteLecturer = (token: string, id: string) =>
+  apiCall<void>(`/api/v1/lecturers/${id}`, token, { method: 'DELETE' })
+
+/** "Dr. Nimal Perera" */
+export const lecturerDisplayName = (l: Pick<Lecturer, 'title' | 'fullName'>) =>
+  `${l.title} ${l.fullName}`.trim()
