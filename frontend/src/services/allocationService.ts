@@ -12,7 +12,7 @@ interface Paged<T> {
 }
 
 /** Every page of a list endpoint (100 a page). */
-async function allPages<T>(token: string, path: string, params: Record<string, string> = {}) {
+export async function allPages<T>(token: string, path: string, params: Record<string, string> = {}) {
   const items: T[] = []
   for (let page = 1; ; page++) {
     const query = new URLSearchParams({ ...params, page: String(page), pageSize: '100' })

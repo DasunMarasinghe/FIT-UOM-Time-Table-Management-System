@@ -17,6 +17,7 @@ import LecturerTimetablePage from '../pages/lecturer/LecturerTimetablePage'
 import MyAvailabilityPage from '../pages/lecturer/MyAvailabilityPage'
 import MyWorkloadPage from '../pages/lecturer/MyWorkloadPage'
 import FreeSlotFinderPage from '../pages/planning/FreeSlotFinderPage'
+import HallsPage from '../pages/halls/HallsPage'
 import ReportsPage from '../pages/reports/ReportsPage'
 import UtilisationReportPage from '../pages/reports/UtilisationReportPage'
 import UsersPage from '../pages/admin/UsersPage'
@@ -34,7 +35,6 @@ import StudentTimetablePage from '../pages/student/StudentTimetablePage'
 const adminPages = [
   { path: 'academic-data', title: 'Academic Data' },
   { path: 'lecturers', title: 'Lecturers' },
-  { path: 'halls', title: 'Halls & Buildings' },
   { path: 'calendar', title: 'Academic Calendar' },
   { path: 'audit-log', title: 'Audit Log' },
 ]
@@ -81,6 +81,8 @@ export default function AppRoutes() {
 
           <Route path="/admin" element={<ProtectedRoute role={Roles.Admin} />}>
             <Route path="users" element={<UsersPage />} />
+            {/* Halls & Buildings moved to /halls so the hall manager can open it too. */}
+            <Route path="halls" element={<Navigate to="/halls" replace />} />
             {adminPages.map((page) => (
               <Route
                 key={page.path}
@@ -88,6 +90,15 @@ export default function AppRoutes() {
                 element={<ComingSoonPage title={page.title} />}
               />
             ))}
+          </Route>
+
+          <Route path="/halls" element={<ProtectedRoute anyOf={[Roles.Admin, Roles.HallManager]} />}>
+            <Route index element={<HallsPage />} />
+          </Route>
+
+          <Route path="/hall" element={<ProtectedRoute anyOf={[Roles.Admin, Roles.HallManager]} />}>
+            <Route path="timetable" element={<ComingSoonPage title="Hall Timetable" />} />
+            <Route path="maintenance" element={<ComingSoonPage title="Hall Maintenance" />} />
           </Route>
 
           <Route

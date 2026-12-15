@@ -5,6 +5,7 @@ import { apiCall } from './apiClient'
 export interface HallState {
   hallId: string
   name: string
+  buildingId: string
   buildingName: string
   capacity: number
   hallType: 'LECTURE_HALL' | 'COMPUTER_LAB'

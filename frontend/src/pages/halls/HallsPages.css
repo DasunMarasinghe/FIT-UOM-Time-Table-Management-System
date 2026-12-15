@@ -1,0 +1,81 @@
+/* Halls & Buildings (Figma 15). The cards, tables, badges and dialogs come from
+   CoordinatorPages.css; this file only adds what that file does not have. */
+
+.coord-stat-value.halls-stat-ok {
+  color: #15803d;
+}
+
+.halls-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.halls-filters .coord-field select {
+  width: 100%;
+  min-width: 0;
+}
+
+/* A column heading that sorts the table when clicked. */
+.halls-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.halls-sort:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.halls-suitability-text {
+  margin-top: 8px !important;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* The equipment tick boxes of the Manage hall dialog. */
+.halls-equipment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+
+.halls-equipment legend {
+  padding: 0;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.halls-equipment-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+
+.halls-equipment-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #334155;
+  font-size: 14px;
+}
+
+@media (max-width: 720px) {
+  .halls-filters {
+    grid-template-columns: 1fr;
+  }
+}

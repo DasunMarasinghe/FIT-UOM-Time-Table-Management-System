@@ -18,7 +18,7 @@ export const adminNavItems: NavItem[] = [
   { label: 'Workload Balance', to: '/coordinator/workload', icon: 'report' },
   { label: 'Academic Data', to: '/admin/academic-data', icon: 'book' },
   { label: 'Lecturers', to: '/admin/lecturers', icon: 'users' },
-  { label: 'Halls & Buildings', to: '/admin/halls', icon: 'hall' },
+  { label: 'Halls & Buildings', to: '/halls', icon: 'hall' },
   { label: 'Academic Calendar', to: '/admin/calendar', icon: 'calendar' },
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
   { label: 'Reports', to: '/reports', icon: 'report' },
@@ -39,6 +39,14 @@ export const coordinatorNavItems: NavItem[] = [
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
   { label: 'Reports', to: '/reports', icon: 'report' },
   { label: 'Notifications', to: '/notifications', icon: 'bell' },
+]
+
+/** The hall manager looks after halls, their timetables and closures. */
+export const hallManagerNavItems: NavItem[] = [
+  { label: 'Hall Dashboard', to: '/dashboard', icon: 'dashboard' },
+  { label: 'Halls & Buildings', to: '/halls', icon: 'hall' },
+  { label: 'Hall Timetable', to: '/hall/timetable', icon: 'hall' },
+  { label: 'Maintenance', to: '/hall/maintenance', icon: 'hall' },
 ]
 
 /** Lecturers see their own classes and can look for free times. */
@@ -71,6 +79,7 @@ const defaultNavItems: NavItem[] = [
 export function navItemsFor(user: User | null): NavItem[] {
   if (hasRole(user, Roles.Admin)) return adminNavItems
   if (hasRole(user, Roles.Coordinator)) return coordinatorNavItems
+  if (hasRole(user, Roles.HallManager)) return hallManagerNavItems
   if (hasRole(user, Roles.StudentRep)) {
     const requests: NavItem = { label: 'Revision Requests', to: '/student/requests', icon: 'request' }
     return [...studentNavItems.slice(0, 2), requests, ...studentNavItems.slice(2)]
