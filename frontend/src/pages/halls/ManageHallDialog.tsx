@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
 import { ApiError } from '../../services/apiClient'
 import type { HallState } from '../../services/hallDashboardService'
 import {
@@ -211,6 +212,11 @@ export default function ManageHallDialog({ token, buildings, hall, onDone, onClo
           <button type="submit" className="coord-button-primary" disabled={busy}>
             Save hall
           </button>
+          {hall && (
+            <Link className="coord-button coord-dialog-link" to={`/halls/${hall.hallId}`}>
+              Equipment and availability
+            </Link>
+          )}
           <button type="button" className="coord-button" onClick={onClose}>
             Cancel
           </button>

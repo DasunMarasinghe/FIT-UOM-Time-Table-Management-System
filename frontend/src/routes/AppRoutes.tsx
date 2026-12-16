@@ -18,6 +18,9 @@ import MyAvailabilityPage from '../pages/lecturer/MyAvailabilityPage'
 import MyWorkloadPage from '../pages/lecturer/MyWorkloadPage'
 import FreeSlotFinderPage from '../pages/planning/FreeSlotFinderPage'
 import HallsPage from '../pages/halls/HallsPage'
+import HallDetailsPage from '../pages/halls/HallDetailsPage'
+import MaintenancePage from '../pages/halls/MaintenancePage'
+import HallTimetablePage from '../pages/hallManager/HallTimetablePage'
 import ReportsPage from '../pages/reports/ReportsPage'
 import UtilisationReportPage from '../pages/reports/UtilisationReportPage'
 import UsersPage from '../pages/admin/UsersPage'
@@ -98,11 +101,12 @@ export default function AppRoutes() {
 
           <Route path="/halls" element={<ProtectedRoute anyOf={[Roles.Admin, Roles.HallManager]} />}>
             <Route index element={<HallsPage />} />
+            <Route path=":hallId" element={<HallDetailsPage />} />
           </Route>
 
           <Route path="/hall" element={<ProtectedRoute anyOf={[Roles.Admin, Roles.HallManager]} />}>
-            <Route path="timetable" element={<ComingSoonPage title="Hall Timetable" />} />
-            <Route path="maintenance" element={<ComingSoonPage title="Hall Maintenance" />} />
+            <Route path="timetable" element={<HallTimetablePage />} />
+            <Route path="maintenance" element={<MaintenancePage />} />
           </Route>
 
           <Route

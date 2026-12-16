@@ -1,6 +1,7 @@
-// API calls for the halls screens (15 Halls & Buildings, and later 36, 24 and 23).
+// API calls for the halls screens: 15 Halls & Buildings, 36 Hall Details and 24 Hall Maintenance.
 // Backend: BuildingsController, HallsController, EquipmentController, MaintenanceController (Member 4).
 import { allPages } from './allocationService'
+import type { Day } from './allocationService'
 import { apiCall } from './apiClient'
 
 export type HallType = 'LECTURE_HALL' | 'COMPUTER_LAB'
@@ -46,10 +47,61 @@ export interface HallEquipment {
   condition: EquipmentCondition
 }
 
+/** A weekly window when a hall is open (or closed), in Sri Lanka time. No dates means always. */
+export interface HallAvailability {
+  id: string
+  hallId: string
+  dayOfWeek: Day
+  startTime: string
+  endTime: string
+  available: boolean
+  effectiveFrom: string | null
+  effectiveTo: string | null
+}
+
+export interface HallAvailabilityRequest {
+  dayOfWeek: Day
+  startTime: string
+  endTime: string
+  available: boolean
+  effectiveFrom: string | null
+  effectiveTo: string | null
+}
+
+export interface HallEquipmentRequest {
+  equipmentId: string
+  quantity: number
+  condition: EquipmentCondition
+}
+
+/** A class in a hall that is closing. */
+export interface AffectedClass {
+  occurrenceId: string
+  date: string
+  startTime: string
+  endTime: string
+  subjectCode: string
+  batchName: string
+  groupNumber: number | null
+  lecturerName: string
+  sessionType: 'LECTURE' | 'LAB' | 'TUTORIAL'
+  isOnline: boolean
+}
+
 export interface Maintenance {
   id: string
   hallId: string
   hallName: string
+  startsAt: string
+  endsAt: string
+  reason: string
+  recordedByName?: string | null
+  /** Only when one record is asked for: upcoming classes in the hall during the closure. */
+  affectedClasses?: AffectedClass[]
+}
+
+export interface MaintenanceRequest {
+  hallId: string
   startsAt: string
   endsAt: string
   reason: string
@@ -87,11 +139,71 @@ export function removeHallEquipment(token: string, hallId: string, id: string) {
   return apiCall<void>(`/api/v1/halls/${hallId}/equipment/${id}`, token, { method: 'DELETE' })
 }
 
-/** Maintenance of a hall that has not ended yet, soonest first. */
-export async function listUpcomingMaintenance(token: string, hallId: string) {
-  const items = await allPages<Maintenance>(token, '/api/v1/maintenance', {
-    hallId,
-    from: new Date().toISOString(),
+export function getHall(token: string, id: string) {
+  return apiCall<Hall>(`/api/v1/halls/${id}`, token)
+}
+
+/** Adds or changes a hall's equipment with a quantity and condition. */
+export function addHallEquipmentRecord(token: string, hallId: string, request: HallEquipmentRequest) {
+  return apiCall<HallEquipment>(`/api/v1/halls/${hallId}/equipment`, token, { method: 'POST', body: request })
+}
+
+export function updateHallEquipment(token: string, hallId: string, id: string, request: HallEquipmentRequest) {
+  return apiCall<HallEquipment>(`/api/v1/halls/${hallId}/equipment/${id}`, token, {
+    method: 'PUT',
+    body: request,
   })
+}
+
+export function listHallAvailability(token: string, hallId: string) {
+  return apiCall<HallAvailability[]>(`/api/v1/halls/${hallId}/availability`, token)
+}
+
+export function addHallAvailability(token: string, hallId: string, request: HallAvailabilityRequest) {
+  return apiCall<HallAvailability>(`/api/v1/halls/${hallId}/availability`, token, {
+    method: 'POST',
+    body: request,
+  })
+}
+
+export function updateHallAvailability(
+  token: string,
+  hallId: string,
+  id: string,
+  request: HallAvailabilityRequest,
+) {
+  return apiCall<HallAvailability>(`/api/v1/halls/${hallId}/availability/${id}`, token, {
+    method: 'PUT',
+    body: request,
+  })
+}
+
+export function removeHallAvailability(token: string, hallId: string, id: string) {
+  return apiCall<void>(`/api/v1/halls/${hallId}/availability/${id}`, token, { method: 'DELETE' })
+}
+
+/** Maintenance that ends after `from` (an ISO time), soonest first; all halls unless one is given. */
+export async function listMaintenance(token: string, filter: { hallId?: string; from?: string } = {}) {
+  const params = Object.fromEntries(Object.entries(filter).filter(([, v]) => v)) as Record<string, string>
+  const items = await allPages<Maintenance>(token, '/api/v1/maintenance', params)
   return items.sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+}
+
+/** Maintenance of a hall that has not ended yet. */
+export function listUpcomingMaintenance(token: string, hallId: string) {
+  return listMaintenance(token, { hallId, from: new Date().toISOString() })
+}
+
+/** One record, with the upcoming classes it affects. */
+export function getMaintenance(token: string, id: string) {
+  return apiCall<Maintenance>(`/api/v1/maintenance/${id}`, token)
+}
+
+/** Records a closure. The answer lists the upcoming classes it affects. */
+export function createMaintenance(token: string, request: MaintenanceRequest) {
+  return apiCall<Maintenance>('/api/v1/maintenance', token, { method: 'POST', body: request })
+}
+
+export function deleteMaintenance(token: string, id: string) {
+  return apiCall<void>(`/api/v1/maintenance/${id}`, token, { method: 'DELETE' })
 }

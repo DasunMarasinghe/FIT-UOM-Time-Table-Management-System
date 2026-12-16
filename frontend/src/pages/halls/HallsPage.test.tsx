@@ -131,6 +131,7 @@ describe('Halls & Buildings', () => {
     const dialog = screen.getByRole('dialog', { name: 'Manage hall' })
     expect(within(dialog).getByLabelText('Hall')).toHaveValue('Hall 01')
     expect(within(dialog).getByLabelText('Capacity')).toHaveValue(150)
+    expect(within(dialog).getByRole('link', { name: 'Equipment and availability' })).toHaveAttribute('href', '/halls/h1')
 
     const projector = await within(dialog).findByRole('checkbox', { name: 'Projector' })
     await waitForChecked(projector)

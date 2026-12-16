@@ -17,6 +17,42 @@
   min-width: 0;
 }
 
+.halls-filters.halls-filters-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A maintenance record that has finished. */
+.coord-badge.halls-badge-done {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+/* Hall Details: the hall's facts in a row, and Edit / Remove links side by side. */
+.halls-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.halls-facts dt {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.halls-facts dd {
+  margin: 4px 0 0;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.halls-row-actions {
+  display: flex;
+  gap: 14px;
+}
+
 /* A column heading that sorts the table when clicked. */
 .halls-sort {
   display: inline-flex;
@@ -75,7 +111,9 @@
 }
 
 @media (max-width: 720px) {
-  .halls-filters {
+  .halls-filters,
+  .halls-filters.halls-filters-2,
+  .halls-facts {
     grid-template-columns: 1fr;
   }
 }

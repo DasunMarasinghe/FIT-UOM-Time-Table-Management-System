@@ -270,6 +270,18 @@ a.coord-button-primary {
   font-weight: 500;
 }
 
+/* A filter box that holds a drop-down (the hall filter of screen 23). */
+.filter-box-select {
+  width: 100%;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  cursor: pointer;
+}
+
 .filter-box-week {
   flex-direction: row;
   align-items: center;
