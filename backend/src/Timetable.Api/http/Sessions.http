@@ -14,7 +14,7 @@
 @drWijesinghe = 23292500-4801-b57a-1dc3-b0b989d69661
 @batchIT2024 = b626d75c-7914-ccd0-6e55-93513bb03a0c
 @semester = 2b3768d7-2cab-4840-0c7c-f765d40bcc0e
-# Seeded halls (Member 4): Lecture Hall 01, 02, 03.
+# Seeded halls (Member 4): 1LH01A, 1LH02A and 2LH01A (keys hall:L1, hall:L2, hall:L3), from the faculty room list.
 @hallL1 = f0796dec-1f52-09d4-0916-c3598fa5555e
 @hallL2 = 3d1af358-0e3f-4091-e135-9e2106c88dcc
 @hallL3 = 97f8d277-2155-9378-f34f-3fe16c1cc8e7
@@ -69,7 +69,7 @@ Content-Type: application/json
 
 @sessionId = {{created.response.body.$.id}}
 
-### 3. Same hall, overlapping time -> 409 HALL_CLASH, naming Lecture Hall 03 and every clashing date
+### 3. Same hall, overlapping time -> 409 HALL_CLASH, naming 2LH01A and every clashing date
 POST {{host}}/api/v1/sessions
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -158,7 +158,7 @@ Authorization: Bearer {{token}}
 GET {{host}}/api/v1/occurrences?from=2026-12-01&to=2026-12-31&batchId={{batchIT2024}}
 Authorization: Bearer {{token}}
 
-### 10. Move the session to the afternoon in Lecture Hall 01: future classes follow
+### 10. Move the session to the afternoon in 1LH01A: future classes follow
 PUT {{host}}/api/v1/sessions/{{sessionId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -191,7 +191,7 @@ DELETE {{host}}/api/v1/sessions/{{sessionId}}
 Authorization: Bearer {{token}}
 
 ### 15. Every problem in this semester's timetable (blocking first). Try adding a maintenance
-###     period for Lecture Hall 01 in Halls.http first, so there is something to see.
+###     period for 1LH01A in Halls.http first, so there is something to see.
 # @name problems
 GET {{host}}/api/v1/clashes?semesterId={{semester}}
 Authorization: Bearer {{token}}

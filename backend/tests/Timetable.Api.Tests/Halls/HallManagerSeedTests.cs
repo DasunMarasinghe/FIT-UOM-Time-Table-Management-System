@@ -39,7 +39,7 @@ public class HallManagerSeedTests(HallManagerSeedFactory factory) : IClassFixtur
         var client = await factory.ClientAsync(HallManagerSeedFactory.Email, HallManagerSeedFactory.Password);
 
         var dashboard = await client.GetFromJsonAsync<JsonElement>("/api/v1/dashboard/hall");
-        Assert.Equal(8, dashboard.GetProperty("managedHalls").GetInt32());
+        Assert.Equal(HallsSeeder.FacultyHalls.Count, dashboard.GetProperty("managedHalls").GetInt32());
 
         var changed = await client.PutAsJsonAsync($"/api/v1/halls/{LectureHall01}", new
         {
