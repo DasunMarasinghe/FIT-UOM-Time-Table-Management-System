@@ -139,6 +139,45 @@ export function removeHallEquipment(token: string, hallId: string, id: string) {
   return apiCall<void>(`/api/v1/halls/${hallId}/equipment/${id}`, token, { method: 'DELETE' })
 }
 
+/** A hall that is free for a class, from best fit to worst. */
+export interface HallSuggestion {
+  hallId: string
+  hallName: string
+  buildingId: string
+  buildingName: string
+  hallType: HallType
+  capacity: number
+  spareSeats: number
+  sameBuildingAsPreviousClass: boolean
+  bookingsThatDay: number
+}
+
+/**
+ * Halls free at a class's own time, smallest suitable hall first. Pass the class being moved
+ * as `excludeOccurrenceId`, so it does not block its own hall. Times are Sri Lanka time.
+ */
+export function suggestHalls(
+  token: string,
+  query: {
+    date: string
+    startTime: string
+    endTime: string
+    batchId: string
+    sessionType: 'LECTURE' | 'LAB' | 'TUTORIAL'
+    excludeOccurrenceId: string
+  },
+) {
+  const params = new URLSearchParams({
+    date: query.date,
+    start: query.startTime.slice(0, 5),
+    end: query.endTime.slice(0, 5),
+    batchId: query.batchId,
+    sessionType: query.sessionType,
+    excludeOccurrenceId: query.excludeOccurrenceId,
+  })
+  return apiCall<HallSuggestion[]>(`/api/v1/halls/suggestions?${params}`, token)
+}
+
 export function getHall(token: string, id: string) {
   return apiCall<Hall>(`/api/v1/halls/${id}`, token)
 }

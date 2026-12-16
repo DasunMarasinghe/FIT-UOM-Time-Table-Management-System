@@ -19,6 +19,7 @@ import MyWorkloadPage from '../pages/lecturer/MyWorkloadPage'
 import FreeSlotFinderPage from '../pages/planning/FreeSlotFinderPage'
 import HallsPage from '../pages/halls/HallsPage'
 import HallDetailsPage from '../pages/halls/HallDetailsPage'
+import RelocationAssistantPage from '../pages/halls/RelocationAssistantPage'
 import MaintenancePage from '../pages/halls/MaintenancePage'
 import HallTimetablePage from '../pages/hallManager/HallTimetablePage'
 import ReportsPage from '../pages/reports/ReportsPage'
@@ -107,6 +108,7 @@ export default function AppRoutes() {
           <Route path="/hall" element={<ProtectedRoute anyOf={[Roles.Admin, Roles.HallManager]} />}>
             <Route path="timetable" element={<HallTimetablePage />} />
             <Route path="maintenance" element={<MaintenancePage />} />
+            <Route path="relocation" element={<RelocationAssistantPage />} />
           </Route>
 
           <Route

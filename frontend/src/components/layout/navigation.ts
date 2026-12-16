@@ -48,6 +48,7 @@ export const hallManagerNavItems: NavItem[] = [
   { label: 'Halls & Buildings', to: '/halls', icon: 'hall' },
   { label: 'Hall Timetable', to: '/hall/timetable', icon: 'hall' },
   { label: 'Maintenance', to: '/hall/maintenance', icon: 'hall' },
+  { label: 'Relocation Assistant', to: '/hall/relocation', icon: 'hall' },
 ]
 
 /** Lecturers see their own classes and can look for free times. */
