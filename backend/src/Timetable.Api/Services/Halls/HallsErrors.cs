@@ -12,6 +12,10 @@ public sealed class NoLecturerProfileException()
     : ApiException(StatusCodes.Status403Forbidden, "NO_LECTURER_PROFILE", "No lecturer profile",
         "Your account is not linked to a lecturer record. Ask an administrator to link it.");
 
+/// <summary>403 NOT_YOUR_HALL: a hall manager tried to change a hall or building they do not manage.</summary>
+public sealed class NotYourHallException(string detail = "You can only change halls in buildings you manage.")
+    : ApiException(StatusCodes.Status403Forbidden, "NOT_YOUR_HALL", "Not your hall", detail);
+
 /// <summary>Roles allowed to change each part of the halls module, for [Authorize(Roles = ...)].</summary>
 public static class HallsRoles
 {

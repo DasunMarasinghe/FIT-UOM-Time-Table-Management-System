@@ -15,8 +15,10 @@ namespace Timetable.Api.Controllers.Halls;
 // Anyone signed in can read. Writes: see HallsRoles.
 
 /// <summary>
-/// Shared CRUD for buildings, halls and equipment types: Admin and HallManager can write.
-/// Request bodies are validated by FluentValidationFilter before the action runs.
+/// Shared CRUD for buildings, halls and equipment types: Admin and HallManager can write, and
+/// a hall manager only what they manage (each controller says what that means in its
+/// <c>Check…</c> methods). Request bodies are validated by FluentValidationFilter before the
+/// action runs.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -26,6 +28,15 @@ public abstract class HallsCrudController<TDto, TRequest, TQuery>(ICrudService<T
     where TDto : IHasId
     where TQuery : PageQuery
 {
+    /// <summary>Throws 403 when the caller may not add this record. Nothing is checked by default.</summary>
+    protected virtual Task CheckCreateAsync(TRequest request, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
+    /// Throws 403 when the caller may not change or delete this record. The request is null
+    /// for a delete. Nothing is checked by default.
+    /// </summary>
+    protected virtual Task CheckChangeAsync(Guid id, TRequest? request, CancellationToken ct) => Task.CompletedTask;
+
     [HttpGet]
     public Task<PagedResult<TDto>> List([FromQuery] TQuery query, CancellationToken ct) => service.ListAsync(query, ct);
 
@@ -37,9 +48,11 @@ public abstract class HallsCrudController<TDto, TRequest, TQuery>(ICrudService<T
     [Authorize(Roles = HallsRoles.HallWriters)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<TDto>> Create(TRequest request, CancellationToken ct)
     {
+        await CheckCreateAsync(request, ct);
         var created = await service.CreateAsync(request, ct);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
@@ -47,35 +60,71 @@ public abstract class HallsCrudController<TDto, TRequest, TQuery>(ICrudService<T
     [HttpPut("{id:guid}")]
     [Authorize(Roles = HallsRoles.HallWriters)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public Task<TDto> Update(Guid id, TRequest request, CancellationToken ct) => service.UpdateAsync(id, request, ct);
+    public async Task<TDto> Update(Guid id, TRequest request, CancellationToken ct)
+    {
+        await CheckChangeAsync(id, request, ct);
+        return await service.UpdateAsync(id, request, ct);
+    }
 
     [HttpDelete("{id:guid}")]
     [Authorize(Roles = HallsRoles.HallWriters)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
+        await CheckChangeAsync(id, default, ct);
         await service.DeleteAsync(id, ct);
         return NoContent();
     }
 }
 
+/// <summary>A hall manager may add a building only as its manager, and change only their own.</summary>
 [Route("api/v1/buildings")]
-public class BuildingsController(BuildingService service)
-    : HallsCrudController<BuildingDto, BuildingRequest, PageQuery>(service);
+public class BuildingsController(BuildingService service, HallAccess access)
+    : HallsCrudController<BuildingDto, BuildingRequest, PageQuery>(service)
+{
+    protected override Task CheckCreateAsync(BuildingRequest request, CancellationToken ct) =>
+        access.EnsureCanCreateBuildingAsync(User, request.ManagerId, ct);
+
+    protected override Task CheckChangeAsync(Guid id, BuildingRequest? request, CancellationToken ct) =>
+        access.EnsureCanChangeBuildingAsync(User, id, ct);
+}
 
 [Route("api/v1/equipment")]
 public class EquipmentController(EquipmentService service)
     : HallsCrudController<EquipmentDto, EquipmentRequest, PageQuery>(service);
 
-/// <summary>Halls, plus each hall's equipment and opening hours.</summary>
+/// <summary>
+/// Halls, plus each hall's equipment and opening hours. A hall manager may add a hall to a
+/// building they manage, and change only halls of such buildings.
+/// </summary>
 [Route("api/v1/halls")]
-public class HallsController(HallService service, HallDetailsService details, HallSuggestionService suggestions)
+public class HallsController(
+    HallService service,
+    HallDetailsService details,
+    HallSuggestionService suggestions,
+    HallAccess access)
     : HallsCrudController<HallDto, HallRequest, HallQuery>(service)
 {
+    protected override Task CheckCreateAsync(HallRequest request, CancellationToken ct) =>
+        access.EnsureCanChangeBuildingAsync(User, request.BuildingId, ct);
+
+    protected override async Task CheckChangeAsync(Guid id, HallRequest? request, CancellationToken ct)
+    {
+        await access.EnsureCanChangeHallAsync(User, id, coordinatorsToo: false, ct);
+
+        // Moving a hall into another building needs that building too.
+        if (request is not null)
+        {
+            await access.EnsureCanChangeBuildingAsync(User, request.BuildingId, ct);
+        }
+    }
+
     /// <summary>Free halls that fit a class, the best first.</summary>
     [HttpGet("suggestions")]
     [Authorize(Roles = HallsRoles.SuggestionReaders)]
@@ -105,6 +154,7 @@ public class HallsController(HallService service, HallDetailsService details, Ha
     public async Task<ActionResult<HallEquipmentDto>> AddEquipment(
         Guid hallId, HallEquipmentRequest request, CancellationToken ct)
     {
+        await CheckChangeAsync(hallId, default, ct);
         var created = await details.AddEquipmentAsync(hallId, request, ct);
         return CreatedAtAction(nameof(GetEquipment), new { hallId, id = created.Id }, created);
     }
@@ -114,9 +164,12 @@ public class HallsController(HallService service, HallDetailsService details, Ha
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public Task<HallEquipmentDto> UpdateEquipment(
-        Guid hallId, Guid id, HallEquipmentRequest request, CancellationToken ct) =>
-        details.UpdateEquipmentAsync(hallId, id, request, ct);
+    public async Task<HallEquipmentDto> UpdateEquipment(
+        Guid hallId, Guid id, HallEquipmentRequest request, CancellationToken ct)
+    {
+        await CheckChangeAsync(hallId, default, ct);
+        return await details.UpdateEquipmentAsync(hallId, id, request, ct);
+    }
 
     [HttpDelete("{hallId:guid}/equipment/{id:guid}")]
     [Authorize(Roles = HallsRoles.HallWriters)]
@@ -124,6 +177,7 @@ public class HallsController(HallService service, HallDetailsService details, Ha
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveEquipment(Guid hallId, Guid id, CancellationToken ct)
     {
+        await CheckChangeAsync(hallId, default, ct);
         await details.RemoveEquipmentAsync(hallId, id, ct);
         return NoContent();
     }
@@ -149,6 +203,7 @@ public class HallsController(HallService service, HallDetailsService details, Ha
     public async Task<ActionResult<HallAvailabilityDto>> AddAvailability(
         Guid hallId, HallAvailabilityRequest request, CancellationToken ct)
     {
+        await CheckChangeAsync(hallId, default, ct);
         var created = await details.AddAvailabilityAsync(hallId, request, ct);
         return CreatedAtAction(nameof(GetAvailability), new { hallId, id = created.Id }, created);
     }
@@ -158,9 +213,12 @@ public class HallsController(HallService service, HallDetailsService details, Ha
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public Task<HallAvailabilityDto> UpdateAvailability(
-        Guid hallId, Guid id, HallAvailabilityRequest request, CancellationToken ct) =>
-        details.UpdateAvailabilityAsync(hallId, id, request, ct);
+    public async Task<HallAvailabilityDto> UpdateAvailability(
+        Guid hallId, Guid id, HallAvailabilityRequest request, CancellationToken ct)
+    {
+        await CheckChangeAsync(hallId, default, ct);
+        return await details.UpdateAvailabilityAsync(hallId, id, request, ct);
+    }
 
     [HttpDelete("{hallId:guid}/availability/{id:guid}")]
     [Authorize(Roles = HallsRoles.HallWriters)]
@@ -168,12 +226,16 @@ public class HallsController(HallService service, HallDetailsService details, Ha
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveAvailability(Guid hallId, Guid id, CancellationToken ct)
     {
+        await CheckChangeAsync(hallId, default, ct);
         await details.RemoveAvailabilityAsync(hallId, id, ct);
         return NoContent();
     }
 }
 
-/// <summary>Periods when a hall is closed: HallManager, Coordinator and Admin record them.</summary>
+/// <summary>
+/// Periods when a hall is closed: Admin and Coordinator record them for any hall, a hall
+/// manager only for halls of buildings they manage.
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/maintenance")]
@@ -181,6 +243,7 @@ public class HallsController(HallService service, HallDetailsService details, Ha
 public class MaintenanceController(
     MaintenanceService service,
     MaintenanceImpactService impact,
+    HallAccess access,
     UserManager<ApplicationUser> users) : ControllerBase
 {
     /// <summary>Proposes a new hall for every class the closure affects. Changes nothing.</summary>
@@ -202,9 +265,11 @@ public class MaintenanceController(
     [Authorize(Roles = HallsRoles.MaintenanceWriters)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<MaintenanceDto>> Create(MaintenanceRequest request, CancellationToken ct)
     {
+        await access.EnsureCanChangeHallAsync(User, request.HallId, coordinatorsToo: true, ct);
         var created = await service.CreateAsync(request, users.GetUserId(User), ct);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
@@ -212,17 +277,23 @@ public class MaintenanceController(
     [HttpPut("{id:guid}")]
     [Authorize(Roles = HallsRoles.MaintenanceWriters)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public Task<MaintenanceDto> Update(Guid id, MaintenanceRequest request, CancellationToken ct) =>
-        service.UpdateAsync(id, request, ct);
+    public async Task<MaintenanceDto> Update(Guid id, MaintenanceRequest request, CancellationToken ct)
+    {
+        await access.EnsureCanChangeMaintenanceAsync(User, id, request.HallId, ct);
+        return await service.UpdateAsync(id, request, ct);
+    }
 
     [HttpDelete("{id:guid}")]
     [Authorize(Roles = HallsRoles.MaintenanceWriters)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
+        await access.EnsureCanChangeMaintenanceAsync(User, id, newHallId: null, ct);
         await service.DeleteAsync(id, ct);
         return NoContent();
     }

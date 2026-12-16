@@ -49,10 +49,11 @@ public class HallsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         }
     }
 
-    private static async Task<Guid> CreateHallAsync(HttpClient client, int capacity = 100)
+    /// <param name="managerId">A hall manager who adds a building must be its manager.</param>
+    private static async Task<Guid> CreateHallAsync(HttpClient client, int capacity = 100, string? managerId = null)
     {
         var building = await Expect(await client.PostAsJsonAsync("/api/v1/buildings",
-            new { name = Unique("Building"), location = "Test site" }), HttpStatusCode.Created);
+            new { name = Unique("Building"), location = "Test site", managerId }), HttpStatusCode.Created);
 
         var hall = await Expect(await client.PostAsJsonAsync("/api/v1/halls", new
         {
@@ -103,12 +104,13 @@ public class HallsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
     public async Task Students_cannot_change_halls_but_hall_managers_can()
     {
         var (student, _) = await UserAsync(Roles.Student);
-        var (manager, _) = await UserAsync(Roles.HallManager);
+        var (manager, managerId) = await UserAsync(Roles.HallManager);
 
         var response = await student.PostAsJsonAsync("/api/v1/buildings", new { name = Unique("Building") });
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
 
-        await CreateHallAsync(manager);
+        // A hall manager adds buildings and halls of their own (HallOwnershipApiTests covers others').
+        await CreateHallAsync(manager, managerId: managerId);
 
         // Everyone signed in can read.
         await Expect(await student.GetAsync("/api/v1/halls"), HttpStatusCode.OK);

@@ -244,6 +244,7 @@ builder.Services.AddScoped<IHallMatcher, HallMatcher>();
 builder.Services.AddScoped<HallSuggestionService>();
 builder.Services.AddScoped<RelocationPlanner>();
 builder.Services.AddScoped<MaintenanceImpactService>();
+builder.Services.AddScoped<HallAccess>();
 builder.Services.AddScoped<HallsSeeder>();
 
 // GET /health: used by Docker and deployments to see that the API and database are up.

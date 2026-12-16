@@ -39,7 +39,6 @@ public class HallService(ApplicationDbContext db) : ICrudService<HallDto, HallRe
         return await GetAsync(entity.Id, ct);
     }
 
-    // TODO(Member 1): a hall manager may only change halls in their own building (CanManageHall).
     public async Task<HallDto> UpdateAsync(Guid id, HallRequest request, CancellationToken ct)
     {
         var entity = await db.Halls.FindAsync([id], ct) ?? throw new NotFoundException("Hall", id);

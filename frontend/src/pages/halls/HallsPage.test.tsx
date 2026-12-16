@@ -35,7 +35,10 @@ function mockHalls(user: User = testUser) {
           managedHalls: 3, availableHalls: 2, underMaintenance: 1, todaysBookings: 0, halls, displacedSessions: [],
         })
       case '/api/v1/buildings':
-        return paged([{ id: 'b1', name: 'Building A', location: null, hallCount: 1 }, { id: 'b2', name: 'Building B', location: null, hallCount: 2 }])
+        return paged([
+          { id: 'b1', name: 'Building A', location: null, managerId: 'hm-1', hallCount: 1 },
+          { id: 'b2', name: 'Building B', location: null, managerId: 'someone-else', hallCount: 2 },
+        ])
       case '/api/v1/equipment':
         return paged([{ id: 'e1', name: 'Projector' }, { id: 'e2', name: 'PCs' }])
       case '/api/v1/halls/h1/equipment':
@@ -147,6 +150,37 @@ describe('Halls & Buildings', () => {
       { method: 'POST', path: '/api/v1/halls/h1/equipment', body: { equipmentId: 'e2', quantity: 1, condition: 'WORKING' } },
       { method: 'DELETE', path: '/api/v1/halls/h1/equipment/r1', body: null },
     ])
+  })
+
+  it('offers a hall manager only the buildings they manage, and an administrator all of them', async () => {
+    signIn(manager)
+    mockHalls(manager)
+    const user = userEvent.setup()
+    const { unmount } = renderApp('/halls')
+
+    await user.click(await screen.findByRole('button', { name: '+ Add Hall' }))
+    let dialog = screen.getByRole('dialog', { name: 'Manage hall' })
+    const options = (d: HTMLElement) => within(within(d).getByLabelText('Building')).getAllByRole('option').map((o) => o.textContent)
+    expect(options(dialog)).toEqual(['Choose a building', 'Building A'])
+    unmount()
+    localStorage.clear()
+
+    signIn(testUser)
+    mockHalls(testUser)
+    renderApp('/halls')
+    await user.click(await screen.findByRole('button', { name: '+ Add Hall' }))
+    dialog = screen.getByRole('dialog', { name: 'Manage hall' })
+    expect(options(dialog)).toEqual(['Choose a building', 'Building A', 'Building B'])
+  })
+
+  it('tells a hall manager who manages no building what to do', async () => {
+    signIn({ ...manager, id: 'nobody' })
+    mockHalls({ ...manager, id: 'nobody' })
+    const user = userEvent.setup()
+    renderApp('/halls')
+
+    await user.click(await screen.findByRole('button', { name: '+ Add Hall' }))
+    expect(within(screen.getByRole('dialog', { name: 'Manage hall' })).getByText(/You do not manage any building yet/)).toBeInTheDocument()
   })
 
   it('shows why a hall is closed', async () => {

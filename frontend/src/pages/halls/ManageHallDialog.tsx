@@ -161,6 +161,11 @@ export default function ManageHallDialog({ token, buildings, hall, onDone, onClo
             </select>
           )}
         </Field>
+        {buildings.length === 0 && (
+          <p className="coord-warning-box">
+            You do not manage any building yet. Ask an administrator to make you the manager of one.
+          </p>
+        )}
 
         <div className="coord-form-grid">
           <Field label="Capacity" error={errors.capacity}>

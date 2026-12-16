@@ -11,7 +11,7 @@ namespace Timetable.Api.Services.Halls;
 /// The equipment and opening hours of one hall: /halls/{hallId}/equipment and /halls/{hallId}/availability.
 /// Lists are short, so they are not paged.
 /// </summary>
-// TODO(Member 1): a hall manager may only change halls in their own building (CanManageHall).
+// Who may change a hall is checked in HallsController, with HallAccess.
 public class HallDetailsService(ApplicationDbContext db)
 {
     // ---------- Equipment in a hall ----------

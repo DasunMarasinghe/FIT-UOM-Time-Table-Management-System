@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Roles, hasRole } from '../../auth/roles'
 import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
 import { fetchHallDashboard } from '../../services/hallDashboardService'
@@ -42,7 +43,7 @@ const columns: { key: SortKey; label: string }[] = [
 
 /** Screen 15: every hall (or the ones you manage), with its size, equipment and status today. */
 export default function HallsPage() {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -69,6 +70,12 @@ export default function HallsPage() {
   }, [token, reload])
 
   const halls = useMemo(() => data?.dashboard.halls ?? [], [data])
+
+  // A hall manager can add halls only to buildings they manage; an administrator, to any.
+  const buildingsToChoose = useMemo(() => {
+    const all = data?.buildings ?? []
+    return hasRole(user, Roles.Admin) ? all : all.filter((b) => b.managerId === user?.id)
+  }, [data, user])
 
   /** Only buildings that have a hall in the list. */
   const buildingsInUse = useMemo(() => {
@@ -263,7 +270,7 @@ export default function HallsPage() {
       {dialog?.kind === 'manage' && token && data && (
         <ManageHallDialog
           token={token}
-          buildings={data.buildings}
+          buildings={buildingsToChoose}
           hall={dialog.hall}
           onDone={done}
           onClose={() => setDialog(null)}

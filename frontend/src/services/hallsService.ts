@@ -12,6 +12,8 @@ export interface Building {
   id: string
   name: string
   location: string | null
+  /** The hall manager who looks after the building (an account id), if any. */
+  managerId: string | null
   hallCount: number
 }
 

@@ -11,7 +11,7 @@ namespace Timetable.Api.Services.Halls;
 /// Periods when a hall cannot be used. One record comes back with the classes it affects; see
 /// <see cref="MaintenanceImpactService"/> for where they could go.
 /// </summary>
-// TODO(Member 1): a hall manager may only record maintenance for halls in their own building (CanManageHall).
+// Who may record maintenance for a hall is checked in MaintenanceController, with HallAccess.
 public class MaintenanceService(ApplicationDbContext db, MaintenanceImpactService impact)
 {
     private IQueryable<MaintenanceDto> Query(IQueryable<HallMaintenance> rows) =>

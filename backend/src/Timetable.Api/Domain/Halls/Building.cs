@@ -9,7 +9,7 @@ public class Building : BaseEntity
 
     /// <summary>
     /// The hall manager responsible for this building's halls (ASP.NET Identity user id).
-    /// Member 1's CanManageHall rule checks it.
+    /// HallAccess checks it: a hall manager may change only the halls of buildings they manage.
     /// </summary>
     public string? ManagerId { get; set; }
 
