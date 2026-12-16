@@ -15,7 +15,7 @@ const rep: User = { ...lecturer, id: 'rep-1', fullName: 'Nimali', roles: ['Stude
 const paged = <T,>(items: T[]) => jsonResponse({ items, page: 1, pageSize: 100, total: items.length })
 
 const request = (overrides: Partial<ClassRequest> = {}): ClassRequest => ({
-  id: 'r1', type: 'EXTRA', status: 'PENDING', requestedBy: 'lect-1', offeringId: 'off-1',
+  id: 'r1', type: 'EXTRA', status: 'PENDING', requestedBy: 'Kasun Wijesinghe', requestedById: 'lect-1', offeringId: 'off-1',
   subjectCode: 'IN2101', subjectName: 'OOP', batchId: 'b1', batchName: 'IT 2024 Batch',
   lecturerId: 'lec-k', lecturerName: 'Dr. Kasun Wijesinghe', hallId: 'h1', hallName: 'Lab 1',
   date: '2026-11-20', startTime: '10:00:00', endTime: '12:00:00', isOnline: false, groupNumber: null,
@@ -118,9 +118,25 @@ describe('Lecturer Requests (screen 21)', () => {
   })
 })
 
+describe('Who can withdraw a request', () => {
+  it('lets the requester withdraw it, but not the coordinator', async () => {
+    setup(lecturer, [request()])
+    const own = renderApp('/lecturer/requests')
+    await userEvent.click(await screen.findByRole('button', { name: 'View IN2101 Extra Class' }))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw request' })).toBeInTheDocument()
+    own.unmount()
+    localStorage.clear()
+
+    setup(coordinator, [request()])
+    renderApp('/coordinator/requests')
+    await userEvent.click(await screen.findByRole('button', { name: 'Review IN2101 Extra Class' }))
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Withdraw request' })).not.toBeInTheDocument()
+  })
+})
+
 describe('Representative Requests (screen 27)', () => {
   it('shows the stage and only offers revision requests', async () => {
-    setup(rep, [request({ type: 'REVISION', requestedBy: 'rep-1' })])
+    setup(rep, [request({ type: 'REVISION', requestedBy: 'Nimali', requestedById: 'rep-1' })])
     const user = userEvent.setup()
     renderApp('/student/requests')
 

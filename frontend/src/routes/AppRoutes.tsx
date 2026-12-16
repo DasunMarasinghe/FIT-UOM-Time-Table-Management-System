@@ -21,6 +21,10 @@ import HallsPage from '../pages/halls/HallsPage'
 import ReportsPage from '../pages/reports/ReportsPage'
 import UtilisationReportPage from '../pages/reports/UtilisationReportPage'
 import UsersPage from '../pages/admin/UsersPage'
+import AcademicDataPage from '../pages/academic/AcademicDataPage'
+import LecturersPage from '../pages/academic/LecturersPage'
+import CalendarPage from '../pages/academic/CalendarPage'
+import RolloverPage from '../pages/academic/RolloverPage'
 import AllocationPage from '../pages/coordinator/AllocationPage'
 import PlannerPage from '../pages/coordinator/PlannerPage'
 import SessionChangesPage from '../pages/coordinator/SessionChangesPage'
@@ -33,9 +37,6 @@ import StudentNotificationsPage from '../pages/student/StudentNotificationsPage'
 import StudentTimetablePage from '../pages/student/StudentTimetablePage'
 
 const adminPages = [
-  { path: 'academic-data', title: 'Academic Data' },
-  { path: 'lecturers', title: 'Lecturers' },
-  { path: 'calendar', title: 'Academic Calendar' },
   { path: 'audit-log', title: 'Audit Log' },
 ]
 
@@ -83,6 +84,9 @@ export default function AppRoutes() {
             <Route path="users" element={<UsersPage />} />
             {/* Halls & Buildings moved to /halls so the hall manager can open it too. */}
             <Route path="halls" element={<Navigate to="/halls" replace />} />
+            <Route path="academic-data" element={<AcademicDataPage />} />
+            <Route path="lecturers" element={<LecturersPage />} />
+            <Route path="calendar" element={<CalendarPage />} />
             {adminPages.map((page) => (
               <Route
                 key={page.path}
@@ -111,6 +115,7 @@ export default function AppRoutes() {
             <Route path="changes" element={<SessionChangesPage />} />
             <Route path="allocations" element={<AllocationPage />} />
             <Route path="workload" element={<WorkloadBalancePage />} />
+            <Route path="rollover" element={<RolloverPage />} />
             <Route path="requests" element={<ClassRequestsPage />} />
           </Route>
 

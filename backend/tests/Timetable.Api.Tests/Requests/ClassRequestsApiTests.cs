@@ -107,6 +107,8 @@ public class ClassRequestsApiTests(PostgresApiFactory factory) : IClassFixture<P
         var request = submitted.GetProperty("request");
         Assert.Equal("PENDING", Status(request));
         Assert.Equal(s.LecturerA, request.GetProperty("lecturerId").GetGuid());
+        // The page decides who may withdraw a request by comparing this with the signed-in user's id.
+        Assert.Equal(lecturerUser, request.GetProperty("requestedById").GetString());
         Assert.False(submitted.GetProperty("check").GetProperty("hasHardClashes").GetBoolean());
         var id = request.GetProperty("id").GetGuid();
 

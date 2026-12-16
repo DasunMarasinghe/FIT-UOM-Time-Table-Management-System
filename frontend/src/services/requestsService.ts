@@ -18,7 +18,10 @@ export interface ClassRequest {
   id: string
   type: RequestType
   status: RequestStatus
+  /** The requester's name. */
   requestedBy: string
+  /** The requester's user id: compare it with the signed-in user. */
+  requestedById: string
   offeringId: string
   subjectCode: string
   subjectName: string

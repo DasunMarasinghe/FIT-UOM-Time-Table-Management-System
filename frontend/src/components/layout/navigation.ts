@@ -36,6 +36,7 @@ export const coordinatorNavItems: NavItem[] = [
   { label: 'Unallocated Sessions', to: '/coordinator/unscheduled', icon: 'book' },
   { label: 'Lecturer Allocation', to: '/coordinator/allocations', icon: 'users' },
   { label: 'Workload Balance', to: '/coordinator/workload', icon: 'report' },
+  { label: 'Semester Rollover', to: '/coordinator/rollover', icon: 'calendar' },
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
   { label: 'Reports', to: '/reports', icon: 'report' },
   { label: 'Notifications', to: '/notifications', icon: 'bell' },
