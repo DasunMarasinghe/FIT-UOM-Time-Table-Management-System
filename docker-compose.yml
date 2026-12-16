@@ -43,10 +43,17 @@ services:
       Seed__StudentPassword: ${SEED_STUDENT_PASSWORD:-}
       Seed__LecturerPassword: ${SEED_LECTURER_PASSWORD:-}
       Seed__HallManagerPassword: ${SEED_HALLMANAGER_PASSWORD:-}
+      # Production only: the first administrator, created while the system has none.
+      FirstAdmin__Email: ${FIRST_ADMIN_EMAIL:-}
+      FirstAdmin__Password: ${FIRST_ADMIN_PASSWORD:-}
       # Email (password reset, notices). By default this reaches Mailpit started from
       # backend/docker-compose.yml on this computer; see the inbox at http://localhost:8025.
       Email__Host: ${EMAIL_HOST:-host.docker.internal}
       Email__Port: ${EMAIL_PORT:-1025}
+      Email__UseTls: ${EMAIL_USE_TLS:-false}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM:-timetable@fit.uom.local}
       Email__AppBaseUrl: ${APP_BASE_URL:-http://localhost:8080}
     extra_hosts:
       - "host.docker.internal:host-gateway"

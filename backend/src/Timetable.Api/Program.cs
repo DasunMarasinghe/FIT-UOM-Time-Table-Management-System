@@ -258,11 +258,13 @@ app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
 // Outside Development (e.g. a Docker deployment), Database:MigrateOnStartup=true applies
-// migrations at startup. Development always does, together with the seed data below.
+// migrations at startup, then creates the roles and the first administrator (FirstAdmin:*).
+// Development always migrates, together with the seed data below.
 if (!app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+    await DbSeeder.SeedFirstAdminAsync(app.Services);
 }
 
 if (app.Environment.IsDevelopment())

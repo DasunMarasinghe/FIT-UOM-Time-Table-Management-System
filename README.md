@@ -70,6 +70,10 @@ Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `do
 - Set `API_ENVIRONMENT=Production` in `.env`. Development shows full error details, publishes the
   OpenAPI document and creates the test accounts; Production does none of these.
 - Use a new long `JWT_KEY` and strong passwords that were never used on a laptop.
+- Set `FIRST_ADMIN_EMAIL` and `FIRST_ADMIN_PASSWORD`. While the system has no administrator, the API
+  creates this one at startup. Sign in, change the password, then clear `FIRST_ADMIN_PASSWORD`.
+- Set the `EMAIL_*` values for a real mail server and `APP_BASE_URL` to the website's public address;
+  password reset links are sent by email.
 - Put HTTPS in front of the website (the hosting provider or a proxy such as Caddy). Inside Docker
   everything is plain http.
 
