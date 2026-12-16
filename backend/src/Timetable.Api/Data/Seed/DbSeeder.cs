@@ -26,13 +26,7 @@ public static class DbSeeder
             .GetRequiredService<ILoggerFactory>()
             .CreateLogger(nameof(DbSeeder));
 
-        foreach (var role in Roles.All)
-        {
-            if (!await roleManager.RoleExistsAsync(role))
-            {
-                await roleManager.CreateAsync(new IdentityRole(role));
-            }
-        }
+        await EnsureRolesAsync(roleManager);
 
         await EnsureUserAsync(
             userManager, logger,
@@ -64,6 +58,79 @@ public static class DbSeeder
             userManager, logger,
             configuration["Seed:HallManagerEmail"], configuration["Seed:HallManagerPassword"],
             "Sample Hall Manager", Roles.HallManager, batchId: null);
+    }
+
+    /// <summary>
+    /// Outside Development: creates the roles and, while the system has no administrator, the first
+    /// one from FirstAdmin:Email and FirstAdmin:Password. It never changes an existing account, so
+    /// the settings can be removed once that administrator has signed in and changed the password.
+    /// </summary>
+    public static async Task SeedFirstAdminAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider;
+        var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
+        var configuration = provider.GetRequiredService<IConfiguration>();
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
+
+        await EnsureRolesAsync(provider.GetRequiredService<RoleManager<IdentityRole>>());
+
+        if ((await userManager.GetUsersInRoleAsync(Roles.Admin)).Count > 0)
+        {
+            return;
+        }
+
+        var email = configuration["FirstAdmin:Email"]?.Trim();
+        var password = configuration["FirstAdmin:Password"];
+        if (string.IsNullOrEmpty(email) || string.IsNullOrWhiteSpace(password))
+        {
+            logger.LogWarning(
+                "There is no administrator yet. Set FirstAdmin:Email and FirstAdmin:Password and restart to create one.");
+            return;
+        }
+
+        if (await userManager.FindByEmailAsync(email) is not null)
+        {
+            logger.LogWarning("FirstAdmin:Email belongs to an existing account that is not an administrator; skipping it.");
+            return;
+        }
+
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            FullName = "System Administrator",
+        };
+
+        // Both steps or neither: an account left without its role would block the next attempt.
+        var db = provider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        ThrowIfFailed(await userManager.CreateAsync(user, password));
+        ThrowIfFailed(await userManager.AddToRoleAsync(user, Roles.Admin));
+        await transaction.CommitAsync();
+
+        logger.LogInformation("Created the first administrator account.");
+
+        static void ThrowIfFailed(IdentityResult result)
+        {
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException("Could not create the first administrator: " +
+                    string.Join("; ", result.Errors.Select(e => e.Description)));
+            }
+        }
+    }
+
+    private static async Task EnsureRolesAsync(RoleManager<IdentityRole> roleManager)
+    {
+        foreach (var role in Roles.All)
+        {
+            if (!await roleManager.RoleExistsAsync(role))
+            {
+                await roleManager.CreateAsync(new IdentityRole(role));
+            }
+        }
     }
 
     /// <summary>
