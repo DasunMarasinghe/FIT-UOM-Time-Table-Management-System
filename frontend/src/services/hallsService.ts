@@ -14,7 +14,14 @@ export interface Building {
   location: string | null
   /** The hall manager who looks after the building (an account id), if any. */
   managerId: string | null
+  managerName: string | null
   hallCount: number
+}
+
+export interface BuildingRequest {
+  name: string
+  location: string | null
+  managerId: string | null
 }
 
 export interface Hall {
@@ -111,6 +118,14 @@ export interface MaintenanceRequest {
 
 export function listBuildings(token: string) {
   return allPages<Building>(token, '/api/v1/buildings')
+}
+
+export function createBuilding(token: string, request: BuildingRequest) {
+  return apiCall<Building>('/api/v1/buildings', token, { method: 'POST', body: request })
+}
+
+export function updateBuilding(token: string, id: string, request: BuildingRequest) {
+  return apiCall<Building>(`/api/v1/buildings/${id}`, token, { method: 'PUT', body: request })
 }
 
 export function listEquipmentTypes(token: string) {

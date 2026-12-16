@@ -6,6 +6,7 @@ import { fetchHallDashboard } from '../../services/hallDashboardService'
 import type { HallDashboard, HallState } from '../../services/hallDashboardService'
 import { listBuildings } from '../../services/hallsService'
 import type { Building } from '../../services/hallsService'
+import ManageBuildingDialog from './ManageBuildingDialog'
 import ManageHallDialog from './ManageHallDialog'
 import MaintenanceOverviewDialog from './MaintenanceOverviewDialog'
 import '../coordinator/CoordinatorPages.css'
@@ -17,7 +18,11 @@ interface Data {
   buildings: Building[]
 }
 
-type Dialog = { kind: 'manage'; hall?: HallState } | { kind: 'maintenance'; hall: HallState } | null
+type Dialog =
+  | { kind: 'manage'; hall?: HallState }
+  | { kind: 'maintenance'; hall: HallState }
+  | { kind: 'building'; building?: Building }
+  | null
 
 type SortKey = 'name' | 'capacity' | 'type' | 'status'
 
@@ -72,10 +77,11 @@ export default function HallsPage() {
   const halls = useMemo(() => data?.dashboard.halls ?? [], [data])
 
   // A hall manager can add halls only to buildings they manage; an administrator, to any.
+  const isAdmin = hasRole(user, Roles.Admin)
   const buildingsToChoose = useMemo(() => {
     const all = data?.buildings ?? []
-    return hasRole(user, Roles.Admin) ? all : all.filter((b) => b.managerId === user?.id)
-  }, [data, user])
+    return isAdmin ? all : all.filter((b) => b.managerId === user?.id)
+  }, [data, user, isAdmin])
 
   /** Only buildings that have a hall in the list. */
   const buildingsInUse = useMemo(() => {
@@ -254,6 +260,73 @@ export default function HallsPage() {
               )}
             </section>
 
+            {isAdmin && (
+              <section className="coord-card" aria-labelledby="buildings-title">
+                <div className="coord-card-head">
+                  <h2 id="buildings-title" className="coord-card-title">
+                    Buildings
+                  </h2>
+                  <button
+                    type="button"
+                    className="coord-button-primary"
+                    onClick={() => {
+                      setMessage(null)
+                      setDialog({ kind: 'building' })
+                    }}
+                  >
+                    + Add building
+                  </button>
+                </div>
+
+                {data.buildings.length === 0 ? (
+                  <p className="coord-muted">No building has been added yet.</p>
+                ) : (
+                  <div className="coord-table-wrapper">
+                    <table className="coord-table coord-table-figma" aria-label="Buildings">
+                      <thead>
+                        <tr>
+                          <th scope="col">Building</th>
+                          <th scope="col">Location</th>
+                          <th scope="col">Halls</th>
+                          <th scope="col">Hall manager</th>
+                          <th scope="col">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[...data.buildings]
+                          .sort((a, b) => a.name.localeCompare(b.name))
+                          .map((b) => (
+                            <tr key={b.id}>
+                              <td>{b.name}</td>
+                              <td>{b.location ?? '—'}</td>
+                              <td>{b.hallCount}</td>
+                              <td>
+                                {b.managerName ?? (
+                                  <span className="coord-badge coord-badge-warning">No manager</span>
+                                )}
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="coord-link-button"
+                                  aria-label={`Edit ${b.name}`}
+                                  onClick={() => {
+                                    setMessage(null)
+                                    setDialog({ kind: 'building', building: b })
+                                  }}
+                                >
+                                  Edit
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
+
             <section className="coord-card" aria-labelledby="suitability-title">
               <h2 id="suitability-title" className="coord-card-title">
                 Hall suitability
@@ -275,6 +348,9 @@ export default function HallsPage() {
           onDone={done}
           onClose={() => setDialog(null)}
         />
+      )}
+      {dialog?.kind === 'building' && token && (
+        <ManageBuildingDialog token={token} building={dialog.building} onDone={done} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'maintenance' && token && (
         <MaintenanceOverviewDialog token={token} hall={dialog.hall} onClose={() => setDialog(null)} />

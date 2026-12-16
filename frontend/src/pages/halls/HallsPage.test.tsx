@@ -36,8 +36,13 @@ function mockHalls(user: User = testUser) {
         })
       case '/api/v1/buildings':
         return paged([
-          { id: 'b1', name: 'Building A', location: null, managerId: 'hm-1', hallCount: 1 },
-          { id: 'b2', name: 'Building B', location: null, managerId: 'someone-else', hallCount: 2 },
+          { id: 'b1', name: 'Building A', location: null, managerId: 'hm-1', managerName: 'Hall Manager', hallCount: 1 },
+          { id: 'b2', name: 'Building B', location: 'Katubedda', managerId: 'someone-else', managerName: 'Someone Else', hallCount: 2 },
+        ])
+      case '/api/v1/users':
+        return paged([
+          { id: 'hm-1', email: 'halls@uom.example', fullName: 'Hall Manager', roles: ['HallManager'], batchId: null, batchName: null },
+          { id: 'hm-2', email: 'second@uom.example', fullName: 'Second Manager', roles: ['HallManager'], batchId: null, batchName: null },
         ])
       case '/api/v1/equipment':
         return paged([{ id: 'e1', name: 'Projector' }, { id: 'e2', name: 'PCs' }])
@@ -181,6 +186,72 @@ describe('Halls & Buildings', () => {
 
     await user.click(await screen.findByRole('button', { name: '+ Add Hall' }))
     expect(within(screen.getByRole('dialog', { name: 'Manage hall' })).getByText(/You do not manage any building yet/)).toBeInTheDocument()
+  })
+
+  it('lets an administrator add a building and choose its hall manager', async () => {
+    signIn(testUser)
+    const { writes } = mockHalls()
+    const user = userEvent.setup()
+    renderApp('/halls')
+
+    const table = await screen.findByRole('table', { name: 'Buildings' })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows[0]).toHaveTextContent('Building A')
+    expect(rows[0]).toHaveTextContent('Hall Manager')
+    expect(rows[1]).toHaveTextContent('Katubedda')
+    expect(rows[1]).toHaveTextContent('Someone Else')
+
+    await user.click(screen.getByRole('button', { name: '+ Add building' }))
+    const dialog = screen.getByRole('dialog', { name: 'Manage building' })
+    await user.click(within(dialog).getByRole('button', { name: 'Save building' }))
+    expect(within(dialog).getByText('Enter the building name.')).toBeInTheDocument()
+    expect(writes).toHaveLength(0)
+
+    await user.type(within(dialog).getByLabelText('Building'), 'Building C')
+    await user.type(within(dialog).getByLabelText('Location (optional)'), 'Katubedda')
+    await within(dialog).findByRole('option', { name: 'Second Manager · second@uom.example' })
+    await user.selectOptions(within(dialog).getByLabelText('Hall manager'), 'hm-2')
+    await user.click(within(dialog).getByRole('button', { name: 'Save building' }))
+
+    expect(await screen.findByText('Added Building C.')).toBeInTheDocument()
+    expect(writes).toEqual([
+      { method: 'POST', path: '/api/v1/buildings', body: { name: 'Building C', location: 'Katubedda', managerId: 'hm-2' } },
+    ])
+  })
+
+  it('changes who manages a building', async () => {
+    signIn(testUser)
+    const { writes } = mockHalls()
+    const user = userEvent.setup()
+    renderApp('/halls')
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Building B' }))
+    const dialog = screen.getByRole('dialog', { name: 'Manage building' })
+    expect(within(dialog).getByLabelText('Building')).toHaveValue('Building B')
+
+    const manager = await within(dialog).findByLabelText('Hall manager')
+    await within(dialog).findByRole('option', { name: 'Second Manager · second@uom.example' })
+    // The current manager has no Hall Manager role in the list, but stays chosen until changed.
+    expect(manager).toHaveValue('someone-else')
+    expect(within(manager).getByRole('option', { name: 'Someone Else (current)' })).toBeInTheDocument()
+
+    await user.selectOptions(manager, 'hm-1')
+    await user.click(within(dialog).getByRole('button', { name: 'Save building' }))
+
+    expect(await screen.findByText('Updated Building B.')).toBeInTheDocument()
+    expect(writes).toEqual([
+      { method: 'PUT', path: '/api/v1/buildings/b2', body: { name: 'Building B', location: 'Katubedda', managerId: 'hm-1' } },
+    ])
+  })
+
+  it('does not show the buildings card to a hall manager', async () => {
+    signIn(manager)
+    mockHalls(manager)
+    renderApp('/halls')
+
+    expect(await screen.findByRole('table', { name: 'Halls' })).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Buildings' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ Add building' })).not.toBeInTheDocument()
   })
 
   it('shows why a hall is closed', async () => {

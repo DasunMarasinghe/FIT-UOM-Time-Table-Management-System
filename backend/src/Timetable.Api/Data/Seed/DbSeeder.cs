@@ -58,6 +58,12 @@ public static class DbSeeder
         {
             await LinkDevLecturerAsync(db, lecturer.Id, logger);
         }
+
+        // HallsSeeder makes this account the manager of the sample buildings.
+        await EnsureUserAsync(
+            userManager, logger,
+            configuration["Seed:HallManagerEmail"], configuration["Seed:HallManagerPassword"],
+            "Sample Hall Manager", Roles.HallManager, batchId: null);
     }
 
     /// <summary>

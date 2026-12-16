@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Domain.Halls;
+using Timetable.Api.Domain.Identity;
 using Timetable.Api.Data;
 
 namespace Timetable.Api.Data.Seed;
@@ -11,18 +13,29 @@ namespace Timetable.Api.Data.Seed;
 ///
 /// Hall ids come from SeedIds ("hall:L1", "hall:LAB1", ...), the same keys StudentTimetableSeeder
 /// uses, so the sample timetable points at these halls.
+///
+/// The development hall manager account (DbSeeder, "Seed:HallManagerEmail") is made the manager of
+/// the two sample buildings, so the hall manager screens have halls to show.
 /// TODO(Member 4): replace the placeholder buildings and halls with the real FIT hall list.
 /// </summary>
-public sealed class HallsSeeder(ApplicationDbContext db, ILogger<HallsSeeder> logger)
+public sealed class HallsSeeder(
+    ApplicationDbContext db,
+    UserManager<ApplicationUser> users,
+    IConfiguration configuration,
+    ILogger<HallsSeeder> logger)
 {
     private const string Semester1 = "2026/2027:1";
     private const string ItBatch2024 = "IT 2024 Batch";
+
+    private static readonly Guid MainBuildingId = SeedIds.For("building:main");
+    private static readonly Guid AnnexBuildingId = SeedIds.For("building:annex");
 
     public async Task SeedAsync(CancellationToken ct = default)
     {
         if (await db.Buildings.IgnoreQueryFilters().AnyAsync(ct))
         {
             logger.LogInformation("Halls seed skipped: data already present.");
+            await LinkDevHallManagerAsync(ct);
             return;
         }
 
@@ -133,6 +146,8 @@ public sealed class HallsSeeder(ApplicationDbContext db, ILogger<HallsSeeder> lo
             "{Unavailable} lecturer availability windows and {Allocations} allocations.",
             halls.Length, openingHours.Count, lecturerAvailability.Count, allocations.Count);
 
+        await LinkDevHallManagerAsync(ct);
+
         // ----- local helpers -----
         static Building Building(string key, string name, string location) =>
             new() { Id = SeedIds.For($"building:{key}"), Name = name, Location = location };
@@ -162,5 +177,35 @@ public sealed class HallsSeeder(ApplicationDbContext db, ILogger<HallsSeeder> lo
             };
 
         static Guid OfferingId(string subject) => SeedIds.For($"offering:{Semester1}:{subject}:{ItBatch2024}");
+    }
+
+    /// <summary>
+    /// Makes the development hall manager the manager of each sample building that has none.
+    /// A building someone has already assigned is left as it is.
+    /// </summary>
+    private async Task LinkDevHallManagerAsync(CancellationToken ct)
+    {
+        var email = configuration["Seed:HallManagerEmail"];
+        if (string.IsNullOrWhiteSpace(email) || await users.FindByEmailAsync(email) is not { } manager)
+        {
+            return;
+        }
+
+        var unmanaged = await db.Buildings
+            .Where(b => (b.Id == MainBuildingId || b.Id == AnnexBuildingId) && b.ManagerId == null)
+            .ToListAsync(ct);
+
+        if (unmanaged.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var building in unmanaged)
+        {
+            building.ManagerId = manager.Id;
+        }
+
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("The development hall manager now manages {Count} sample building(s).", unmanaged.Count);
     }
 }

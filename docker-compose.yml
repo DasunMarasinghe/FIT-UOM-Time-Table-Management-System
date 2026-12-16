@@ -42,6 +42,7 @@ services:
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
       Seed__StudentPassword: ${SEED_STUDENT_PASSWORD:-}
       Seed__LecturerPassword: ${SEED_LECTURER_PASSWORD:-}
+      Seed__HallManagerPassword: ${SEED_HALLMANAGER_PASSWORD:-}
       # Email (password reset, notices). By default this reaches Mailpit started from
       # backend/docker-compose.yml on this computer; see the inbox at http://localhost:8025.
       Email__Host: ${EMAIL_HOST:-host.docker.internal}
