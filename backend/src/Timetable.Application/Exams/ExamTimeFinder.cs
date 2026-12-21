@@ -9,6 +9,13 @@ namespace Timetable.Application.Exams;
 
 public enum ExamVenue { LectureHalls, ComputerLabs }
 
+/// <summary>
+/// A room held by another CA exam that is not in the timetable as a class, so the timetable's
+/// own data does not show it as busy. TEMPORARY: only the first room of an exam is booked as a
+/// class until the clash rules allow one class per exam room (see ExamService).
+/// </summary>
+public sealed record HeldRoom(Guid HallId, TimeRange Time);
+
 public sealed record ExamTimeRequest
 {
     public required Guid SemesterId { get; init; }
@@ -39,6 +46,9 @@ public sealed record ExamTimeRequest
 
     /// <summary>Dates when the batch already has another CA exam; those dates score lower.</summary>
     public IReadOnlySet<DateOnly> OtherExamDates { get; init; } = new HashSet<DateOnly>();
+
+    /// <summary>Rooms held by other CA exams outside the timetable; they are busy at those times.</summary>
+    public IReadOnlyList<HeldRoom> HeldRooms { get; init; } = [];
 
     /// <summary>Classes to ignore, e.g. the rooms of an exam that is being moved.</summary>
     public IReadOnlyCollection<Guid> ExcludedOccurrenceIds { get; init; } = [];
@@ -93,69 +103,26 @@ public sealed class ExamTimeFinder(
     {
         ValidateRequest(request);
 
-        var dates = await TeachingDatesAsync(request, cancellationToken);
-        var labs = request.Venue == ExamVenue.ComputerLabs;
-        var halls = (await catalog.GetHallsAsync(cancellationToken))
-            .Where(h => h.IsComputerLab == labs)
-            .ToList();
-
-        if (dates.Count == 0 || halls.Count == 0)
+        var world = await LoadAsync(request, cancellationToken);
+        if (world is null)
         {
             return [];
         }
 
-        var from = SriLankaTime.ToUtc(dates[0], TimeOnly.MinValue);
-        var to = SriLankaTime.ToUtc(dates[^1].AddDays(1), TimeOnly.MinValue);
-        var hallIds = halls.Select(h => h.HallId).ToHashSet();
-
-        var facts = await resourceFacts.GetAsync(
-            hallIds, new HashSet<Guid> { request.LecturerId }, from, to, cancellationToken);
-
-        var excluded = request.ExcludedOccurrenceIds.ToHashSet();
-        var busy = (await occurrences.GetScheduledAsync(
-                new ScheduledClassQuery(
-                    from, to, hallIds,
-                    new HashSet<Guid> { request.LecturerId },
-                    new HashSet<Guid> { request.BatchId },
-                    excluded),
-                cancellationToken))
-            .Where(c => c.Status != OccurrenceStatus.Cancelled && !excluded.Contains(c.OccurrenceId))
-            .ToLookup(c => LocalDate(c.StartsAt));
-
-        var lecturerWindows = facts.Lecturers.TryGetValue(request.LecturerId, out var lecturer)
-            ? lecturer.Availability
-            : [];
-
-        var now = clock.GetUtcNow();
         var options = new List<ExamTimeOption>();
 
-        foreach (var date in dates)
+        foreach (var date in world.Dates)
         {
-            var sameDay = busy[date].ToList();
-
             foreach (var (start, end) in StartTimes(date.DayOfWeek, request.Duration))
             {
-                var time = new TimeRange(SriLankaTime.ToUtc(date, start), SriLankaTime.ToUtc(date, end));
-
-                if (time.Start <= now ||
-                    !BatchAndLecturerFree(request, time, sameDay) ||
-                    LecturerUnavailable(time, lecturerWindows))
-                {
-                    continue;
-                }
-
-                var freeRooms = halls
-                    .Where(h => facts.Halls.TryGetValue(h.HallId, out var hall) &&
-                                RoomFree(h.HallId, hall, time, sameDay))
-                    .Select(h => new ExamRoomCandidate(
-                        h.HallId, facts.Halls[h.HallId].Name, h.BuildingId, h.BuildingName,
-                        facts.Halls[h.HallId].Capacity));
-
-                var rooms = ExamRoomChooser.Choose(freeRooms, request.Students, request.SeatMarginPercent);
+                var freeRooms = FreeRooms(request, world, date, start, end);
+                var rooms = freeRooms is null
+                    ? null
+                    : ExamRoomChooser.Choose(freeRooms, request.Students, request.SeatMarginPercent);
 
                 if (rooms is not null)
                 {
-                    options.Add(Score(request, date, start, end, rooms, labs));
+                    options.Add(Score(request, date, start, end, rooms));
                 }
             }
         }
@@ -165,6 +132,108 @@ public sealed class ExamTimeFinder(
             .ThenBy(o => o.Date)
             .ThenBy(o => o.Start)
             .Take(request.Limit)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The rooms of the chosen type that are free at one exact time, for booking the rooms a
+    /// lecturer picked. <see cref="ExamTimeRequest.From"/> and <see cref="ExamTimeRequest.To"/>
+    /// are ignored.
+    /// </summary>
+    /// <returns>
+    /// Null when the exam cannot be held then at all: not a future teaching day, not a start
+    /// time on the grid, or the batch or the lecturer is busy.
+    /// </returns>
+    public async Task<IReadOnlyList<ExamRoomCandidate>?> FreeRoomsAtAsync(
+        ExamTimeRequest request,
+        DateOnly date,
+        TimeOnly start,
+        CancellationToken cancellationToken = default)
+    {
+        request = request with { From = date, To = date, Days = null };
+        ValidateRequest(request);
+
+        var end = start.Add(request.Duration);
+        if (!StartTimes(date.DayOfWeek, request.Duration).Contains((start, end)))
+        {
+            return null;
+        }
+
+        var world = await LoadAsync(request, cancellationToken);
+
+        return world is null || !world.Dates.Contains(date)
+            ? null
+            : FreeRooms(request, world, date, start, end);
+    }
+
+    /// <summary>Everything the search needs, loaded once.</summary>
+    private sealed record World(
+        IReadOnlyList<DateOnly> Dates,
+        IReadOnlyList<CatalogHall> Halls,
+        ResourceFacts Facts,
+        ILookup<DateOnly, ScheduledClass> Busy,
+        IReadOnlyList<AvailabilityWindow> LecturerWindows,
+        DateTimeOffset Now);
+
+    private async Task<World?> LoadAsync(ExamTimeRequest request, CancellationToken ct)
+    {
+        var dates = await TeachingDatesAsync(request, ct);
+        var labs = request.Venue == ExamVenue.ComputerLabs;
+        var halls = (await catalog.GetHallsAsync(ct))
+            .Where(h => h.IsComputerLab == labs)
+            .ToList();
+
+        if (dates.Count == 0 || halls.Count == 0)
+        {
+            return null;
+        }
+
+        var from = SriLankaTime.ToUtc(dates[0], TimeOnly.MinValue);
+        var to = SriLankaTime.ToUtc(dates[^1].AddDays(1), TimeOnly.MinValue);
+        var hallIds = halls.Select(h => h.HallId).ToHashSet();
+
+        var facts = await resourceFacts.GetAsync(
+            hallIds, new HashSet<Guid> { request.LecturerId }, from, to, ct);
+
+        var excluded = request.ExcludedOccurrenceIds.ToHashSet();
+        var busy = (await occurrences.GetScheduledAsync(
+                new ScheduledClassQuery(
+                    from, to, hallIds,
+                    new HashSet<Guid> { request.LecturerId },
+                    new HashSet<Guid> { request.BatchId },
+                    excluded),
+                ct))
+            .Where(c => c.Status != OccurrenceStatus.Cancelled && !excluded.Contains(c.OccurrenceId))
+            .ToLookup(c => LocalDate(c.StartsAt));
+
+        var lecturerWindows = facts.Lecturers.TryGetValue(request.LecturerId, out var lecturer)
+            ? lecturer.Availability
+            : [];
+
+        return new World(dates, halls, facts, busy, lecturerWindows, clock.GetUtcNow());
+    }
+
+    /// <summary>The free rooms at one time, or null when the batch or the lecturer cannot sit it then.</summary>
+    private static List<ExamRoomCandidate>? FreeRooms(
+        ExamTimeRequest request, World world, DateOnly date, TimeOnly start, TimeOnly end)
+    {
+        var time = new TimeRange(SriLankaTime.ToUtc(date, start), SriLankaTime.ToUtc(date, end));
+        var sameDay = world.Busy[date].ToList();
+
+        if (time.Start <= world.Now ||
+            !BatchAndLecturerFree(request, time, sameDay) ||
+            LecturerUnavailable(time, world.LecturerWindows))
+        {
+            return null;
+        }
+
+        return world.Halls
+            .Where(h => world.Facts.Halls.TryGetValue(h.HallId, out var hall) &&
+                        RoomFree(h.HallId, hall, time, sameDay) &&
+                        !request.HeldRooms.Any(r => r.HallId == h.HallId && r.Time.Overlaps(time)))
+            .Select(h => new ExamRoomCandidate(
+                h.HallId, world.Facts.Halls[h.HallId].Name, h.BuildingId, h.BuildingName,
+                world.Facts.Halls[h.HallId].Capacity))
             .ToList();
     }
 
@@ -228,9 +297,10 @@ public sealed class ExamTimeFinder(
             new TimetableSlot(hallId, Guid.Empty, Guid.Empty, null, false, time), Slot(c)) is not null);
 
     private static ExamTimeOption Score(
-        ExamTimeRequest request, DateOnly date, TimeOnly start, TimeOnly end, ExamRoomChoice rooms, bool labs)
+        ExamTimeRequest request, DateOnly date, TimeOnly start, TimeOnly end, ExamRoomChoice rooms)
     {
         var count = rooms.Rooms.Count;
+        var labs = request.Venue == ExamVenue.ComputerLabs;
         var noun = labs ? (count == 1 ? "lab" : "labs") : (count == 1 ? "hall" : "halls");
         var otherExam = request.OtherExamDates.Contains(date);
 

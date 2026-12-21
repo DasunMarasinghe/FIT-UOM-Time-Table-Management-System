@@ -14,5 +14,9 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
             .WithMany()
             .HasForeignKey(u => u.BatchId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // Unique where set, so staff (null) are not affected.
+        b.Property(u => u.IndexNumber).HasMaxLength(16);
+        b.HasIndex(u => u.IndexNumber).IsUnique().HasFilter("\"IndexNumber\" IS NOT NULL");
     }
 }
