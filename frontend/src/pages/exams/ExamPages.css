@@ -1,0 +1,225 @@
+/* CA exam pages and the "Schedule CA exam" dialog (Figma 40–42), on top of CoordinatorPages.css. */
+
+.coord-dialog .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Three-part progress bar: Exam details · Pick a time · Review rooms */
+.exam-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.exam-step {
+  padding-top: 8px;
+  border-top: 4px solid #e2e8f0;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.exam-step-reached {
+  border-top-color: #2563eb;
+  color: #1d4ed8;
+}
+
+.exam-fieldset {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.exam-fieldset legend {
+  margin-bottom: 6px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.exam-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.exam-toggle {
+  min-width: 96px;
+  padding: 8px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.exam-chip-toggle {
+  min-width: 0;
+  border-radius: 999px;
+}
+
+.exam-toggle[aria-pressed='true'] {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.exam-toggle:focus-visible,
+.exam-venue:focus-within,
+.exam-option:focus-within {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.exam-venues {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.exam-venue,
+.exam-option {
+  display: flex;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.exam-venue {
+  flex-direction: column;
+}
+
+.exam-venue input,
+.exam-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.exam-venue-name {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.exam-venue-chosen,
+.exam-option-chosen {
+  border: 2px solid #2563eb;
+  padding: 11px;
+  background: #f8fbff;
+}
+
+.exam-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.exam-chip {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 13px;
+}
+
+.exam-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.exam-option {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.exam-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.exam-tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.exam-total th {
+  color: #0f172a;
+  font-weight: 600;
+  text-align: left;
+}
+
+.coord-dialog .coord-table-wrapper,
+.coord-dialog .coord-warning-box {
+  margin-bottom: 12px;
+}
+
+/* Details page */
+.exam-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 24px;
+  margin: 12px 0 0;
+}
+
+.exam-summary dt {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.exam-summary dd {
+  margin: 2px 0 0;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.exam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.exam-cancel-button {
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: #b91c1c;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.exam-cancel-button:hover {
+  text-decoration: underline;
+}
+

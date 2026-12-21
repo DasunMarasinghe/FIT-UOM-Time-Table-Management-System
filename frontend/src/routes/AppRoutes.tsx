@@ -36,6 +36,8 @@ import WorkloadBalancePage from '../pages/coordinator/WorkloadBalancePage'
 import ProblemsPage from '../pages/coordinator/ProblemsPage'
 import UnscheduledPage from '../pages/coordinator/UnscheduledPage'
 import ClassRequestsPage from '../pages/requests/ClassRequestsPage'
+import CaExamsPage from '../pages/exams/CaExamsPage'
+import ExamDetailsPage from '../pages/exams/ExamDetailsPage'
 import StudentChangesPage from '../pages/student/StudentChangesPage'
 import StudentNotificationsPage from '../pages/student/StudentNotificationsPage'
 import StudentTimetablePage from '../pages/student/StudentTimetablePage'
@@ -75,6 +77,17 @@ export default function AppRoutes() {
             element={<ProtectedRoute anyOf={[Roles.Coordinator, Roles.Admin, Roles.Lecturer]} />}
           >
             <Route index element={<FreeSlotFinderPage />} />
+          </Route>
+
+          {/* CA exams: lecturers and coordinators schedule, admins look; hall managers open exams in their halls. */}
+          <Route path="/exams" element={<ProtectedRoute anyOf={[Roles.Coordinator, Roles.Admin, Roles.Lecturer]} />}>
+            <Route index element={<CaExamsPage />} />
+          </Route>
+          <Route
+            path="/exams/:examId"
+            element={<ProtectedRoute anyOf={[Roles.Coordinator, Roles.Admin, Roles.Lecturer, Roles.HallManager]} />}
+          >
+            <Route index element={<ExamDetailsPage />} />
           </Route>
 
           <Route path="/lecturer" element={<ProtectedRoute role={Roles.Lecturer} />}>
