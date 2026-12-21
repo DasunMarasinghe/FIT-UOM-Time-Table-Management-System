@@ -9,18 +9,18 @@ namespace Timetable.Api.Data.Seed;
 /// <summary>One room of the faculty's list.</summary>
 /// <param name="Key">Fixed id key (SeedIds "hall:{Key}"). L1, L2, L3, LAB1 and LAB2 keep the keys of the
 /// earlier placeholder halls, because the sample timetable points at them.</param>
-/// <param name="InAnnex">Labs are in the annex, lecture halls in the main building.</param>
-public sealed record HallSpec(string Key, string Name, HallType Type, int Capacity, bool InAnnex);
+/// <param name="Phase">The building the room is in: 1 = FIT Phase 1, 2 = FIT Phase 2.</param>
+public sealed record HallSpec(string Key, string Name, HallType Type, int Capacity, int Phase);
 
 /// <summary>
 /// Development seed data for the halls module (Member 4): the faculty's rooms, equipment, opening
 /// hours, some lecturer availability, and allocations for the IT 2024 batch.
 /// Runs after AcademicSeeder and before StudentTimetableSeeder.
 ///
-/// The rooms are the faculty's own list ("Class Rooms &amp; Labs allocation"), see <see cref="FacultyHalls"/>.
-/// A database that already has halls is brought up to date instead of being skipped:
-/// untouched placeholder halls are renamed or removed and missing rooms are added (see
-/// <see cref="EnsureFacultyHallsAsync"/>).
+/// The rooms are the faculty's own, named and placed as on its floor directory board (FIT Phase 1
+/// and FIT Phase 2), see <see cref="FacultyHalls"/>. A database that already has halls is brought
+/// up to date instead of being skipped: halls that still have a name an earlier seed gave them are
+/// renamed or removed, and missing rooms are added (see <see cref="EnsureFacultyHallsAsync"/>).
 ///
 /// The development hall manager account (DbSeeder, "Seed:HallManagerEmail") is made the manager of
 /// the two sample buildings, so the hall manager screens have halls to show.
@@ -38,68 +38,111 @@ public sealed class HallsSeeder(
     private static readonly Guid AnnexBuildingId = SeedIds.For("building:annex");
 
     /// <summary>
-    /// The faculty's rooms, in the order of its allocation sheet: 13 lecture halls, then 19 labs.
-    /// TODO(Member 4): only the names are the faculty's. The buildings, seats and equipment are
+    /// The faculty's teaching rooms, named as on the faculty's floor directory board: the lecture
+    /// halls and auditoriums, Computer Laboratory 01 to 09 and the labs that classes use. Research
+    /// labs, offices and units on the board are not rooms classes are booked into.
+    /// Codes read floor, type, number, wing: 1LH01A is lecture hall 01 on floor 1 (0 = ground floor).
+    /// TODO(Member 4): only the names and buildings are the faculty's. The seats and equipment are
     /// placeholders until the real figures are known; change them here or in Halls &amp; Buildings.
-    /// Codes read floor, type, number, wing: 1LH01A is the first lecture hall on floor 1, wing A.
     /// </summary>
     public static readonly IReadOnlyList<HallSpec> FacultyHalls =
     [
-        // Lecture halls
-        Lecture("L1", "1LH01A", 120),
-        Lecture("L2", "1LH02A", 150),
-        Lecture("L3", "2LH01A", 120),
-        Lecture("3LH02A", "3LH02A"),
-        Lecture("3LH01A", "3LH01A"),
-        Lecture("4DL01", "4DL01", 60),
-        Lecture("4LH01A", "4LH01A"),
-        Lecture("4LH02A", "4LH02A"),
-        Lecture("0LH02A", "0LH02A"),
-        Lecture("0LH01A", "0LH01A"),
-        Lecture("1LH03A", "1LH03A"),
-        Lecture("2LH02A", "2LH02A"),
-        Lecture("2LH03A", "2LH03A"),
+        // Phase 1: lecture halls
+        Lecture("L1", "1LH01A - Lecture Hall - 01", 1, 120),          // floor 1
+        Lecture("L2", "1LH02A - Lecture Hall - 02", 1, 150),          // floor 1
+        Lecture("L3", "2LH01A - Lecture Hall - 03", 1, 120),          // floor 2
+        Lecture("3LH01A", "3LH01A - Lecture Hall - 04", 1),           // floor 3
+        Lecture("3LH02A", "3LH02A - Lecture Hall - 05", 1),           // floor 3
+        Lecture("4LH01A", "4LH01A - Auditorium - 01", 1),             // floor 4
 
-        // Labs
-        Lab("LAB1", "LAB1", 120),
-        Lab("LAB2", "LAB2", 60),
-        Lab("LAB3", "LAB3", 60),
-        Lab("LAB4", "LAB4", 60),
-        Lab("LAB5", "LAB5", 60),
-        Lab("LAB6", "LAB6", 60),
-        Lab("LAB7", "LAB 7", 60),
-        Lab("LAB8", "LAB 8", 60),
-        Lab("DE-LAB", "DE Lab (Hardware)", 40),
-        Lab("ES-LAB", "ES Lab (Hardware)", 40),
-        Lab("AI-LAB", "AI LAB", 40),
-        Lab("LAB30B", "Lab 30B", 30),
-        Lab("HPC-LAB", "HPC Lab", 30),
-        Lab("ERP-LAB", "ERP System Lab", 40),
-        Lab("EMBEDDED-LAB", "Electronic & Embedded System Lab", 40),
-        Lab("BEHAVIORAL-LAB", "Behavioral Science Lab", 40),
-        Lab("DATASCIENCE-LAB", "Data Science Lab", 40),
-        Lab("MAC-LAB", "MAC Lab", 40),
-        Lab("NETWORK-LAB", "Network Lab", 40),
+        // Phase 2: lecture halls
+        Lecture("0LH01A", "0LH01A - Lecture Hall - 06", 2),           // ground floor
+        Lecture("0LH02A", "0LH02A - Lecture Hall - 07", 2),           // ground floor
+        Lecture("1LH03A", "1LH03A - Lecture Hall - 08", 2),           // floor 1
+        Lecture("2LH02A", "2LH02A - Lecture Hall - 09", 2),           // floor 2
+        Lecture("2LH03A", "2LH03A - Lecture Hall - 10", 2),           // floor 2
+        Lecture("4LH02A", "4LH02A - Auditorium - 02", 2),             // floor 4
+
+        // Phase 1: labs
+        Lab("LAB1", "Computer Laboratory - 01", 1, 120),              // floor 1
+        Lab("LAB2", "Computer Laboratory - 02", 1, 60),               // floor 2
+        Lab("LAB3", "Computer Laboratory - 03", 1, 60),               // floor 3
+        Lab("LAB4", "Computer Laboratory - 04", 1, 60),               // floor 3
+        Lab("LAB5", "Computer Laboratory - 05", 1, 60),               // floor 2
+        Lab("LAB6", "Computer Laboratory - 06", 1, 60),               // floor 4
+        Lab("LAB9", "Computer Laboratory - 09", 1, 60),               // ground floor
+        Lab("DE-LAB", "Digital Electronics Laboratory", 1, 40),       // floor 4
+        Lab("EMBEDDED-LAB", "IES Laboratory (IoT & Embedded Systems Laboratory)", 1, 40), // ground floor
+
+        // Phase 2: labs
+        Lab("LAB7", "Computer Laboratory - 07", 2, 60),               // floor 1
+        Lab("LAB8", "Computer Laboratory - 08", 2, 60),               // floor 3
+        Lab("HPC-LAB", "HPC Lab (High Performance Computer Laboratory)", 2, 30),      // floor 2
+        Lab("ERP-LAB", "ERP Lab (Enterprise Resource Planning Laboratory)", 2, 40),   // ground floor
+        Lab("DATASCIENCE-LAB", "Data Science Laboratory", 2, 40),     // ground floor
+        Lab("BEHAVIORAL-LAB", "Behavioural Science Laboratory", 2, 40), // floor 4
+        Lab("ES-LAB", "Embedded Systems Laboratory", 2, 40),          // floor 4
     ];
 
-    private static HallSpec Lecture(string key, string name, int capacity = 100) =>
-        new(key, name, HallType.LectureHall, capacity, InAnnex: false);
+    private static HallSpec Lecture(string key, string name, int phase, int capacity = 100) =>
+        new(key, name, HallType.LectureHall, capacity, phase);
 
-    private static HallSpec Lab(string key, string name, int capacity) =>
-        new(key, name, HallType.ComputerLab, capacity, InAnnex: true);
+    private static HallSpec Lab(string key, string name, int phase, int capacity) =>
+        new(key, name, HallType.ComputerLab, capacity, phase);
 
-    /// <summary>The names the earlier placeholder halls had, by key.</summary>
-    private static readonly IReadOnlyDictionary<string, string> PlaceholderNames = new Dictionary<string, string>
+    private static Guid BuildingOf(HallSpec spec) => spec.Phase == 1 ? MainBuildingId : AnnexBuildingId;
+
+    /// <summary>
+    /// The names earlier versions of this seed gave each room, by key: the placeholder halls, then
+    /// the faculty's allocation sheet. A hall that still has one of them was never renamed by
+    /// anyone, so it may be brought up to date. Keys missing from <see cref="FacultyHalls"/> are
+    /// rooms that are no longer listed.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string[]> EarlierNames = new Dictionary<string, string[]>
     {
-        ["L1"] = "Lecture Hall 01",
-        ["L2"] = "Lecture Hall 02",
-        ["L3"] = "Lecture Hall 03",
-        ["L4"] = "Main Auditorium",
-        ["L5"] = "Seminar Room 01",
-        ["L6"] = "Seminar Room 02",
-        ["LAB1"] = "Computer Lab 01",
-        ["LAB2"] = "Computer Lab 02",
+        ["L1"] = ["Lecture Hall 01", "1LH01A"],
+        ["L2"] = ["Lecture Hall 02", "1LH02A"],
+        ["L3"] = ["Lecture Hall 03", "2LH01A"],
+        ["L4"] = ["Main Auditorium"],
+        ["L5"] = ["Seminar Room 01"],
+        ["L6"] = ["Seminar Room 02"],
+        ["3LH01A"] = ["3LH01A"],
+        ["3LH02A"] = ["3LH02A"],
+        ["4LH01A"] = ["4LH01A"],
+        ["4LH02A"] = ["4LH02A"],
+        ["0LH01A"] = ["0LH01A"],
+        ["0LH02A"] = ["0LH02A"],
+        ["1LH03A"] = ["1LH03A"],
+        ["2LH02A"] = ["2LH02A"],
+        ["2LH03A"] = ["2LH03A"],
+        ["4DL01"] = ["4DL01"],
+        ["LAB1"] = ["Computer Lab 01", "LAB1"],
+        ["LAB2"] = ["Computer Lab 02", "LAB2"],
+        ["LAB3"] = ["LAB3"],
+        ["LAB4"] = ["LAB4"],
+        ["LAB5"] = ["LAB5"],
+        ["LAB6"] = ["LAB6"],
+        ["LAB7"] = ["LAB 7"],
+        ["LAB8"] = ["LAB 8"],
+        ["DE-LAB"] = ["DE Lab (Hardware)"],
+        ["ES-LAB"] = ["ES Lab (Hardware)"],
+        ["AI-LAB"] = ["AI LAB"],
+        ["LAB30B"] = ["Lab 30B"],
+        ["HPC-LAB"] = ["HPC Lab"],
+        ["ERP-LAB"] = ["ERP System Lab"],
+        ["EMBEDDED-LAB"] = ["Electronic & Embedded System Lab"],
+        ["BEHAVIORAL-LAB"] = ["Behavioral Science Lab"],
+        ["DATASCIENCE-LAB"] = ["Data Science Lab"],
+        ["MAC-LAB"] = ["MAC Lab"],
+        ["NETWORK-LAB"] = ["Network Lab"],
     };
+
+    /// <summary>The buildings' names, and the names earlier versions of this seed gave them.</summary>
+    private static readonly (Guid Id, string Name, string Earlier)[] BuildingNames =
+    [
+        (MainBuildingId, "FIT Phase 1", "FIT Main Building"),
+        (AnnexBuildingId, "FIT Phase 2", "FIT Annex"),
+    ];
 
     private static readonly string[] EquipmentNames =
         ["Projector", "Smart board", "Sound system", "Air conditioning", "Computers"];
@@ -127,8 +170,8 @@ public sealed class HallsSeeder(
         }
 
         // ---------- Buildings, halls, equipment and opening hours ----------
-        var main = Building("main", "FIT Main Building", "Faculty of Information Technology, Katubedda");
-        var annex = Building("annex", "FIT Annex", "Faculty of Information Technology, Katubedda");
+        var main = Building("main", "FIT Phase 1", "Faculty of Information Technology, Katubedda");
+        var annex = Building("annex", "FIT Phase 2", "Faculty of Information Technology, Katubedda");
 
         var halls = FacultyHalls.Select(NewHall).ToList();
         var hallEquipment = halls.SelectMany(EquipmentOf).ToList();
@@ -216,7 +259,7 @@ public sealed class HallsSeeder(
     {
         Id = HallId(spec.Key),
         Name = spec.Name,
-        BuildingId = spec.InAnnex ? AnnexBuildingId : MainBuildingId,
+        BuildingId = BuildingOf(spec),
         Capacity = spec.Capacity,
         HallType = spec.Type,
     };
@@ -259,26 +302,38 @@ public sealed class HallsSeeder(
     /// Brings a database that was seeded earlier up to date with <see cref="FacultyHalls"/>,
     /// without wiping it. Anything someone has changed is left alone:
     /// <list type="bullet">
-    /// <item>a placeholder hall that still has its placeholder name is renamed (a hall someone
-    /// renamed is kept);</item>
-    /// <item>a placeholder hall that is not in the list is removed, if still untouched and never used;</item>
+    /// <item>a building that still has its earlier name is renamed (FIT Phase 1, FIT Phase 2);</item>
+    /// <item>a hall that still has a name an earlier seed gave it is renamed and moved to its
+    /// building (a hall someone renamed is kept as it is);</item>
+    /// <item>a hall that is no longer listed is removed, if still untouched and never used;</item>
     /// <item>a room of the list that does not exist is added, with its equipment and opening hours
     /// (a room someone deleted is not brought back).</item>
     /// </list>
     /// </summary>
     private async Task EnsureFacultyHallsAsync(CancellationToken ct)
     {
+        foreach (var (id, name, earlier) in BuildingNames)
+        {
+            if (await db.Buildings.SingleOrDefaultAsync(b => b.Id == id, ct) is { } building && building.Name == earlier)
+            {
+                building.Name = name;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+
         var listed = FacultyHalls.ToDictionary(s => s.Key);
-        var ids = listed.Keys.Concat(PlaceholderNames.Keys).Select(HallId).ToList();
+        var ids = listed.Keys.Concat(EarlierNames.Keys).Select(HallId).ToList();
         var known = await db.Halls.IgnoreQueryFilters().Where(h => ids.Contains(h.Id)).ToDictionaryAsync(h => h.Id, ct);
+        var buildingIds = (await db.Buildings.Select(b => b.Id).ToListAsync(ct)).ToHashSet();
 
         var renamed = 0;
         var removed = 0;
         var added = 0;
 
-        foreach (var (key, placeholder) in PlaceholderNames)
+        foreach (var (key, earlierNames) in EarlierNames)
         {
-            if (!known.TryGetValue(HallId(key), out var hall) || hall.DeletedAt is not null || hall.Name != placeholder)
+            if (!known.TryGetValue(HallId(key), out var hall) || hall.DeletedAt is not null || !earlierNames.Contains(hall.Name))
             {
                 continue;
             }
@@ -288,6 +343,11 @@ public sealed class HallsSeeder(
                 if (!await db.Halls.AnyAsync(h => h.Name == spec.Name, ct))
                 {
                     hall.Name = spec.Name;
+                    if (buildingIds.Contains(BuildingOf(spec)))
+                    {
+                        hall.BuildingId = BuildingOf(spec);
+                    }
+
                     renamed++;
                 }
             }
@@ -302,9 +362,8 @@ public sealed class HallsSeeder(
 
         await db.SaveChangesAsync(ct);
 
-        // Equipment types and buildings are only used if they are still there.
+        // Equipment types are only used if they are still there.
         var typeIds = (await db.Equipment.Select(e => e.Id).ToListAsync(ct)).ToHashSet();
-        var buildingIds = (await db.Buildings.Select(b => b.Id).ToListAsync(ct)).ToHashSet();
 
         foreach (var spec in FacultyHalls.Where(s => !known.ContainsKey(HallId(s.Key))))
         {
@@ -325,15 +384,17 @@ public sealed class HallsSeeder(
         if (renamed + removed + added > 0)
         {
             logger.LogInformation(
-                "The faculty's room list was applied: {Renamed} halls renamed, {Removed} placeholders removed, {Added} halls added.",
+                "The faculty's room list was applied: {Renamed} halls renamed, {Removed} halls removed, {Added} halls added.",
                 renamed, removed, added);
         }
     }
 
-    /// <summary>No class, class date or maintenance refers to the hall.</summary>
+    /// <summary>No class, class date, class change, CA exam or maintenance refers to the hall.</summary>
     private async Task<bool> IsUnusedAsync(Guid hallId, CancellationToken ct) =>
         !await db.Sessions.IgnoreQueryFilters().AnyAsync(s => s.HallId == hallId, ct) &&
         !await db.Occurrences.IgnoreQueryFilters().AnyAsync(o => o.HallId == hallId, ct) &&
+        !await db.SessionChanges.IgnoreQueryFilters().AnyAsync(c => c.PreviousHallId == hallId || c.NewHallId == hallId, ct) &&
+        !await db.ExamRooms.IgnoreQueryFilters().AnyAsync(r => r.HallId == hallId, ct) &&
         !await db.HallMaintenance.IgnoreQueryFilters().AnyAsync(m => m.HallId == hallId, ct);
 
     /// <summary>
