@@ -16,6 +16,7 @@ import { examDate, examState, lengthLabel, roomCount, stateBadges, stateLabels, 
 import '../coordinator/CoordinatorPages.css'
 import '../common/SharedPages.css'
 import './ExamPages.css'
+import { REASON_MAX_LENGTH } from '../../constants/limits'
 
 /** Figma 41: one CA exam, its rooms and the index range seated in each. */
 export default function ExamDetailsPage() {
@@ -292,7 +293,7 @@ function CancelExamDialog({ token, exam, onCancelled, onClose }: CancelExamDialo
           {(input) => (
             <input
               {...input}
-              maxLength={500}
+              maxLength={REASON_MAX_LENGTH}
               placeholder="Moved to the end-semester exam"
               value={reason}
               onChange={(e) => setReason(e.target.value)}

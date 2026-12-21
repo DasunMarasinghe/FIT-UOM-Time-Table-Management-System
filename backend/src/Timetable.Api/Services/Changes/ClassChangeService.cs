@@ -39,6 +39,12 @@ public sealed class ClassChangeService(
     UserManager<ApplicationUser> users,
     TimeProvider clock)
 {
+    /// <summary>How many days ahead free times are suggested for a moved class.</summary>
+    private const int SuggestionDays = 14;
+
+    /// <summary>How many free times are suggested.</summary>
+    private const int SuggestionLimit = 5;
+
     public async Task<ClassChangeResultDto> CancelAsync(
         Caller caller, Guid occurrenceId, CancelClassRequest input, CancellationToken ct)
     {
@@ -206,7 +212,7 @@ public sealed class ClassChangeService(
         }
     }
 
-    /// <summary>Times in the next two weeks when the batch, the lecturer and the hall are free.</summary>
+    /// <summary>Times in the next <see cref="SuggestionDays"/> days when the batch, the lecturer and the hall are free.</summary>
     private async Task<IReadOnlyList<FreeSlotDto>> SuggestAsync(
         OccurrenceRow occurrence, DateOnly from, TimeSpan length, Guid hallId, CancellationToken ct)
     {
@@ -223,8 +229,8 @@ public sealed class ClassChangeService(
                 HallId = hallId,
                 IsOnline = occurrence.IsOnline,
                 From = from,
-                To = from.AddDays(13),
-                Limit = 5,
+                To = from.AddDays(SuggestionDays - 1),
+                Limit = SuggestionLimit,
             }, ct);
         }
         catch (Exception ex) when (ex is ApiException or ArgumentException)
@@ -277,16 +283,16 @@ public sealed class ClassChangeService(
     /// <summary>Records where the class is now, before it is changed.</summary>
     private static SessionChange StartChange(
         Caller caller, OccurrenceRow occurrence, SessionChangeType type, string reason) => new()
-    {
-        OccurrenceId = occurrence.Id,
-        Type = type,
-        Reason = reason.Trim(),
-        ChangedByUserId = caller.UserId,
-        PreviousDate = occurrence.Date,
-        PreviousStartTime = TimeOnly.FromDateTime(SriLankaTime.ToLocal(occurrence.StartsAt)),
-        PreviousEndTime = TimeOnly.FromDateTime(SriLankaTime.ToLocal(occurrence.EndsAt)),
-        PreviousHallId = occurrence.HallId,
-    };
+        {
+            OccurrenceId = occurrence.Id,
+            Type = type,
+            Reason = reason.Trim(),
+            ChangedByUserId = caller.UserId,
+            PreviousDate = occurrence.Date,
+            PreviousStartTime = TimeOnly.FromDateTime(SriLankaTime.ToLocal(occurrence.StartsAt)),
+            PreviousEndTime = TimeOnly.FromDateTime(SriLankaTime.ToLocal(occurrence.EndsAt)),
+            PreviousHallId = occurrence.HallId,
+        };
 
     /// <summary>
     /// Tells the lecturer, the batch and the managers of the halls involved; coordinators too

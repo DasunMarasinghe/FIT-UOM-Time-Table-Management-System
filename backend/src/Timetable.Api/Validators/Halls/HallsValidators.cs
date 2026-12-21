@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Contracts.Halls;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Identity;
 
 namespace Timetable.Api.Validators.Halls;
@@ -29,7 +30,7 @@ public class HallRequestValidator : AbstractValidator<HallRequest>
     public HallRequestValidator(ApplicationDbContext db)
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.Capacity).InclusiveBetween(1, 1000);
+        RuleFor(x => x.Capacity).InclusiveBetween(1, InputLimits.MaxCount);
         RuleFor(x => x.HallType).IsInEnum();
         RuleFor(x => x.BuildingId).NotEmpty()
             .MustAsync((id, ct) => db.Buildings.AnyAsync(b => b.Id == id, ct))
@@ -49,7 +50,7 @@ public class HallEquipmentRequestValidator : AbstractValidator<HallEquipmentRequ
 {
     public HallEquipmentRequestValidator(ApplicationDbContext db)
     {
-        RuleFor(x => x.Quantity).InclusiveBetween(1, 1000);
+        RuleFor(x => x.Quantity).InclusiveBetween(1, InputLimits.MaxCount);
         RuleFor(x => x.Condition).IsInEnum();
         RuleFor(x => x.EquipmentId).NotEmpty()
             .MustAsync((id, ct) => db.Equipment.AnyAsync(e => e.Id == id, ct))
@@ -79,7 +80,7 @@ public class MaintenanceRequestValidator : AbstractValidator<MaintenanceRequest>
         RuleFor(x => x.EndsAt).GreaterThan(x => x.StartsAt).WithMessage("Maintenance must end after it starts.");
         RuleFor(x => x).Must(x => x.EndsAt - x.StartsAt <= TimeSpan.FromDays(366))
             .WithName("EndsAt").WithMessage("Maintenance cannot last longer than a year.");
-        RuleFor(x => x.Reason).NotEmpty().MaximumLength(500);
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(TextLimits.Reason);
     }
 }
 
@@ -89,7 +90,7 @@ public class LecturerAvailabilityItemValidator : AbstractValidator<LecturerAvail
     {
         RuleFor(x => x.DayOfWeek).IsInEnum();
         RuleFor(x => x.EndTime).GreaterThan(x => x.StartTime).WithMessage("End time must be after start time.");
-        RuleFor(x => x.Reason).MaximumLength(300);
+        RuleFor(x => x.Reason).MaximumLength(TextLimits.Note);
     }
 }
 
@@ -120,7 +121,7 @@ public class AllocationRequestValidator : AbstractValidator<AllocationRequest>
 {
     public AllocationRequestValidator(ApplicationDbContext db)
     {
-        RuleFor(x => x.WeeklyHours).InclusiveBetween(1, 40);
+        RuleFor(x => x.WeeklyHours).InclusiveBetween(1, InputLimits.MaxWeeklyHours);
         RuleFor(x => x.Role).IsInEnum();
         RuleFor(x => x.OfferingId).NotEmpty()
             .MustAsync((id, ct) => db.Offerings.AnyAsync(o => o.Id == id, ct))
@@ -147,7 +148,7 @@ public class HallSuggestionQueryValidator : AbstractValidator<HallSuggestionQuer
             .MustAsync((id, ct) => db.Batches.AnyAsync(b => b.Id == id, ct))
             .WithName("BatchId").WithMessage("Batch does not exist.")
             .When(x => x.BatchId is not null);
-        RuleFor(x => x.Students).InclusiveBetween(1, 1000).When(x => x.Students is not null);
+        RuleFor(x => x.Students).InclusiveBetween(1, InputLimits.MaxCount).When(x => x.Students is not null);
         RuleFor(x => x.SessionType).IsInEnum();
         RuleFor(x => x.Equipment)
             .MustAsync(async (ids, ct) =>

@@ -39,6 +39,9 @@ public sealed record ExamRoomChoice(IReadOnlyList<ExamRoomPick> Rooms, int Stude
 /// </summary>
 public static class ExamRoomChooser
 {
+    /// <summary>The largest share of seats that may be kept empty between students.</summary>
+    public const int MaxMarginPercent = 50;
+
     /// <summary>The seats left for students in a room once <paramref name="marginPercent"/> is kept empty.</summary>
     public static int UsableSeats(int capacity, int marginPercent) =>
         capacity * (100 - marginPercent) / 100;
@@ -51,7 +54,7 @@ public static class ExamRoomChooser
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(students, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(marginPercent, 0);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(marginPercent, 50);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(marginPercent, MaxMarginPercent);
 
         var rooms = freeRooms
             .Select(r => new ExamRoomPick(

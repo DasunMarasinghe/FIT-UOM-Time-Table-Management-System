@@ -1,5 +1,5 @@
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Timetable.Api.Common.Errors;
 using Timetable.Api.Data;
 using Timetable.Application.Academic;

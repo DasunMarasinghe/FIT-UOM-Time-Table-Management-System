@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Timetable.Api.Contracts.Student;
 using Timetable.Api.Contracts.Timetable;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Identity;
 using Timetable.Api.Services.Timetable;
 using Timetable.Api.Validators.Timetable;
-using Timetable.Api.Contracts.Student;
 
 namespace Timetable.Api.Controllers.Student;
 

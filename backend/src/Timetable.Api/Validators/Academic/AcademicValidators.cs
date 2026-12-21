@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Contracts.Academic;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Common;
 
 namespace Timetable.Api.Validators.Academic;
 
@@ -47,7 +48,7 @@ public class BatchRequestValidator : AbstractValidator<BatchRequest>
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
         RuleFor(x => x.IntakeYear).InclusiveBetween(2000, AcademicRules.MaxIntakeYear)
             .WithMessage(x => $"Intake year must be between 2000 and {AcademicRules.MaxIntakeYear}.");
-        RuleFor(x => x.Size).InclusiveBetween(1, 1000);
+        RuleFor(x => x.Size).InclusiveBetween(1, InputLimits.MaxCount);
         RuleFor(x => x.DegreeProgrammeId).NotEmpty()
             .MustAsync((id, ct) => db.DegreeProgrammes.AnyAsync(p => p.Id == id, ct))
             .WithMessage("Degree programme does not exist.");
@@ -62,7 +63,7 @@ public class SubjectRequestValidator : AbstractValidator<SubjectRequest>
             .WithMessage("Subject code must be two capital letters and four digits, e.g. IN2101.");
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Credits).GreaterThan(0).LessThanOrEqualTo(20);
-        RuleFor(x => x.WeeklyHours).InclusiveBetween(1, 40);
+        RuleFor(x => x.WeeklyHours).InclusiveBetween(1, InputLimits.MaxWeeklyHours);
         RuleFor(x => x.DepartmentId).NotEmpty()
             .MustAsync((id, ct) => db.Departments.AnyAsync(d => d.Id == id, ct))
             .WithMessage("Department does not exist.");
@@ -126,7 +127,7 @@ public class LecturerRequestValidator : AbstractValidator<LecturerRequest>
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Email).EmailAddress().MaximumLength(256).When(x => !string.IsNullOrEmpty(x.Email));
         RuleFor(x => x.Title).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.MaxWeeklyHours).InclusiveBetween(1, 40);
+        RuleFor(x => x.MaxWeeklyHours).InclusiveBetween(1, InputLimits.MaxWeeklyHours);
         RuleFor(x => x.DepartmentId).NotEmpty()
             .MustAsync((id, ct) => db.Departments.AnyAsync(d => d.Id == id, ct))
             .WithMessage("Department does not exist.");
@@ -141,7 +142,7 @@ public class OfferingRequestValidator : AbstractValidator<OfferingRequest>
 {
     public OfferingRequestValidator(ApplicationDbContext db)
     {
-        RuleFor(x => x.ExpectedStudents).InclusiveBetween(1, 1000);
+        RuleFor(x => x.ExpectedStudents).InclusiveBetween(1, InputLimits.MaxCount);
         RuleFor(x => x.SemesterId).NotEmpty()
             .MustAsync((id, ct) => db.Semesters.AnyAsync(s => s.Id == id, ct))
             .WithMessage("Semester does not exist.");

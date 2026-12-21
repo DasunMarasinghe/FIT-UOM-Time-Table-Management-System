@@ -23,18 +23,18 @@ public class HallClashFactsTests(PostgresApiFactory factory) : IClassFixture<Pos
     /// <summary>A weekly Monday lecture, 08:15–10:15, for IN2101 / IT 2024 (100 students expected).</summary>
     private static Dictionary<string, object?> Body(
         Scenario s, Guid hallId, Guid? offeringId = null, Guid? lecturerId = null) => new()
-    {
-        ["offeringId"] = offeringId ?? s.It2101,
-        ["lecturerId"] = lecturerId ?? s.LecturerA,
-        ["hallId"] = hallId,
-        ["dayOfWeek"] = "MONDAY",
-        ["startTime"] = "08:15:00",
-        ["endTime"] = "10:15:00",
-        ["sessionType"] = "LECTURE",
-        ["recurrence"] = "WEEKLY",
-        ["isOnline"] = false,
-        ["groupNumber"] = null,
-    };
+        {
+            ["offeringId"] = offeringId ?? s.It2101,
+            ["lecturerId"] = lecturerId ?? s.LecturerA,
+            ["hallId"] = hallId,
+            ["dayOfWeek"] = "MONDAY",
+            ["startTime"] = "08:15:00",
+            ["endTime"] = "10:15:00",
+            ["sessionType"] = "LECTURE",
+            ["recurrence"] = "WEEKLY",
+            ["isOnline"] = false,
+            ["groupNumber"] = null,
+        };
 
     private async Task<(Guid Id, string Name)> AddHallAsync(int capacity = 200, Action<Hall>? configure = null)
     {
@@ -199,15 +199,15 @@ public class HallClashFactsTests(PostgresApiFactory factory) : IClassFixture<Pos
         {
             h.Equipment.Add(new HallEquipment { Equipment = working, Quantity = 1 });
             h.Equipment.Add(new HallEquipment
-                { Equipment = broken, Quantity = 1, Condition = EquipmentCondition.OutOfOrder });
+            { Equipment = broken, Quantity = 1, Condition = EquipmentCondition.OutOfOrder });
             h.Maintenance.Add(new HallMaintenance
-                { StartsAt = At(day, 9), EndsAt = At(day, 11), Reason = "Inside the window" });
+            { StartsAt = At(day, 9), EndsAt = At(day, 11), Reason = "Inside the window" });
             h.Maintenance.Add(new HallMaintenance
-                { StartsAt = At(day.AddDays(30), 9), EndsAt = At(day.AddDays(30), 11), Reason = "Later" });
+            { StartsAt = At(day.AddDays(30), 9), EndsAt = At(day.AddDays(30), 11), Reason = "Later" });
             h.Availability.Add(new HallAvailability
-                { DayOfWeek = DayOfWeek.Monday, StartTime = new TimeOnly(8, 0), EndTime = new TimeOnly(18, 0) });
+            { DayOfWeek = DayOfWeek.Monday, StartTime = new TimeOnly(8, 0), EndTime = new TimeOnly(18, 0) });
             h.Availability.Add(new HallAvailability
-                { DayOfWeek = DayOfWeek.Tuesday, StartTime = new TimeOnly(8, 0), EndTime = new TimeOnly(18, 0) });
+            { DayOfWeek = DayOfWeek.Tuesday, StartTime = new TimeOnly(8, 0), EndTime = new TimeOnly(18, 0) });
         });
 
         // A removed (soft-deleted) window must not come back.

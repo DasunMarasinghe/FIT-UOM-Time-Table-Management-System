@@ -25,18 +25,18 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         string type = "LECTURE",
         bool isOnline = false,
         int? group = null) => new()
-    {
-        ["offeringId"] = offeringId ?? s.It2101,
-        ["lecturerId"] = lecturerId ?? s.LecturerA,
-        ["hallId"] = hallId ?? s.NextHall(),
-        ["dayOfWeek"] = day,
-        ["startTime"] = start,
-        ["endTime"] = end,
-        ["sessionType"] = type,
-        ["recurrence"] = "WEEKLY",
-        ["isOnline"] = isOnline,
-        ["groupNumber"] = group,
-    };
+        {
+            ["offeringId"] = offeringId ?? s.It2101,
+            ["lecturerId"] = lecturerId ?? s.LecturerA,
+            ["hallId"] = hallId ?? s.NextHall(),
+            ["dayOfWeek"] = day,
+            ["startTime"] = start,
+            ["endTime"] = end,
+            ["sessionType"] = type,
+            ["recurrence"] = "WEEKLY",
+            ["isOnline"] = isOnline,
+            ["groupNumber"] = group,
+        };
 
     private static async Task<JsonElement> Json(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>());

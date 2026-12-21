@@ -9,11 +9,10 @@ using Timetable.Api.Domain.Changes;
 using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Exams;
 using Timetable.Api.Domain.Halls;
+using Timetable.Api.Domain.Identity;
 using Timetable.Api.Domain.Notifications;
 using Timetable.Api.Domain.Requests;
-
 using Timetable.Api.Domain.Timetable;
-using Timetable.Api.Domain.Identity;
 
 namespace Timetable.Api.Data;
 
@@ -91,6 +90,9 @@ public class ApplicationDbContext
         ApplyBaseEntityConventions(modelBuilder);
     }
 
+    /// <summary>Enums are stored as UPPER_SNAKE text; the longest name fits easily.</summary>
+    private const int EnumColumnLength = 32;
+
     private static void ApplyBaseEntityConventions(ModelBuilder modelBuilder)
     {
         var entityTypes = modelBuilder.Model.GetEntityTypes()
@@ -115,7 +117,7 @@ public class ApplicationDbContext
                     var converter = (ValueConverter)Activator.CreateInstance(
                         typeof(UpperSnakeEnumConverter<>).MakeGenericType(enumType))!;
                     property.SetValueConverter(converter);
-                    property.SetMaxLength(32);
+                    property.SetMaxLength(EnumColumnLength);
                 }
             }
 

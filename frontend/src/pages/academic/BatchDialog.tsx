@@ -6,6 +6,7 @@ import type { Batch, Programme } from '../../services/academicService'
 import Dialog from '../common/Dialog'
 import Field from '../common/Field'
 import type { SavedResult } from './SavedDialog'
+import { MAX_COUNT } from '../../constants/limits'
 
 interface BatchDialogProps {
   token: string
@@ -147,7 +148,7 @@ export default function BatchDialog({ token, programmes, batch, onDone, onClose 
                 {...input}
                 type="number"
                 min={1}
-                max={1000}
+                max={MAX_COUNT}
                 value={form.size}
                 onChange={(e) => set('size', e.target.value)}
               />

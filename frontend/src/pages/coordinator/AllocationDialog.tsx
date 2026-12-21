@@ -12,6 +12,7 @@ import type { Allocation, AllocationRole, LecturerSuggestion } from '../../servi
 import type { Offering } from '../../services/timetableService'
 import Dialog from '../common/Dialog'
 import Field from '../common/Field'
+import { MAX_WEEKLY_HOURS } from '../../constants/limits'
 
 interface AllocationDialogProps {
   token: string
@@ -227,7 +228,7 @@ export default function AllocationDialog({
                 {...input}
                 type="number"
                 min={1}
-                max={40}
+                max={MAX_WEEKLY_HOURS}
                 value={weeklyHours}
                 onChange={(e) => setWeeklyHours(e.target.value)}
               />

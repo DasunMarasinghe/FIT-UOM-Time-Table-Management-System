@@ -8,6 +8,7 @@ import type { AvailabilityWindow } from '../../services/allocationService'
 import Dialog from '../common/Dialog'
 import Field from '../common/Field'
 import type { SavedResult } from './SavedDialog'
+import { MAX_WEEKLY_HOURS } from '../../constants/limits'
 
 interface LecturerDialogProps {
   token: string
@@ -196,7 +197,7 @@ export default function LecturerDialog({ token, departments, lecturer, onDone, o
                 {...input}
                 type="number"
                 min={1}
-                max={40}
+                max={MAX_WEEKLY_HOURS}
                 value={form.maxWeeklyHours}
                 onChange={(e) => set('maxWeeklyHours', e.target.value)}
               />

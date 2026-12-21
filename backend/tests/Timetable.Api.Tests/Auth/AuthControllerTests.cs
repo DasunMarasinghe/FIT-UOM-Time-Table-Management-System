@@ -5,8 +5,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Timetable.Api.Data;
 using Timetable.Api.Contracts.Auth;
+using Timetable.Api.Data;
 using Timetable.Api.Data.Seed;
 using Timetable.Api.Domain.Identity;
 

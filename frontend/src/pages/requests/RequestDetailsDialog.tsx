@@ -13,6 +13,7 @@ import type { Hall } from '../../services/timetableService'
 import Dialog from '../common/Dialog'
 import { hhmm, shortDate } from '../student/studentDates'
 import { isOpen, statusBadges, statusLabels, typeLabels } from './requestText'
+import { REASON_MAX_LENGTH } from '../../constants/limits'
 
 interface RequestDetailsDialogProps {
   token: string
@@ -172,7 +173,7 @@ export default function RequestDetailsDialog({
           <>
             <label className="coord-field">
               <span>Comment or reason</span>
-              <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+              <input value={reason} maxLength={REASON_MAX_LENGTH} onChange={(e) => setReason(e.target.value)} />
             </label>
             {reasonError && <p className="coord-field-error">{reasonError}</p>}
             <div className="coord-dialog-buttons">

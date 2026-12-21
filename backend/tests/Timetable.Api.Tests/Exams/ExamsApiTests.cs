@@ -47,7 +47,7 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
             ExpectedStudents = batch.Size,
         };
         var allocation = new Allocation
-            { Offering = offering, LecturerId = lecturer ?? s.LecturerA, WeeklyHours = 2, Role = AllocationRole.Main };
+        { Offering = offering, LecturerId = lecturer ?? s.LecturerA, WeeklyHours = 2, Role = AllocationRole.Main };
 
         // Index numbers unique across tests: a random prefix, then a running number.
         var prefix = Random.Shared.Next(100, 999);

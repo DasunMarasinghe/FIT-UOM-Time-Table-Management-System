@@ -24,6 +24,9 @@ public sealed class MyTimetableService(ApplicationDbContext db, TimeProvider clo
 {
     private static readonly TimeSpan RecentChange = TimeSpan.FromHours(48);
 
+    /// <summary>How many days ahead the "next class" is looked for.</summary>
+    private const int NextClassLookaheadDays = 14;
+
     private DateOnly Today => DateOnly.FromDateTime(SriLankaTime.ToLocal(clock.GetUtcNow()));
 
     /// <summary>Lecturers see their own classes, hall managers their halls, everyone else their batch.</summary>
@@ -80,7 +83,7 @@ public sealed class MyTimetableService(ApplicationDbContext db, TimeProvider clo
 
         var week = await ClassesAsync(audience, monday, monday.AddDays(6), ct);
         var movedAway = await MovedAwayAsync(audience, monday, monday.AddDays(6), ct);
-        var next = (await ClassesAsync(audience, today, today.AddDays(14), ct))
+        var next = (await ClassesAsync(audience, today, today.AddDays(NextClassLookaheadDays), ct))
             .FirstOrDefault(c => c.Status != OccurrenceStatus.Cancelled
                                  && (c.Date > today || c.StartTime > TimeOnly.FromDateTime(now)));
         var live = week.Where(c => c.Status != OccurrenceStatus.Cancelled).ToList();

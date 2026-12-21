@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Timetable.Api.Data;
 using Timetable.Api.Domain.Halls;
 using Timetable.Api.Domain.Identity;
-using Timetable.Api.Data;
 
 namespace Timetable.Api.Data.Seed;
 
@@ -42,8 +42,8 @@ public sealed class HallsSeeder(
     /// halls and auditoriums, Computer Laboratory 01 to 09 and the labs that classes use. Research
     /// labs, offices and units on the board are not rooms classes are booked into.
     /// Codes read floor, type, number, wing: 1LH01A is lecture hall 01 on floor 1 (0 = ground floor).
-    /// TODO(Member 4): only the names and buildings are the faculty's. The seats and equipment are
-    /// placeholders until the real figures are known; change them here or in Halls &amp; Buildings.
+    /// The names and buildings are the faculty's. Seats and equipment are sample figures: the hall
+    /// manager sets the real ones in Halls &amp; Buildings.
     /// </summary>
     public static readonly IReadOnlyList<HallSpec> FacultyHalls =
     [

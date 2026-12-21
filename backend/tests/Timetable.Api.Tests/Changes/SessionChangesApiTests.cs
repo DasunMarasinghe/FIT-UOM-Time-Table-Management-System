@@ -75,10 +75,10 @@ public class SessionChangesApiTests(PostgresApiFactory factory) : IClassFixture<
 
     private static Dictionary<string, object?> NewTime(
         DateOnly date, Guid? hall = null, string start = "10:30:00", string end = "12:30:00") => new()
-    {
-        ["date"] = date.ToString("yyyy-MM-dd"), ["startTime"] = start, ["endTime"] = end,
-        ["hallId"] = hall, ["reason"] = "Lecturer attending a conference",
-    };
+        {
+            ["date"] = date.ToString("yyyy-MM-dd"), ["startTime"] = start, ["endTime"] = end,
+            ["hallId"] = hall, ["reason"] = "Lecturer attending a conference",
+        };
 
     private static async Task<JsonElement> Ok(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
     {

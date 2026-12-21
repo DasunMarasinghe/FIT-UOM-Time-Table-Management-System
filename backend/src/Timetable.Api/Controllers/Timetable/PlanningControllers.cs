@@ -6,8 +6,8 @@ using Timetable.Api.Common.Errors;
 using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Timetable;
 using Timetable.Api.Data;
-using Timetable.Api.Services.Timetable;
 using Timetable.Api.Domain.Identity;
+using Timetable.Api.Services.Timetable;
 
 namespace Timetable.Api.Controllers.Timetable;
 

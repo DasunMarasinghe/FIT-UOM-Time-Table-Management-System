@@ -43,6 +43,9 @@ public sealed class TimetableProblemScanner(IClashService clashes)
 {
     public const string NoClasses = "NO_CLASSES";
 
+    /// <summary>Length of a GUID written as text with dashes ("D" format).</summary>
+    private const int GuidTextLength = 36;
+
     public async Task<IReadOnlyList<TimetableProblem>> ScanAsync(
         IReadOnlyList<ScannedClass> futureClasses,
         IReadOnlyCollection<ScannedSession> sessions,
@@ -114,10 +117,10 @@ public sealed class TimetableProblemScanner(IClashService clashes)
         code = string.Empty;
         sessionId = Guid.Empty;
 
-        // A GUID is 36 characters long and contains dashes itself.
-        return id.Length > 37 && id[36] == '-' &&
-               Guid.TryParse(id[..36], out sessionId) &&
-               (code = id[37..]).Length > 0;
+        // The GUID contains dashes itself, so split at its fixed length, not at the first dash.
+        return id.Length > GuidTextLength + 1 && id[GuidTextLength] == '-' &&
+               Guid.TryParse(id[..GuidTextLength], out sessionId) &&
+               (code = id[(GuidTextLength + 1)..]).Length > 0;
     }
 
     /// <summary>HallTooSmall -> HALL_TOO_SMALL, matching the API's codes.</summary>

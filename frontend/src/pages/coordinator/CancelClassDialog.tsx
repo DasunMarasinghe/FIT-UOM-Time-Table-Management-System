@@ -8,6 +8,7 @@ import Dialog from '../common/Dialog'
 import Field from '../common/Field'
 import { hhmm, shortDate, sriLankaToday } from '../student/studentDates'
 import useSessionClasses, { classDateLabel } from './useSessionClasses'
+import { REASON_MAX_LENGTH } from '../../constants/limits'
 
 interface CancelClassDialogProps {
   token: string
@@ -159,7 +160,7 @@ export default function CancelClassDialog({ token, semester, sessionId, onDone, 
           {(input) => (
             <input
               {...input}
-              maxLength={500}
+              maxLength={REASON_MAX_LENGTH}
               placeholder="Lecturer unavailable"
               value={reason}
               onChange={(e) => setReason(e.target.value)}

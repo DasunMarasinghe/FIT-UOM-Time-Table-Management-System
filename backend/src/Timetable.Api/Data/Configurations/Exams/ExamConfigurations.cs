@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Exams;
 using Timetable.Api.Domain.Identity;
 
@@ -20,7 +21,7 @@ public class ExamBookingConfiguration : IEntityTypeConfiguration<ExamBooking>
         });
 
         b.Property(x => x.RequestedByUserId).HasMaxLength(450).IsRequired();
-        b.Property(x => x.CancelReason).HasMaxLength(500);
+        b.Property(x => x.CancelReason).HasMaxLength(TextLimits.Reason);
 
         // Lists by offering, and "upcoming exams" by time.
         b.HasIndex(x => new { x.OfferingId, x.StartsAt });

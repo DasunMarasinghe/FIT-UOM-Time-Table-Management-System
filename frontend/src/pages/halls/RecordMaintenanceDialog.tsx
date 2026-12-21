@@ -7,6 +7,7 @@ import type { Maintenance } from '../../services/hallsService'
 import Dialog from '../common/Dialog'
 import Field from '../common/Field'
 import { sriLankaInstant } from './hallsText'
+import { REASON_MAX_LENGTH } from '../../constants/limits'
 
 interface RecordMaintenanceDialogProps {
   token: string
@@ -115,7 +116,7 @@ export default function RecordMaintenanceDialog({
           {(input) => (
             <input
               {...input}
-              maxLength={500}
+              maxLength={REASON_MAX_LENGTH}
               placeholder="Projector maintenance"
               value={reason}
               onChange={(e) => setReason(e.target.value)}

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Exams;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Identity;
 using Timetable.Api.Services.Exams;
 
@@ -79,9 +80,9 @@ public sealed class ExamsController(
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ExamDto>> Cancel(Guid id, [FromQuery] string? reason, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > TextLimits.Reason)
         {
-            ModelState.AddModelError(nameof(reason), "Give a reason of up to 500 characters.");
+            ModelState.AddModelError(nameof(reason), $"Give a reason of up to {TextLimits.Reason} characters.");
             return ValidationProblem(ModelState);
         }
 

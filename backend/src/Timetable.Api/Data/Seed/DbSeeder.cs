@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Timetable.Api.Domain.Identity;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Identity;
 
 namespace Timetable.Api.Data.Seed;
 

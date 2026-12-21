@@ -15,6 +15,7 @@ import type { Building, EquipmentType, HallEquipment, HallType } from '../../ser
 import Dialog from '../common/Dialog'
 import Field from '../common/Field'
 import './HallsPages.css'
+import { MAX_COUNT } from '../../constants/limits'
 
 interface ManageHallDialogProps {
   token: string
@@ -174,7 +175,7 @@ export default function ManageHallDialog({ token, buildings, hall, onDone, onClo
                 {...input}
                 type="number"
                 min={1}
-                max={1000}
+                max={MAX_COUNT}
                 value={capacity}
                 onChange={(e) => setCapacity(e.target.value)}
               />

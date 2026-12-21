@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Contracts.Changes;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Common;
 
 namespace Timetable.Api.Validators.Changes;
 
@@ -12,7 +13,7 @@ public class CancelClassRequestValidator : AbstractValidator<CancelClassRequest>
 {
     public CancelClassRequestValidator()
     {
-        RuleFor(x => x.Reason).NotEmpty().WithMessage("Give a reason; students will see it.").MaximumLength(500);
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Give a reason; students will see it.").MaximumLength(TextLimits.Reason);
     }
 }
 
@@ -22,7 +23,7 @@ public class RescheduleClassRequestValidator : AbstractValidator<RescheduleClass
     {
         RuleFor(x => x.Date).NotEmpty();
         RuleFor(x => x.EndTime).GreaterThan(x => x.StartTime).WithMessage("The class must end after it starts.");
-        RuleFor(x => x.Reason).NotEmpty().WithMessage("Give a reason; students will see it.").MaximumLength(500);
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Give a reason; students will see it.").MaximumLength(TextLimits.Reason);
         RuleFor(x => x.HallId)
             .MustAsync((id, ct) => db.Halls.AnyAsync(h => h.Id == id, ct))
             .When(x => x.HallId is not null)
@@ -37,6 +38,6 @@ public class RelocateClassRequestValidator : AbstractValidator<RelocateClassRequ
         RuleFor(x => x.HallId).NotEmpty()
             .MustAsync((id, ct) => db.Halls.AnyAsync(h => h.Id == id, ct))
             .WithMessage("Hall does not exist.");
-        RuleFor(x => x.Reason).NotEmpty().WithMessage("Give a reason; students will see it.").MaximumLength(500);
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Give a reason; students will see it.").MaximumLength(TextLimits.Reason);
     }
 }
