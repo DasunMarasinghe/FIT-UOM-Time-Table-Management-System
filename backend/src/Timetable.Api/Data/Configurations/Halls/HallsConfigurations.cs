@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Timetable.Api.Data.Configurations.Academic;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Halls;
 
 namespace Timetable.Api.Data.Configurations.Halls;
@@ -85,7 +86,7 @@ public class HallMaintenanceConfiguration : IEntityTypeConfiguration<HallMainten
 {
     public void Configure(EntityTypeBuilder<HallMaintenance> b)
     {
-        b.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+        b.Property(x => x.Reason).HasMaxLength(TextLimits.Reason).IsRequired();
         b.Property(x => x.RecordedBy).HasMaxLength(450);
 
         b.HasIndex(x => new { x.HallId, x.StartsAt });
@@ -101,7 +102,7 @@ public class LecturerAvailabilityConfiguration : IEntityTypeConfiguration<Lectur
 {
     public void Configure(EntityTypeBuilder<LecturerAvailability> b)
     {
-        b.Property(x => x.Reason).HasMaxLength(300);
+        b.Property(x => x.Reason).HasMaxLength(TextLimits.Note);
 
         b.HasIndex(x => new { x.LecturerId, x.DayOfWeek });
 

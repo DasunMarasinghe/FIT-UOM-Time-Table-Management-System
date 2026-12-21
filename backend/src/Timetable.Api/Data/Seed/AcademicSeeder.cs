@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
-using Timetable.Api.Domain.Academic;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Academic;
 
 namespace Timetable.Api.Data.Seed;
 

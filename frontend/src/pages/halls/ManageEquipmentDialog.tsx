@@ -6,6 +6,7 @@ import type { EquipmentCondition, EquipmentType, Hall, HallEquipment } from '../
 import Dialog from '../common/Dialog'
 import Field from '../common/Field'
 import { conditionLabels } from './hallsText'
+import { MAX_COUNT } from '../../constants/limits'
 
 interface ManageEquipmentDialogProps {
   token: string
@@ -121,7 +122,7 @@ export default function ManageEquipmentDialog({
                 {...input}
                 type="number"
                 min={1}
-                max={1000}
+                max={MAX_COUNT}
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
               />

@@ -2,13 +2,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Timetable.Api.Data;
-using Timetable.Api.Domain.Notifications;
-using Timetable.Api.Contracts.Auth;
 using Timetable.Api.Common.Paging;
-using Timetable.Api.Services.Notifications;
+using Timetable.Api.Contracts.Auth;
 using Timetable.Api.Contracts.Notifications;
+using Timetable.Api.Data;
 using Timetable.Api.Domain.Identity;
+using Timetable.Api.Domain.Notifications;
+using Timetable.Api.Services.Notifications;
 
 namespace Timetable.Api.Tests.Notifications;
 

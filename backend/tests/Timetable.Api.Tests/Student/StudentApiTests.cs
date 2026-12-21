@@ -4,9 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Timetable.Api.Contracts.Auth;
 using Timetable.Api.Data;
 using Timetable.Api.Data.Seed;
-using Timetable.Api.Contracts.Auth;
 using Timetable.Api.Domain.Identity;
 
 namespace Timetable.Api.Tests.Student;

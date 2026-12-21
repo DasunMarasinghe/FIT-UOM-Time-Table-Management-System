@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Identity;
 using Timetable.Api.Domain.Requests;
 
@@ -16,8 +17,8 @@ public class ClassRequestConfiguration : IEntityTypeConfiguration<ClassRequest>
         });
 
         b.Property(x => x.RequestedByUserId).HasMaxLength(450).IsRequired();
-        b.Property(x => x.Purpose).HasMaxLength(500).IsRequired();
-        b.Property(x => x.DecisionComment).HasMaxLength(500);
+        b.Property(x => x.Purpose).HasMaxLength(TextLimits.Reason).IsRequired();
+        b.Property(x => x.DecisionComment).HasMaxLength(TextLimits.Reason);
 
         b.HasIndex(x => new { x.Status, x.Date });
         b.HasIndex(x => x.RequestedByUserId);
@@ -36,7 +37,7 @@ public class ApprovalRecordConfiguration : IEntityTypeConfiguration<ApprovalReco
     public void Configure(EntityTypeBuilder<ApprovalRecord> b)
     {
         b.Property(x => x.ApproverUserId).HasMaxLength(450).IsRequired();
-        b.Property(x => x.Comment).HasMaxLength(500);
+        b.Property(x => x.Comment).HasMaxLength(TextLimits.Reason);
 
         // Two approvers pressing "approve" at the same moment cannot both record the same step:
         // the second insert fails with a unique violation (409 DUPLICATE).

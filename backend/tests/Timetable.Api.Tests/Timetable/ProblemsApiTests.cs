@@ -17,18 +17,18 @@ public class ProblemsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     private static Dictionary<string, object?> Body(
         Scenario s, Guid? hall = null, Guid? lecturer = null, string day = "MONDAY",
         string start = "08:15:00", string end = "10:15:00", Guid? offering = null) => new()
-    {
-        ["offeringId"] = offering ?? s.It2101,
-        ["lecturerId"] = lecturer ?? s.LecturerA,
-        ["hallId"] = hall ?? s.NextHall(),
-        ["dayOfWeek"] = day,
-        ["startTime"] = start,
-        ["endTime"] = end,
-        ["sessionType"] = "LECTURE",
-        ["recurrence"] = "WEEKLY",
-        ["isOnline"] = false,
-        ["groupNumber"] = null,
-    };
+        {
+            ["offeringId"] = offering ?? s.It2101,
+            ["lecturerId"] = lecturer ?? s.LecturerA,
+            ["hallId"] = hall ?? s.NextHall(),
+            ["dayOfWeek"] = day,
+            ["startTime"] = start,
+            ["endTime"] = end,
+            ["sessionType"] = "LECTURE",
+            ["recurrence"] = "WEEKLY",
+            ["isOnline"] = false,
+            ["groupNumber"] = null,
+        };
 
     private static async Task<JsonElement> Ok(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
     {

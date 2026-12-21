@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Contracts.Requests;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Common;
 using Timetable.Domain.Timetable;
 
 namespace Timetable.Api.Validators.Requests;
@@ -17,8 +18,8 @@ public class SubmitClassRequestValidator : AbstractValidator<SubmitClassRequest>
         RuleFor(x => x.HallId).NotEmpty()
             .MustAsync((id, ct) => db.Halls.AnyAsync(h => h.Id == id, ct))
             .WithMessage("Hall does not exist.");
-        RuleFor(x => x.Purpose).NotEmpty().MaximumLength(500);
-        RuleFor(x => x.Participants).InclusiveBetween(1, 1000).When(x => x.Participants is not null);
+        RuleFor(x => x.Purpose).NotEmpty().MaximumLength(TextLimits.Reason);
+        RuleFor(x => x.Participants).InclusiveBetween(1, InputLimits.MaxCount).When(x => x.Participants is not null);
         RuleFor(x => x.ReplacesOccurrenceId).NotEmpty()
             .When(x => x.Type == Domain.Requests.ClassRequestType.Makeup)
             .WithMessage("A makeup class must name the cancelled class it replaces.");
@@ -56,7 +57,7 @@ public class RejectRequestValidator : AbstractValidator<RejectRequest>
     public RejectRequestValidator()
     {
         RuleFor(x => x.Reason).NotEmpty().WithMessage("Give a reason, so the requester knows what to change.")
-            .MaximumLength(500);
+            .MaximumLength(TextLimits.Reason);
     }
 }
 
@@ -64,6 +65,6 @@ public class ApproveRequestValidator : AbstractValidator<ApproveRequest>
 {
     public ApproveRequestValidator()
     {
-        RuleFor(x => x.Comment).MaximumLength(500);
+        RuleFor(x => x.Comment).MaximumLength(TextLimits.Reason);
     }
 }

@@ -154,7 +154,9 @@ public class ClashServiceTests
     {
         _reader.Classes.Add(Saved("08:15", "10:15") with
         {
-            HallId = HallB, LecturerId = LecturerB, GroupNumber = 1
+            HallId = HallB,
+            LecturerId = LecturerB,
+            GroupNumber = 1
         });
 
         var result = await Check(Proposed("08:15", "10:15") with { GroupNumber = 2 });
@@ -170,7 +172,9 @@ public class ClashServiceTests
     {
         _reader.Classes.Add(Saved("08:15", "10:15") with
         {
-            HallId = HallB, LecturerId = LecturerB, GroupNumber = saved
+            HallId = HallB,
+            LecturerId = LecturerB,
+            GroupNumber = saved
         });
 
         var result = await Check(Proposed("08:15", "10:15") with { GroupNumber = proposed });
@@ -184,7 +188,9 @@ public class ClashServiceTests
     {
         _reader.Classes.Add(Saved("08:15", "10:15") with
         {
-            HallId = HallB, LecturerId = LecturerB, GroupNumber = 1
+            HallId = HallB,
+            LecturerId = LecturerB,
+            GroupNumber = 1
         });
 
         var result = await Check(Proposed("10:15", "11:15") with { GroupNumber = 1 });

@@ -11,6 +11,7 @@ import Dialog from '../common/Dialog'
 import Field from '../common/Field'
 import { addDays, hhmm, shortDate, sriLankaToday } from '../student/studentDates'
 import { shortTypeLabels, typeLabels } from './requestText'
+import { MAX_COUNT, REASON_MAX_LENGTH } from '../../constants/limits'
 
 interface RequestFormDialogProps {
   token: string
@@ -276,7 +277,7 @@ export default function RequestFormDialog({ token, who, semester, onDone, onClos
                   {...input}
                   type="number"
                   min={1}
-                  max={1000}
+                  max={MAX_COUNT}
                   value={participants}
                   onChange={(e) => setParticipants(e.target.value)}
                 />
@@ -287,7 +288,7 @@ export default function RequestFormDialog({ token, who, semester, onDone, onClos
               {(input) => (
                 <input
                   {...input}
-                  maxLength={500}
+                  maxLength={REASON_MAX_LENGTH}
                   placeholder="Revision before the mid-semester test"
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}

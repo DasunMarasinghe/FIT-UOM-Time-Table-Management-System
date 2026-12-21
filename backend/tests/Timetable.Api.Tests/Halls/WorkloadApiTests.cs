@@ -39,18 +39,18 @@ public class WorkloadApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     /// <summary>A weekly Monday lecture, 08:15–10:15, for IN2101 / IT 2024.</summary>
     private static Dictionary<string, object?> Body(
         Scenario s, Guid lecturerId, string day = "MONDAY", Guid? offeringId = null) => new()
-    {
-        ["offeringId"] = offeringId ?? s.It2101,
-        ["lecturerId"] = lecturerId,
-        ["hallId"] = s.NextHall(),
-        ["dayOfWeek"] = day,
-        ["startTime"] = "08:15:00",
-        ["endTime"] = "10:15:00",
-        ["sessionType"] = "LECTURE",
-        ["recurrence"] = "WEEKLY",
-        ["isOnline"] = false,
-        ["groupNumber"] = null,
-    };
+        {
+            ["offeringId"] = offeringId ?? s.It2101,
+            ["lecturerId"] = lecturerId,
+            ["hallId"] = s.NextHall(),
+            ["dayOfWeek"] = day,
+            ["startTime"] = "08:15:00",
+            ["endTime"] = "10:15:00",
+            ["sessionType"] = "LECTURE",
+            ["recurrence"] = "WEEKLY",
+            ["isOnline"] = false,
+            ["groupNumber"] = null,
+        };
 
     /// <summary>Sessions need the lecturer to be allocated to the offering.</summary>
     private Task AllocateAsync(Guid offeringId, Guid lecturerId, int hours = 2) => factory.WithDbAsync(async db =>

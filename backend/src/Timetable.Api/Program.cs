@@ -1,15 +1,16 @@
 
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Text.Json;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.Mvc;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using FluentValidation;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.Tokens;
 using Timetable.Api.Common.Errors;
 using Timetable.Api.Common.RateLimiting;
 using Timetable.Api.Common.Validation;
@@ -17,16 +18,14 @@ using Timetable.Api.Data;
 using Timetable.Api.Data.Interceptors;
 using Timetable.Api.Data.Seed;
 using Timetable.Api.Domain.Identity;
-using Timetable.Api.Services.Auth;
 using Timetable.Api.Services.Academic;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using Timetable.Api.Services.Auth;
+using Timetable.Api.Services.Halls;
 using Timetable.Api.Services.Notifications;
 using Timetable.Api.Services.Notifications.Email;
-using Timetable.Api.Services.Halls;
+using Timetable.Api.Services.Timetable;
 using Timetable.Application.Halls.Matching;
 using Timetable.Application.Halls.Relocation;
-
-using Timetable.Api.Services.Timetable;
 
 var builder = WebApplication.CreateBuilder(args);
 

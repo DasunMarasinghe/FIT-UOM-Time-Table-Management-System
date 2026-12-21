@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Timetable.Api.Domain.Changes;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Identity;
 
 namespace Timetable.Api.Data.Configurations.Changes;
@@ -9,7 +10,7 @@ public class SessionChangeConfiguration : IEntityTypeConfiguration<SessionChange
 {
     public void Configure(EntityTypeBuilder<SessionChange> b)
     {
-        b.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+        b.Property(x => x.Reason).HasMaxLength(TextLimits.Reason).IsRequired();
         b.Property(x => x.ChangedByUserId).HasMaxLength(450).IsRequired();
 
         b.HasIndex(x => x.OccurrenceId);

@@ -9,6 +9,7 @@ import Dialog from '../common/Dialog'
 import Field from '../common/Field'
 import { classType } from '../lecturer/classText'
 import { hhmm, longDay, shortDate } from '../student/studentDates'
+import { REASON_MAX_LENGTH } from '../../constants/limits'
 
 interface ConfirmRelocationDialogProps {
   token: string
@@ -164,7 +165,7 @@ export default function ConfirmRelocationDialog({ token, cls, onDone, onClose }:
           {(input) => (
             <input
               {...input}
-              maxLength={300}
+              maxLength={REASON_MAX_LENGTH}
               placeholder="Projector is being repaired"
               value={reason}
               onChange={(e) => setReason(e.target.value)}

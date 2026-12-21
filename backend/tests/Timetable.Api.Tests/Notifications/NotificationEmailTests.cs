@@ -2,12 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Timetable.Api.Contracts.Notifications;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Identity;
 using Timetable.Api.Domain.Notifications;
 using Timetable.Api.Services.Notifications;
 using Timetable.Api.Services.Notifications.Email;
-using Timetable.Api.Contracts.Notifications;
-using Timetable.Api.Domain.Identity;
 using Timetable.Api.Tests.Infrastructure;
 
 namespace Timetable.Api.Tests.Notifications;

@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Common.Errors;
 using Timetable.Api.Common.Paging;
+using Timetable.Api.Contracts.Users;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Identity;
-using Timetable.Api.Contracts.Users;
 
 namespace Timetable.Api.Controllers.Users;
 

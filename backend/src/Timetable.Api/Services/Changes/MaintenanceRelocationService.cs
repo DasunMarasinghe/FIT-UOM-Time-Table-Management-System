@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Common.Errors;
 using Timetable.Api.Contracts.Changes;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Identity;
 using Timetable.Api.Services.Halls;
 using Timetable.Api.Services.Requests;
@@ -19,6 +20,9 @@ public sealed class MaintenanceRelocationService(
     MaintenanceImpactService impact,
     ClassChangeService changes)
 {
+    /// <summary>Ends a reason that was cut to fit <see cref="TextLimits.Reason"/>.</summary>
+    private const string Ellipsis = "...";
+
     public async Task<ApplyRelocationResultDto> ApplyAsync(
         Caller caller, Guid maintenanceId, ApplyRelocationRequest input, CancellationToken ct)
     {
@@ -38,9 +42,9 @@ public sealed class MaintenanceRelocationService(
         var plan = await impact.PlanAsync(maintenanceId, ct);
         var wanted = input.OccurrenceIds?.ToHashSet();
         var reason = $"Hall closed for maintenance: {closure.Reason}";
-        if (reason.Length > 500)
+        if (reason.Length > TextLimits.Reason)
         {
-            reason = reason[..497] + "...";
+            reason = reason[..(TextLimits.Reason - Ellipsis.Length)] + Ellipsis;
         }
 
         var results = new List<RelocatedClassDto>();

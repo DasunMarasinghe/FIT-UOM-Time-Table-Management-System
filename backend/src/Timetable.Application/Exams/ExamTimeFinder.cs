@@ -345,9 +345,10 @@ public sealed class ExamTimeFinder(
             throw new ArgumentException("The first date must not be after the last date.", nameof(request));
         }
 
-        if (request.SeatMarginPercent is < 0 or > 50)
+        if (request.SeatMarginPercent is < 0 or > ExamRoomChooser.MaxMarginPercent)
         {
-            throw new ArgumentException("The seat margin must be between 0 and 50 percent.", nameof(request));
+            throw new ArgumentException(
+                $"The seat margin must be between 0 and {ExamRoomChooser.MaxMarginPercent} percent.", nameof(request));
         }
 
         if (request.Limit < 1)

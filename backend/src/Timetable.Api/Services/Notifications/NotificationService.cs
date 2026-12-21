@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Common.Errors;
 using Timetable.Api.Common.Paging;
+using Timetable.Api.Contracts.Notifications;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Notifications;
-using Timetable.Api.Contracts.Notifications;
 
 namespace Timetable.Api.Services.Notifications;
 

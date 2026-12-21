@@ -67,7 +67,8 @@ public class ProblemTests
             IReadOnlySet<DateOnly> weekStarts, IReadOnlySet<Guid> excludedOccurrenceIds,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<LecturerWeekLoad>>(
-                (from l in lecturerIds from w in weekStarts
+                (from l in lecturerIds
+                 from w in weekStarts
                  select new LecturerWeekLoad(l, w, TimeSpan.Zero, MaxWeeklyHours)).ToList());
 
         public Task<IReadOnlyList<DateOnly>> GetClassDatesAsync(Guid semesterId, DayOfWeek day,

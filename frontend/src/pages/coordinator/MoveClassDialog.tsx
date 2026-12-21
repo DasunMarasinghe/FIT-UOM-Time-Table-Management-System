@@ -7,6 +7,7 @@ import Field from '../common/Field'
 import { hhmm, shortDate } from '../student/studentDates'
 import { toApiTime, toInputTime } from './coordinatorText'
 import useSessionClasses, { classDateLabel } from './useSessionClasses'
+import { REASON_MAX_LENGTH } from '../../constants/limits'
 
 interface MoveClassDialogProps {
   token: string
@@ -191,7 +192,7 @@ export default function MoveClassDialog({ token, semester, session, halls, mode,
           {(input) => (
             <input
               {...input}
-              maxLength={500}
+              maxLength={REASON_MAX_LENGTH}
               placeholder={mode === 'reschedule' ? 'Lecturer at a conference' : 'Projector repair'}
               value={reason}
               onChange={(e) => setReason(e.target.value)}

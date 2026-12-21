@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Timetable.Api.Domain.Common;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Common;
 
 namespace Timetable.Api.Data.Interceptors;
 

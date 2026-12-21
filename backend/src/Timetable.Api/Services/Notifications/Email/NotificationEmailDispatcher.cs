@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Timetable.Api.Data;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Notifications;
 
 namespace Timetable.Api.Services.Notifications.Email;
@@ -73,7 +74,7 @@ public sealed class NotificationEmailDispatcher(
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     notice.EmailAttempts++;
-                    notice.EmailError = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+                    notice.EmailError = ex.Message.Length > TextLimits.EmailError ? ex.Message[..TextLimits.EmailError] : ex.Message;
                     if (notice.EmailAttempts >= MaxAttempts)
                     {
                         notice.EmailStatus = EmailStatus.Failed;

@@ -9,8 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Timetable.Api.Data;
 using Timetable.Api.Data.Interceptors;
-using Timetable.Api.Domain.Identity;
 using Timetable.Api.Data.Seed;
+using Timetable.Api.Domain.Identity;
 
 namespace Timetable.Api.Tests.Infrastructure;
 

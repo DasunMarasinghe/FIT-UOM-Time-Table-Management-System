@@ -7,6 +7,9 @@ namespace Timetable.Api.Services.Auth;
 
 public class TokenService(IConfiguration configuration)
 {
+    /// <summary>Used when Jwt:ExpiryMinutes is not configured.</summary>
+    private const int DefaultExpiryMinutes = 60;
+
     public (string Token, DateTime ExpiresAt) CreateToken(
         ApplicationUser user,
         IList<string> roles)
@@ -25,7 +28,7 @@ public class TokenService(IConfiguration configuration)
             Convert.FromBase64String(configuration["Jwt:Key"]!));
 
         var expiresAt = DateTime.UtcNow.AddMinutes(
-            configuration.GetValue("Jwt:ExpiryMinutes", 60));
+            configuration.GetValue("Jwt:ExpiryMinutes", DefaultExpiryMinutes));
 
         var descriptor = new SecurityTokenDescriptor
         {

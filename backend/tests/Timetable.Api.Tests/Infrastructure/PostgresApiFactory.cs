@@ -6,11 +6,11 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
+using Timetable.Api.Contracts.Auth;
 using Timetable.Api.Data;
 using Timetable.Api.Data.Seed;
 using Timetable.Api.Domain.Academic;
 using Timetable.Api.Domain.Halls;
-using Timetable.Api.Contracts.Auth;
 using Timetable.Api.Domain.Identity;
 
 namespace Timetable.Api.Tests.Infrastructure;
@@ -73,7 +73,7 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             await users.AddToRoleAsync(student, Roles.Student);
 
             var coordinator = new ApplicationUser
-                { UserName = CoordinatorEmail, Email = CoordinatorEmail, FullName = "Test Coordinator" };
+            { UserName = CoordinatorEmail, Email = CoordinatorEmail, FullName = "Test Coordinator" };
             await users.CreateAsync(coordinator, CoordinatorPassword);
             await users.AddToRoleAsync(coordinator, Roles.Coordinator);
         }

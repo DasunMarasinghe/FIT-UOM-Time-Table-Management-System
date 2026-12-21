@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Timetable.Api.Data;
 using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Academic;
-using Timetable.Api.Services.Academic;
+using Timetable.Api.Data;
 using Timetable.Api.Domain.Identity;
+using Timetable.Api.Services.Academic;
 
 namespace Timetable.Api.Controllers.Academic;
 

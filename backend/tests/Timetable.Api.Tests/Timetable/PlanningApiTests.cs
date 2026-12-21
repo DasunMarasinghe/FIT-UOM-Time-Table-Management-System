@@ -18,18 +18,18 @@ public class PlanningApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     private static Dictionary<string, object?> Body(
         Scenario s, Guid? offering = null, Guid? lecturer = null, string day = "MONDAY",
         string start = "08:15:00", string end = "10:15:00", string type = "LECTURE", int? group = null) => new()
-    {
-        ["offeringId"] = offering ?? s.It2101,
-        ["lecturerId"] = lecturer ?? s.LecturerA,
-        ["hallId"] = s.NextHall(),
-        ["dayOfWeek"] = day,
-        ["startTime"] = start,
-        ["endTime"] = end,
-        ["sessionType"] = type,
-        ["recurrence"] = "WEEKLY",
-        ["isOnline"] = false,
-        ["groupNumber"] = group,
-    };
+        {
+            ["offeringId"] = offering ?? s.It2101,
+            ["lecturerId"] = lecturer ?? s.LecturerA,
+            ["hallId"] = s.NextHall(),
+            ["dayOfWeek"] = day,
+            ["startTime"] = start,
+            ["endTime"] = end,
+            ["sessionType"] = type,
+            ["recurrence"] = "WEEKLY",
+            ["isOnline"] = false,
+            ["groupNumber"] = group,
+        };
 
     private static string SlotsUrl(Scenario s, int minutes = 120, string extra = "", int limit = 50) =>
         $"/api/v1/free-slots?offeringId={s.It2101}&lecturerId={s.LecturerA}&minutes={minutes}&limit={limit}{extra}";

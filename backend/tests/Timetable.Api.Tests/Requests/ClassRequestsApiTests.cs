@@ -63,16 +63,16 @@ public class ClassRequestsApiTests(PostgresApiFactory factory) : IClassFixture<P
     private static Dictionary<string, object?> Body(
         Scenario s, Guid hall, string type = "EXTRA", Guid? offeringId = null, DateOnly? date = null,
         string start = "08:15:00", string end = "10:15:00", Guid? replaces = null) => new()
-    {
-        ["type"] = type,
-        ["offeringId"] = offeringId ?? s.It2101,
-        ["hallId"] = hall,
-        ["date"] = (date ?? s.FirstMonday.AddDays(15)).ToString("yyyy-MM-dd"),
-        ["startTime"] = start,
-        ["endTime"] = end,
-        ["purpose"] = "Cover chapter 5 before the mid-semester test",
-        ["replacesOccurrenceId"] = replaces,
-    };
+        {
+            ["type"] = type,
+            ["offeringId"] = offeringId ?? s.It2101,
+            ["hallId"] = hall,
+            ["date"] = (date ?? s.FirstMonday.AddDays(15)).ToString("yyyy-MM-dd"),
+            ["startTime"] = start,
+            ["endTime"] = end,
+            ["purpose"] = "Cover chapter 5 before the mid-semester test",
+            ["replacesOccurrenceId"] = replaces,
+        };
 
     private static async Task<JsonElement> Json(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();

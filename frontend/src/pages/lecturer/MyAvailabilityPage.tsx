@@ -13,6 +13,7 @@ import { dayEdit, dayNames, halves, replaceDay, teachingDays } from './availabil
 import type { DayEdit, Half, HalfMode } from './availabilityText'
 import '../coordinator/CoordinatorPages.css'
 import '../common/SharedPages.css'
+import { NOTE_MAX_LENGTH } from '../../constants/limits'
 
 type State =
   | { status: 'loading' }
@@ -256,7 +257,7 @@ function EditAvailabilityDialog({ token, availability, onSaved, onClose }: EditP
           {(input) => (
             <input
               {...input}
-              maxLength={300}
+              maxLength={NOTE_MAX_LENGTH}
               placeholder="Department meeting"
               value={edit.reason}
               onChange={(e) => setEdit((d) => ({ ...d, reason: e.target.value }))}

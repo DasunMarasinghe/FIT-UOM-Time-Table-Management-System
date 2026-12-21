@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Contracts.Timetable;
+using Timetable.Api.Data;
 using Timetable.Api.Services.Timetable;
 using Timetable.Domain.Timetable;
-using Timetable.Api.Data;
 
 namespace Timetable.Api.Data.Seed;
 
