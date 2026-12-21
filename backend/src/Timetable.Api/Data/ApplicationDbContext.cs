@@ -7,6 +7,7 @@ using Timetable.Api.Domain.Academic;
 using Timetable.Api.Domain.Calendar;
 using Timetable.Api.Domain.Changes;
 using Timetable.Api.Domain.Common;
+using Timetable.Api.Domain.Exams;
 using Timetable.Api.Domain.Halls;
 using Timetable.Api.Domain.Notifications;
 using Timetable.Api.Domain.Requests;
@@ -48,6 +49,10 @@ public class ApplicationDbContext
     public DbSet<AcademicCalendarEvent> AcademicCalendarEvents => Set<AcademicCalendarEvent>();
     public DbSet<Lecturer> Lecturers => Set<Lecturer>();
     public DbSet<Offering> Offerings => Set<Offering>();
+
+    // Member 2: CA exams
+    public DbSet<ExamBooking> ExamBookings => Set<ExamBooking>();
+    public DbSet<ExamRoom> ExamRooms => Set<ExamRoom>();
 
     // Member 5: notifications
     public DbSet<Notification> Notifications => Set<Notification>();

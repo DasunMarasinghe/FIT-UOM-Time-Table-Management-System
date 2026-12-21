@@ -751,6 +751,167 @@ namespace Timetable.Api.Migrations
                     b.ToTable("session_changes");
                 });
 
+            modelBuilder.Entity("Timetable.Api.Domain.Exams.ExamBooking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid>("OfferingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offering_id");
+
+                    b.Property<string>("RequestedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<int>("SeatMarginPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("seat_margin_percent");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("VenueType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("venue_type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("StartsAt");
+
+                    b.HasIndex("OfferingId", "StartsAt");
+
+                    b.ToTable("exam_bookings", t =>
+                        {
+                            t.HasCheckConstraint("ck_exam_bookings_duration", "duration_minutes IN (60, 90, 120)");
+
+                            t.HasCheckConstraint("ck_exam_bookings_margin", "seat_margin_percent BETWEEN 0 AND 50");
+
+                            t.HasCheckConstraint("ck_exam_bookings_times", "ends_at > starts_at");
+                        });
+                });
+
+            modelBuilder.Entity("Timetable.Api.Domain.Exams.ExamRoom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Capacity")
+                        .HasColumnType("integer")
+                        .HasColumnName("capacity");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("ExamBookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_booking_id");
+
+                    b.Property<string>("FirstIndex")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("first_index");
+
+                    b.Property<Guid>("HallId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hall_id");
+
+                    b.Property<string>("LastIndex")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("last_index");
+
+                    b.Property<Guid?>("OccurrenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("occurrence_id");
+
+                    b.Property<int>("StudentCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("student_count");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HallId");
+
+                    b.HasIndex("OccurrenceId");
+
+                    b.HasIndex("ExamBookingId", "HallId")
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.ToTable("exam_rooms", t =>
+                        {
+                            t.HasCheckConstraint("ck_exam_rooms_indexes", "first_index <= last_index");
+
+                            t.HasCheckConstraint("ck_exam_rooms_students", "student_count >= 1 AND student_count <= capacity");
+                        });
+                });
+
             modelBuilder.Entity("Timetable.Api.Domain.Halls.Allocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1975,6 +2136,56 @@ namespace Timetable.Api.Migrations
                     b.Navigation("PreviousHall");
                 });
 
+            modelBuilder.Entity("Timetable.Api.Domain.Exams.ExamBooking", b =>
+                {
+                    b.HasOne("Timetable.Api.Domain.Academic.Offering", "Offering")
+                        .WithMany()
+                        .HasForeignKey("OfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Timetable.Session", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Offering");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("Timetable.Api.Domain.Exams.ExamRoom", b =>
+                {
+                    b.HasOne("Timetable.Api.Domain.Exams.ExamBooking", "ExamBooking")
+                        .WithMany("Rooms")
+                        .HasForeignKey("ExamBookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Halls.Hall", "Hall")
+                        .WithMany()
+                        .HasForeignKey("HallId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Timetable.Occurrence", "Occurrence")
+                        .WithMany()
+                        .HasForeignKey("OccurrenceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ExamBooking");
+
+                    b.Navigation("Hall");
+
+                    b.Navigation("Occurrence");
+                });
+
             modelBuilder.Entity("Timetable.Api.Domain.Halls.Allocation", b =>
                 {
                     b.HasOne("Timetable.Api.Domain.Academic.Lecturer", "Lecturer")
@@ -2242,6 +2453,11 @@ namespace Timetable.Api.Migrations
             modelBuilder.Entity("Timetable.Api.Domain.Academic.Subject", b =>
                 {
                     b.Navigation("Offerings");
+                });
+
+            modelBuilder.Entity("Timetable.Api.Domain.Exams.ExamBooking", b =>
+                {
+                    b.Navigation("Rooms");
                 });
 
             modelBuilder.Entity("Timetable.Api.Domain.Halls.Building", b =>
