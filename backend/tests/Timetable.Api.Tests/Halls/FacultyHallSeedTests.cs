@@ -8,6 +8,9 @@ namespace Timetable.Api.Tests.Halls;
 /// <summary>The faculty's room list is seeded (HallsSeeder). Needs Docker Desktop running.</summary>
 public class FacultyHallSeedTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>
 {
+    private static readonly Guid PhaseOne = SeedIds.For("building:main");
+    private static readonly Guid PhaseTwo = SeedIds.For("building:annex");
+
     [Fact]
     public async Task The_faculty_rooms_are_seeded_with_their_types_and_equipment()
     {
@@ -19,17 +22,27 @@ public class FacultyHallSeedTests(PostgresApiFactory factory) : IClassFixture<Po
             Assert.Equal(HallsSeeder.FacultyHalls.Count, halls.Count);
             Assert.Equal(halls.Count, halls.Select(h => h.Name).Distinct().Count());
 
-            // The names are the faculty's own.
+            // Named and placed as on the faculty's floor directory board.
             var byName = halls.ToDictionary(h => h.Name);
-            Assert.Equal(HallType.LectureHall, byName["1LH01A"].HallType);
-            Assert.Equal(HallType.LectureHall, byName["4DL01"].HallType);
-            Assert.Equal(HallType.ComputerLab, byName["LAB 7"].HallType);
-            Assert.Equal(HallType.ComputerLab, byName["HPC Lab"].HallType);
-            Assert.Equal(HallType.ComputerLab, byName["Electronic & Embedded System Lab"].HallType);
+            Assert.Equal(HallType.LectureHall, byName["1LH01A - Lecture Hall - 01"].HallType);
+            Assert.Equal(PhaseOne, byName["1LH01A - Lecture Hall - 01"].BuildingId);
+            Assert.Equal(HallType.LectureHall, byName["4LH02A - Auditorium - 02"].HallType);
+            Assert.Equal(PhaseTwo, byName["4LH02A - Auditorium - 02"].BuildingId);
+            Assert.Equal(HallType.ComputerLab, byName["Computer Laboratory - 09"].HallType);
+            Assert.Equal(PhaseOne, byName["Computer Laboratory - 09"].BuildingId);
+            Assert.Equal(PhaseTwo, byName["HPC Lab (High Performance Computer Laboratory)"].BuildingId);
+            Assert.Equal(12, halls.Count(h => h.HallType == HallType.LectureHall));
+            Assert.Equal(9, halls.Count(h => h.Name.StartsWith("Computer Laboratory - ")));
+
+            // Rooms that are not on the board are not seeded.
+            Assert.DoesNotContain(halls, h => h.Name is "4DL01" or "MAC Lab" or "Lab 30B" or "AI LAB" or "Network Lab");
+
+            Assert.Equal("FIT Phase 1", (await db.Buildings.SingleAsync(b => b.Id == PhaseOne)).Name);
+            Assert.Equal("FIT Phase 2", (await db.Buildings.SingleAsync(b => b.Id == PhaseTwo)).Name);
 
             // The sample timetable's halls keep their keys, so it now runs in real rooms.
-            Assert.Equal("1LH01A", (await db.Halls.SingleAsync(h => h.Id == SeedIds.For("hall:L1"))).Name);
-            Assert.Equal("LAB1", (await db.Halls.SingleAsync(h => h.Id == SeedIds.For("hall:LAB1"))).Name);
+            Assert.Equal("1LH01A - Lecture Hall - 01", (await db.Halls.SingleAsync(h => h.Id == SeedIds.For("hall:L1"))).Name);
+            Assert.Equal("Computer Laboratory - 01", (await db.Halls.SingleAsync(h => h.Id == SeedIds.For("hall:LAB1"))).Name);
 
             // Every room has opening hours on the five weekdays, and a projector.
             var withHours = await db.HallAvailability.Where(a => ids.Contains(a.HallId))
@@ -54,6 +67,7 @@ public class FacultyHallSeedTests(PostgresApiFactory factory) : IClassFixture<Po
 public class FacultyHallUpgradeTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>
 {
     private static readonly Guid MainBuilding = SeedIds.For("building:main");
+    private static readonly Guid Annex = SeedIds.For("building:annex");
 
     private async Task SeedAgainAsync()
     {
@@ -66,6 +80,9 @@ public class FacultyHallUpgradeTests(PostgresApiFactory factory) : IClassFixture
     {
         var l1 = SeedIds.For("hall:L1");
         var l2 = SeedIds.For("hall:L2");
+        var l3 = SeedIds.For("hall:L3");
+        var mac = SeedIds.For("hall:MAC-LAB");
+        var ai = SeedIds.For("hall:AI-LAB");
         var l4 = SeedIds.For("hall:L4");
         var l5 = SeedIds.For("hall:L5");
         var lab5 = SeedIds.For("hall:LAB5");
@@ -76,16 +93,28 @@ public class FacultyHallUpgradeTests(PostgresApiFactory factory) : IClassFixture
             // that are not in the list, and one room of the list missing.
             (await db.Halls.SingleAsync(h => h.Id == l1)).Name = "Lecture Hall 01";
             (await db.Halls.SingleAsync(h => h.Id == l2)).Name = "My Own Name"; // someone renamed it
+            (await db.Buildings.SingleAsync(b => b.Id == MainBuilding)).Name = "FIT Main Building";
+
+            // As the faculty's allocation sheet left it: a sheet name in the wrong building, and
+            // two rooms that are not on the floor board, one of them used by a closure.
+            var hall3 = await db.Halls.SingleAsync(h => h.Id == l3);
+            hall3.Name = "2LH01A";
+            hall3.BuildingId = Annex;
+            db.Halls.Add(new Hall { Id = mac, Name = "MAC Lab", BuildingId = Annex, Capacity = 40, HallType = HallType.ComputerLab });
+            db.Halls.Add(new Hall { Id = ai, Name = "AI LAB", BuildingId = Annex, Capacity = 40, HallType = HallType.ComputerLab });
             db.Halls.Add(new Hall { Id = l4, Name = "Main Auditorium", BuildingId = MainBuilding, Capacity = 250, HallType = HallType.LectureHall });
             db.Halls.Add(new Hall { Id = l5, Name = "Seminar Room 01", BuildingId = MainBuilding, Capacity = 60, HallType = HallType.LectureHall });
             await db.SaveChangesAsync();
 
-            // A closure refers to Seminar Room 01, so it is in use and must stay.
-            db.HallMaintenance.Add(new HallMaintenance
+            // Closures refer to Seminar Room 01 and the AI LAB, so they are in use and must stay.
+            foreach (var used in new[] { l5, ai })
             {
-                HallId = l5, StartsAt = new DateTimeOffset(2043, 1, 1, 0, 0, 0, TimeSpan.Zero),
-                EndsAt = new DateTimeOffset(2043, 1, 2, 0, 0, 0, TimeSpan.Zero), Reason = "Repairs",
-            });
+                db.HallMaintenance.Add(new HallMaintenance
+                {
+                    HallId = used, StartsAt = new DateTimeOffset(2043, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                    EndsAt = new DateTimeOffset(2043, 1, 2, 0, 0, 0, TimeSpan.Zero), Reason = "Repairs",
+                });
+            }
             await db.SaveChangesAsync();
 
             await db.HallEquipment.IgnoreQueryFilters().Where(e => e.HallId == lab5).ExecuteDeleteAsync();
@@ -97,13 +126,21 @@ public class FacultyHallUpgradeTests(PostgresApiFactory factory) : IClassFixture
 
         await factory.WithDbAsync(async db =>
         {
-            Assert.Equal("1LH01A", (await db.Halls.SingleAsync(h => h.Id == l1)).Name);
+            Assert.Equal("1LH01A - Lecture Hall - 01", (await db.Halls.SingleAsync(h => h.Id == l1)).Name);
             Assert.Equal("My Own Name", (await db.Halls.SingleAsync(h => h.Id == l2)).Name);
+            Assert.Equal("FIT Phase 1", (await db.Buildings.SingleAsync(b => b.Id == MainBuilding)).Name);
+
+            var hall3 = await db.Halls.SingleAsync(h => h.Id == l3);
+            Assert.Equal("2LH01A - Lecture Hall - 03", hall3.Name);
+            Assert.Equal(MainBuilding, hall3.BuildingId);
+
+            Assert.False(await db.Halls.AnyAsync(h => h.Id == mac), "an unused room that is not on the board is removed");
+            Assert.Equal("AI LAB", (await db.Halls.SingleAsync(h => h.Id == ai)).Name);
             Assert.False(await db.Halls.AnyAsync(h => h.Id == l4), "an untouched, unused placeholder is removed");
             Assert.Equal("Seminar Room 01", (await db.Halls.SingleAsync(h => h.Id == l5)).Name);
 
             var restored = await db.Halls.SingleAsync(h => h.Id == lab5);
-            Assert.Equal("LAB5", restored.Name);
+            Assert.Equal("Computer Laboratory - 05", restored.Name);
             Assert.Equal(5, await db.HallAvailability.CountAsync(a => a.HallId == lab5));
             Assert.True(await db.HallEquipment.AnyAsync(e => e.HallId == lab5 && e.Equipment.Name == "Computers"));
         });
