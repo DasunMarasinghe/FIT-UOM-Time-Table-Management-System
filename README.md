@@ -62,6 +62,10 @@ docker compose up --build -d
   `admin@uom.example`, `student@uom.example`, `lecturer@uom.example` (linked to the seeded lecturer
   Dr. Kasun Wijesinghe) and `hallmanager@uom.example` (manager of the two sample buildings) are
   created, using the `SEED_*` passwords from `.env`.
+- Development also fills every sample batch with students up to its size ("Student 001",
+  `student001.it24@student.example`, ...), each with a made-up index number such as `244001A`, for
+  the CA exam planner. They have no password and cannot sign in; `student@uom.example` is `244087I`
+  in IT 2024.
 
 Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `docker compose down -v`
 (stop and delete the database).
