@@ -232,6 +232,7 @@ if (emailOptions.WorkerEnabled)
 // Timetable module (Member 3): sessions, dated classes and clash checks
 builder.Services.AddTimetableModule();
 builder.Services.AddScoped<StudentTimetableSeeder>();
+builder.Services.AddScoped<SampleStudentsSeeder>();
 
 // Halls and allocation module (Member 4)
 builder.Services.AddScoped<BuildingService>();
@@ -283,6 +284,8 @@ if (app.Environment.IsDevelopment())
     await DbSeeder.SeedAsync(app.Services);
     await scope.ServiceProvider.GetRequiredService<HallsSeeder>().SeedAsync();
     await scope.ServiceProvider.GetRequiredService<StudentTimetableSeeder>().SeedAsync();
+    // Sample students with index numbers, for the CA exam planner (after the test student exists).
+    await scope.ServiceProvider.GetRequiredService<SampleStudentsSeeder>().SeedAsync();
 }
 
 app.UseHttpsRedirection();
