@@ -315,6 +315,60 @@ public class ExamTimeFinderTests
         Assert.Equal((Monday, new TimeOnly(8, 15)), (options[0].Date, options[0].Start));
     }
 
+    [Fact]
+    public async Task A_room_held_by_another_exam_is_busy()
+    {
+        var held = Lab("LAB2", 60);
+        Lab("AI LAB", 40);
+
+        var options = await new ExamTimeFinder(_world, _world, _world, _world, new FixedClock(At(Monday, "00:00")))
+            .FindAsync(Request(students: 50) with
+            {
+                HeldRooms = [new HeldRoom(held, new TimeRange(At(Monday, "08:00"), At(Monday, "18:00")))],
+                Limit = 1000,
+            });
+
+        // Only LAB2 seats 50, and it is held all Monday.
+        Assert.DoesNotContain(options, o => o.Date == Monday);
+        Assert.Contains(options, o => o.Date == Tuesday && o.Rooms.Rooms.Single().Name == "LAB2");
+    }
+
+    [Fact]
+    public async Task Free_rooms_at_one_time_leave_out_booked_rooms()
+    {
+        var booked = Lab("LAB2", 60);
+        Lab("LAB3", 60);
+        Class(Monday, "10:15", "11:15", hall: booked);
+
+        var rooms = await FreeRoomsAt(Monday, "10:15");
+
+        Assert.Equal(["LAB3"], rooms!.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task No_free_rooms_when_the_batch_is_busy_the_day_is_off_or_the_time_is_off_the_grid()
+    {
+        Lab("LAB2", 60);
+        Class(Monday, "10:15", "11:15", batch: Batch);
+        _world.Holidays.Add(Tuesday);
+
+        Assert.Null(await FreeRoomsAt(Monday, "10:15"));
+        Assert.Null(await FreeRoomsAt(Tuesday, "08:15"));
+        Assert.Null(await FreeRoomsAt(Monday.AddDays(2), "08:30"));
+        Assert.NotNull(await FreeRoomsAt(Monday.AddDays(2), "08:15"));
+    }
+
+    private static ExamTimeRequest Request(int students = 50, int minutes = 90) => new()
+    {
+        SemesterId = Guid.NewGuid(), BatchId = Batch, LecturerId = Lecturer, Students = students,
+        Duration = TimeSpan.FromMinutes(minutes), From = Monday, To = Monday.AddDays(4),
+        Venue = ExamVenue.ComputerLabs,
+    };
+
+    private Task<IReadOnlyList<ExamRoomCandidate>?> FreeRoomsAt(DateOnly date, string start) =>
+        new ExamTimeFinder(_world, _world, _world, _world, new FixedClock(At(Monday, "00:00")))
+            .FreeRoomsAtAsync(Request(minutes: 60), date, TimeOnly.Parse(start));
+
     [Theory]
     [InlineData(45)]
     [InlineData(150)]

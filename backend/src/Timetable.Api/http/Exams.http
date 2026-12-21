@@ -1,0 +1,90 @@
+# CA exams (Member 2): find times, book rooms, seat the batch by index number, move, cancel.
+# Run the API first (see README "Backend: local setup"), then run these requests in order.
+# Scheduling needs a coordinator, or the lecturer allocated to the subject (lecturer@uom.example
+# teaches sample classes; see Accounts.http). Admins can list and view exams but not book them.
+# Students are seated only if they have an index number (AspNetUsers."IndexNumber").
+
+@host = http://localhost:5289
+@semester = 2b3768d7-2cab-4840-0c7c-f765d40bcc0e
+@offeringIN2101 = ce3da324-2c56-21d7-b4b7-8626d3b1fce8
+
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "lecturer@uom.example",
+  "password": "REPLACE_WITH_SEED_LECTURER_PASSWORD"
+}
+
+###
+
+@token = {{login.response.body.$.token}}
+
+### 1. Find the best times. venueType: LECTURE_HALL or COMPUTER_LAB. durationMinutes: 60, 90 or 120.
+# from/to are the first and last dates to search (at most 10 weeks); days and seatMarginPercent are optional.
+# Errors: NO_STUDENTS, MISSING_INDEX_NUMBERS (nobody has one), NOT_ENOUGH_SEATS, NOT_ALLOCATED (403).
+# @name options
+POST {{host}}/api/v1/exams/options
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "offeringId": "{{offeringIN2101}}",
+  "durationMinutes": 90,
+  "venueType": "COMPUTER_LAB",
+  "from": "2027-01-04",
+  "to": "2027-01-22",
+  "days": ["TUESDAY", "WEDNESDAY", "THURSDAY"],
+  "seatMarginPercent": 0
+}
+
+###
+
+@date = {{options.response.body.$.options[0].date}}
+@startTime = {{options.response.body.$.options[0].startTime}}
+@room1 = {{options.response.body.$.options[0].rooms[0].hallId}}
+
+### 2. Book the best option. Give every room of the option: add rooms[1], rooms[2], ... if it has more.
+# 409 EXAM_CLASH if the batch, the lecturer or a room was taken since the search.
+# @name booked
+POST {{host}}/api/v1/exams
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "offeringId": "{{offeringIN2101}}",
+  "durationMinutes": 90,
+  "venueType": "COMPUTER_LAB",
+  "date": "{{date}}",
+  "startTime": "{{startTime}}",
+  "hallIds": ["{{room1}}"],
+  "seatMarginPercent": 0
+}
+
+###
+
+@exam = {{booked.response.body.$.exam.id}}
+
+### 3. List exams (lecturers see their own subjects; coordinators and admins see all). status: SCHEDULED or CANCELLED.
+GET {{host}}/api/v1/exams?semesterId={{semester}}&status=SCHEDULED
+Authorization: Bearer {{token}}
+
+### 4. One exam with its rooms and index ranges.
+GET {{host}}/api/v1/exams/{{exam}}
+Authorization: Bearer {{token}}
+
+### 5. Move it: search again (request 1 with other dates), then give the new time and rooms.
+PUT {{host}}/api/v1/exams/{{exam}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "date": "{{options.response.body.$.options[1].date}}",
+  "startTime": "{{options.response.body.$.options[1].startTime}}",
+  "hallIds": ["{{options.response.body.$.options[1].rooms[0].hallId}}"]
+}
+
+### 6. Cancel it. The reason is required; the rooms are freed.
+DELETE {{host}}/api/v1/exams/{{exam}}?reason=Moved%20to%20the%20end-semester%20exam
+Authorization: Bearer {{token}}

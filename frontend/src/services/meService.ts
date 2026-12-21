@@ -118,7 +118,7 @@ export interface MyClass {
   subjectCode: string
   subjectName: string
   sessionType: SessionType
-  source: 'TIMETABLE' | 'EXTRA' | 'MAKEUP' | 'REVISION'
+  source: 'TIMETABLE' | 'EXTRA' | 'MAKEUP' | 'REVISION' | 'EXAM'
   batchId: string
   batchName: string
   groupNumber: number | null

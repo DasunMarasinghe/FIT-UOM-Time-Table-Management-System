@@ -192,6 +192,10 @@ builder.Services.AddScoped<Timetable.Api.Services.Changes.MaintenanceRelocationS
 builder.Services.AddScoped<Timetable.Api.Services.Me.MyTimetableService>();
 builder.Services.AddScoped<Timetable.Api.Services.Me.RoleDashboardService>();
 
+// CA exam planner (Member 2)
+builder.Services.AddScoped<Timetable.Application.Exams.ExamTimeFinder>();
+builder.Services.AddScoped<Timetable.Api.Services.Exams.ExamService>();
+
 // Reports and calendar subscriptions (Member 5). QuestPDF is free for publicly funded
 // universities and for learning under its Community licence.
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
