@@ -24,6 +24,7 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
 {
     private const string Exams = "/api/v1/exams";
     private const string Password = "TestUser123";
+    private static int _nextIntakeYear = 3000 + Random.Shared.Next(0, 5000);
 
     // ---------- helpers ----------
 
@@ -36,7 +37,9 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         var batch = new Batch
         {
             Name = $"Exam Test {Guid.NewGuid():N}"[..24], DegreeProgrammeId = SeedIds.For("programme:IT"),
-            IntakeYear = 2024, Size = students + withoutIndex,
+            // (programme, intake year) is unique, so each test batch takes its own year,
+            // far from the seeded batches.
+            IntakeYear = Interlocked.Increment(ref _nextIntakeYear), Size = students + withoutIndex,
         };
         var offering = new Offering
         {
