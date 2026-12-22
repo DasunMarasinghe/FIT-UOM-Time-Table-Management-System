@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Timetable.Api.Contracts.Auth;
 using Timetable.Api.Domain.Academic;
+using Timetable.Api.Domain.Exams;
 using Timetable.Api.Domain.Halls;
 using Timetable.Api.Domain.Identity;
 using Timetable.Api.Tests.Infrastructure;
@@ -167,5 +168,90 @@ public class RoleDashboardApiTests(PostgresApiFactory factory) : IClassFixture<P
         Assert.True((await Ok(await admin.GetAsync("/api/v1/dashboard/hall"))).GetProperty("managedHalls").GetInt32() >= 8);
         var coordinatorClient = await SignInAsync(app, PostgresApiFactory.CoordinatorEmail, PostgresApiFactory.CoordinatorPassword);
         Assert.Equal(HttpStatusCode.Forbidden, (await coordinatorClient.GetAsync("/api/v1/dashboard/hall")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_hall_dashboard_lists_upcoming_exams_with_only_the_rooms_in_the_managers_halls()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var mine = s.NextHall();
+        var mineToo = s.NextHall();
+        var (managerId, managerEmail) = await UserAsync(Roles.HallManager);
+        var (otherManagerId, otherEmail) = await UserAsync(Roles.HallManager);
+
+        var now = SriLankaTime.ToUtc(s.FirstMonday, new TimeOnly(7, 0));
+        var tuesday = s.FirstMonday.AddDays(1);
+
+        Guid otherHall = Guid.Empty;
+        Guid ended = Guid.Empty;
+        Guid cancelled = Guid.Empty;
+
+        await factory.WithDbAsync(async db =>
+        {
+            // The scenario's halls share one building: make this manager its manager, and put
+            // a hall in a building of their own for the other manager.
+            (await db.Halls.Where(h => h.Id == mine).Select(h => h.Building).SingleAsync()).ManagerId = managerId;
+            var building = new Building { Name = $"Other {Guid.NewGuid():N}", ManagerId = otherManagerId };
+            var hall = new Hall { Name = $"Other hall {Guid.NewGuid():N}", Building = building, Capacity = 100 };
+            db.Halls.Add(hall);
+            await db.SaveChangesAsync();
+            otherHall = hall.Id;
+
+            ExamBooking Exam(DateOnly date, TimeOnly start, ExamBookingStatus status = ExamBookingStatus.Scheduled,
+                params (Guid HallId, string First, string Last, int Students)[] rooms)
+            {
+                var exam = new ExamBooking
+                {
+                    OfferingId = s.It2101,
+                    StartsAt = SriLankaTime.ToUtc(date, start),
+                    EndsAt = SriLankaTime.ToUtc(date, start.AddMinutes(90)),
+                    DurationMinutes = 90,
+                    VenueType = HallType.ComputerLab,
+                    Status = status,
+                    RequestedByUserId = managerId,
+                    Rooms = rooms.Select(r => new ExamRoom
+                    {
+                        HallId = r.HallId, FirstIndex = r.First, LastIndex = r.Last,
+                        StudentCount = r.Students, Capacity = 200,
+                    }).ToList(),
+                };
+                db.ExamBookings.Add(exam);
+                return exam;
+            }
+
+            // One exam over two of the manager's halls and the other manager's hall.
+            Exam(tuesday, new TimeOnly(10, 0), ExamBookingStatus.Scheduled,
+                (mine, "244001A", "244060K", 60), (mineToo, "244061L", "244120D", 60),
+                (otherHall, "244121E", "244150H", 30));
+            // Held entirely in the other manager's hall, one that already ended, and one cancelled.
+            Exam(tuesday, new TimeOnly(13, 0), ExamBookingStatus.Scheduled, (otherHall, "244001A", "244010J", 10));
+            ended = Exam(s.FirstMonday, new TimeOnly(5, 0), ExamBookingStatus.Scheduled, (mine, "244001A", "244010J", 10)).Id;
+            cancelled = Exam(tuesday.AddDays(1), new TimeOnly(10, 0), ExamBookingStatus.Cancelled, (mine, "244001A", "244010J", 10)).Id;
+            await db.SaveChangesAsync();
+        });
+
+        // "Now" is the first Monday, 07:00: the 05:00 exam that day is over.
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddSingleton<TimeProvider>(new FixedClock(now))));
+
+        var dashboard = await Ok(await (await SignInAsync(app, managerEmail)).GetAsync("/api/v1/dashboard/hall"));
+
+        var exam = Assert.Single(dashboard.GetProperty("upcomingExams").EnumerateArray().ToList());
+        Assert.Equal(tuesday, DateOnly.FromDateTime(SriLankaTime.ToLocal(exam.GetProperty("startsAt").GetDateTimeOffset())));
+        var rooms = exam.GetProperty("rooms").EnumerateArray().ToList();
+        Assert.Equal(2, rooms.Count); // the other building's room is not shown
+        Assert.DoesNotContain(rooms, r => r.GetProperty("hallId").GetGuid() == otherHall);
+        Assert.Equal(["244001A", "244061L"], rooms.Select(r => r.GetProperty("firstIndex").GetString()).Order());
+        Assert.Equal(120, rooms.Sum(r => r.GetProperty("studentCount").GetInt32()));
+        Assert.NotEqual(ended, exam.GetProperty("examId").GetGuid());
+        Assert.NotEqual(cancelled, exam.GetProperty("examId").GetGuid());
+
+        // The other manager sees their own two exams, each with only their hall.
+        var other = await Ok(await (await SignInAsync(app, otherEmail)).GetAsync("/api/v1/dashboard/hall"));
+        var otherExams = other.GetProperty("upcomingExams").EnumerateArray().ToList();
+        Assert.Equal(2, otherExams.Count);
+        Assert.All(otherExams, e =>
+            Assert.Equal(otherHall, Assert.Single(e.GetProperty("rooms").EnumerateArray().ToList()).GetProperty("hallId").GetGuid()));
+        Assert.True(otherExams[0].GetProperty("startsAt").GetDateTimeOffset() <= otherExams[1].GetProperty("startsAt").GetDateTimeOffset());
     }
 }

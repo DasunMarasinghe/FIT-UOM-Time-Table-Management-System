@@ -86,6 +86,31 @@ describe('Hall Timetable', () => {
     expect(screen.getByText('IN2101 · Data Structures')).toBeInTheDocument()
   })
 
+  it('marks a CA exam in the hall, apart from the lectures', async () => {
+    setup([
+      makeClass({ subjectCode: 'IN2101', subjectName: 'Data Structures', hallName: 'Hall 01' }),
+      makeClass({
+        subjectCode: 'IN2105',
+        subjectName: 'Operating Systems',
+        hallName: 'Lab 02',
+        source: 'EXAM',
+        sessionType: 'LAB',
+        startTime: '10:15:00',
+        endTime: '11:45:00',
+      }),
+    ])
+    renderApp('/hall/timetable')
+
+    const exam = (await screen.findByText('IN2105 · Operating Systems')).closest('article')!
+    expect(exam).toHaveClass('tt-class-exam')
+    expect(exam).toHaveTextContent('CA exam')
+    expect(exam).not.toHaveTextContent('Exam class')
+
+    const lecture = screen.getByText('IN2101 · Data Structures').closest('article')!
+    expect(lecture).not.toHaveClass('tt-class-exam')
+    expect(lecture).not.toHaveTextContent('CA exam')
+  })
+
   it('explains when the account manages no building', async () => {
     setup([], 'NONE')
     renderApp('/hall/timetable')

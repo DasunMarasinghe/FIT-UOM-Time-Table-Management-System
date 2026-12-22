@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Timetable.Api.Contracts.Me;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Academic;
+using Timetable.Api.Domain.Exams;
 using Timetable.Api.Domain.Halls;
 using Timetable.Api.Services.Timetable;
 using Timetable.Domain.Timetable;
@@ -88,6 +89,36 @@ public sealed class RoleDashboardService(ApplicationDbContext db, TimeProvider c
             }
         }
 
+        // CA exams (Member 2) that use one of these halls. Each exam lists only the rooms the
+        // manager looks after, so a manager never sees seating in another building.
+        var examRows = await db.ExamBookings.AsNoTracking()
+            .Where(e => e.Status == ExamBookingStatus.Scheduled && e.EndsAt > now
+                        && e.Rooms.Any(r => hallIds.Contains(r.HallId)))
+            .OrderBy(e => e.StartsAt)
+            .Take(UpcomingExamLimit)
+            .Select(e => new
+            {
+                e.Id,
+                SubjectCode = e.Offering.Subject.Code,
+                SubjectName = e.Offering.Subject.Name,
+                BatchName = e.Offering.Batch.Name,
+                e.StartsAt,
+                e.EndsAt,
+                Rooms = e.Rooms
+                    .Where(r => hallIds.Contains(r.HallId))
+                    .OrderBy(r => r.Hall.Name)
+                    .Select(r => new { r.HallId, HallName = r.Hall.Name, r.FirstIndex, r.LastIndex, r.StudentCount })
+                    .ToList(),
+            })
+            .ToListAsync(ct);
+
+        var exams = examRows
+            .Select(e => new HallExamDto(
+                e.Id, e.SubjectCode, e.SubjectName, e.BatchName, e.StartsAt, e.EndsAt,
+                e.Rooms.Select(r => new HallExamRoomDto(r.HallId, r.HallName, r.FirstIndex, r.LastIndex, r.StudentCount))
+                    .ToList()))
+            .ToList();
+
         var underMaintenance = statuses.Count(s => s.Status == HallStatus.Maintenance);
         return new HallDashboardDto(
             statuses.Count,
@@ -95,6 +126,10 @@ public sealed class RoleDashboardService(ApplicationDbContext db, TimeProvider c
             underMaintenance,
             await published.CountAsync(o => hallIds.Contains(o.HallId) && o.Date == today, ct),
             statuses,
-            displaced);
+            displaced,
+            exams);
     }
+
+    /// <summary>The dashboard lists this many exams; the Hall Timetable shows the rest.</summary>
+    private const int UpcomingExamLimit = 10;
 }

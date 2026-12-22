@@ -387,6 +387,16 @@ a.coord-button-primary {
   color: #0f766e;
 }
 
+/* A CA exam: amber, so it stands out from lectures (blue), labs (purple) and tutorials (teal). */
+.tt-class-exam {
+  border-left-color: #d97706;
+  background: #fef3c7;
+}
+
+.tt-class-exam .tt-class-title {
+  color: #b45309;
+}
+
 .tt-class-cancelled {
   border-left-color: #94a3b8;
   background: #f1f5f9;

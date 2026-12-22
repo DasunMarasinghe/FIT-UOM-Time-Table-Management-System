@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
 import { fetchHallDashboard } from '../../services/hallDashboardService'
 import type { DisplacedSessions, HallDashboard } from '../../services/hallDashboardService'
-import { shortDate, sriLankaToday } from '../student/studentDates'
+import { hhmm, mondayOf, shortDate, sriLankaTimeNow, sriLankaToday } from '../student/studentDates'
 import RelocationDialog from './RelocationDialog'
 import '../coordinator/CoordinatorPages.css'
 import '../common/SharedPages.css'
 
 const day = (instant: string) => shortDate(sriLankaToday(new Date(instant)))
+const clock = (instant: string) => hhmm(sriLankaTimeNow(new Date(instant)))
 
 /** Screen 22: the manager's halls, their status today, and classes caught by maintenance. */
 export default function HallManagerDashboardPage() {
@@ -96,6 +98,41 @@ export default function HallManagerDashboardPage() {
                       >
                         Review move
                       </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="coord-card" aria-labelledby="exams-title">
+              <h2 id="exams-title" className="coord-card-title">
+                Upcoming CA exams
+              </h2>
+              {data.upcomingExams.length === 0 ? (
+                <p className="coord-muted">No CA exam is booked in your halls.</p>
+              ) : (
+                <ul className="settings-list">
+                  {data.upcomingExams.map((e) => (
+                    <li key={e.examId}>
+                      <span>
+                        <strong>
+                          {e.subjectCode} · {e.batchName}
+                        </strong>{' '}
+                        — {day(e.startsAt)}, {clock(e.startsAt)}–{clock(e.endsAt)}
+                        <br />
+                        <span className="coord-muted">
+                          {e.rooms
+                            .map((r) => `${r.hallName}: ${r.firstIndex}–${r.lastIndex} (${r.studentCount} students)`)
+                            .join(' · ')}
+                        </span>
+                      </span>
+                      <Link
+                        to={`/hall/timetable?week=${mondayOf(sriLankaToday(new Date(e.startsAt)))}`}
+                        className="coord-button"
+                        aria-label={`View ${e.subjectCode} exam on the timetable`}
+                      >
+                        View on timetable
+                      </Link>
                     </li>
                   ))}
                 </ul>

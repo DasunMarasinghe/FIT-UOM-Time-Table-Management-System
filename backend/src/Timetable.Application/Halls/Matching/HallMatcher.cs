@@ -1,3 +1,4 @@
+using Timetable.Application.Exams;
 using Timetable.Application.Timetable;
 using Timetable.Application.Timetable.Clashes;
 using Timetable.Domain.Timetable;
@@ -9,6 +10,7 @@ namespace Timetable.Application.Halls.Matching;
 /// equipment in working order, are open, not under maintenance and not booked. Ranks them by
 /// fewest spare seats, so large halls stay free for large batches; then the building of the
 /// batch's previous class that day; then the fewest bookings that day.
+/// <see cref="FindRoomsAsync"/> applies the same free-room test to several rooms at once.
 /// </summary>
 public sealed class HallMatcher(
     IHallCatalog catalog,
@@ -94,6 +96,50 @@ public sealed class HallMatcher(
             .ToList();
     }
 
+    public async Task<ExamRoomChoice?> FindRoomsAsync(
+        RoomSetRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(request.Students, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(request.SeatMarginPercent, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(request.SeatMarginPercent, ExamRoomChooser.MaxMarginPercent);
+
+        var halls = (await catalog.GetHallsAsync(cancellationToken))
+            .Where(h => h.IsComputerLab == request.ComputerLabs && !request.ExcludedHallIds.Contains(h.HallId))
+            .ToList();
+
+        if (halls.Count == 0)
+        {
+            return null;
+        }
+
+        // Whole days, like FindAsync, so the gap needed after a long class is seen.
+        var from = SriLankaTime.ToUtc(LocalDate(request.Time.Start), TimeOnly.MinValue);
+        var to = SriLankaTime.ToUtc(LocalDate(request.Time.End).AddDays(1), TimeOnly.MinValue);
+        var hallIds = halls.Select(h => h.HallId).ToHashSet();
+
+        var facts = await resourceFacts.GetAsync(
+            hallIds, new HashSet<Guid>(), from, to, cancellationToken);
+
+        var excluded = request.ExcludedOccurrenceIds.ToHashSet();
+        var byHall = (await occurrences.GetScheduledAsync(
+                new ScheduledClassQuery(from, to, hallIds, new HashSet<Guid>(), new HashSet<Guid>(), excluded),
+                cancellationToken))
+            .Where(c => c.Status != OccurrenceStatus.Cancelled && !excluded.Contains(c.OccurrenceId))
+            .ToLookup(c => c.HallId);
+
+        var free = halls
+            .Where(h => facts.Halls.TryGetValue(h.HallId, out var hall) &&
+                        request.RequiredEquipmentIds.All(hall.EquipmentIds.Contains) &&
+                        IsFree(h.HallId, hall, request.Time, byHall))
+            .Select(h => new ExamRoomCandidate(
+                h.HallId, facts.Halls[h.HallId].Name, h.BuildingId, h.BuildingName,
+                facts.Halls[h.HallId].Capacity))
+            .ToList();
+
+        return ExamRoomChooser.Choose(free, request.Students, request.SeatMarginPercent);
+    }
+
     private static bool Suits(
         Guid hallId,
         HallFacts hall,
@@ -101,10 +147,17 @@ public sealed class HallMatcher(
         ILookup<Guid, ScheduledClass> byHall) =>
         hall.Capacity >= request.Students &&
         request.RequiredEquipmentIds.All(hall.EquipmentIds.Contains) &&
-        request.Times.All(time =>
-            !OpeningHours.IsClosed(time, hall.Availability) &&
-            !hall.Maintenance.Any(m => time.Overlaps(new TimeRange(m.StartsAt, m.EndsAt))) &&
-            !byHall[hallId].Any(c => Conflicts(hallId, time, c)));
+        request.Times.All(time => IsFree(hallId, hall, time, byHall));
+
+    /// <summary>Open, not under maintenance and without a class that clashes at that time.</summary>
+    private static bool IsFree(
+        Guid hallId,
+        HallFacts hall,
+        TimeRange time,
+        ILookup<Guid, ScheduledClass> byHall) =>
+        !OpeningHours.IsClosed(time, hall.Availability) &&
+        !hall.Maintenance.Any(m => time.Overlaps(new TimeRange(m.StartsAt, m.EndsAt))) &&
+        !byHall[hallId].Any(c => Conflicts(hallId, time, c));
 
     /// <summary>
     /// The clash check's own rule, applied to the hall alone, so a suggested hall never

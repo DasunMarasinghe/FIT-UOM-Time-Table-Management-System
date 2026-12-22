@@ -79,8 +79,16 @@ export default function TimetableGrid({ days, detail }: TimetableGridProps) {
 function ClassBlock({ c, detail, style }: { c: MyClass; detail: string; style: CSSProperties }) {
   const cancelled = c.status === 'CANCELLED'
   const change = changeText(c)
-  const type = c.sessionType === 'LAB' ? ' tt-class-lab' : c.sessionType === 'TUTORIAL' ? ' tt-class-tutorial' : ''
+  const exam = c.source === 'EXAM'
+  const type = exam
+    ? ' tt-class-exam'
+    : c.sessionType === 'LAB'
+      ? ' tt-class-lab'
+      : c.sessionType === 'TUTORIAL'
+        ? ' tt-class-tutorial'
+        : ''
   const label = [`${c.subjectCode} · ${c.subjectName}`, classTime(c), detail]
+  if (exam) label.push('CA exam')
   if (c.status !== 'SCHEDULED') label.push(statusLabel(c))
   if (change) label.push(change)
 
@@ -97,7 +105,9 @@ function ClassBlock({ c, detail, style }: { c: MyClass; detail: string; style: C
       <p>
         {classTime(c)}
         {c.status !== 'SCHEDULED' && <span className="tt-class-status"> · {statusLabel(c)}</span>}
-        {c.source !== 'TIMETABLE' && ` · ${c.source.charAt(0)}${c.source.slice(1).toLowerCase()} class`}
+        {exam
+          ? ' · CA exam'
+          : c.source !== 'TIMETABLE' && ` · ${c.source.charAt(0)}${c.source.slice(1).toLowerCase()} class`}
       </p>
       {change && <p className="tt-class-change">{change}</p>}
     </article>

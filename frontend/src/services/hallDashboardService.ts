@@ -24,6 +24,26 @@ export interface DisplacedSessions {
   classesAffected: number
 }
 
+/** The seats of a CA exam in one of the manager's halls, by index number. */
+export interface HallExamRoom {
+  hallId: string
+  hallName: string
+  firstIndex: string
+  lastIndex: string
+  studentCount: number
+}
+
+/** A scheduled CA exam in the manager's halls; only the manager's own rooms are listed. */
+export interface HallExam {
+  examId: string
+  subjectCode: string
+  subjectName: string
+  batchName: string
+  startsAt: string
+  endsAt: string
+  rooms: HallExamRoom[]
+}
+
 export interface HallDashboard {
   managedHalls: number
   availableHalls: number
@@ -31,6 +51,7 @@ export interface HallDashboard {
   todaysBookings: number
   halls: HallState[]
   displacedSessions: DisplacedSessions[]
+  upcomingExams: HallExam[]
 }
 
 export interface RelocationMove {
