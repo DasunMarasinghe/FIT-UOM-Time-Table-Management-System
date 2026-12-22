@@ -1815,6 +1815,10 @@ namespace Timetable.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
 
+                    b.Property<Guid?>("ExamBookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_booking_id");
+
                     b.Property<int?>("GroupNumber")
                         .HasColumnType("integer")
                         .HasColumnName("group_number");
@@ -1852,6 +1856,8 @@ namespace Timetable.Api.Migrations
                         .HasDefaultValueSql("now()");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ExamBookingId");
 
                     b.HasIndex("SessionId");
 
@@ -2377,6 +2383,11 @@ namespace Timetable.Api.Migrations
                         .HasForeignKey("BatchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Timetable.Api.Domain.Exams.ExamBooking", null)
+                        .WithMany()
+                        .HasForeignKey("ExamBookingId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Timetable.Api.Domain.Halls.Hall", "Hall")
                         .WithMany()

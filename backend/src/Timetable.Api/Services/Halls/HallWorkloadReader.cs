@@ -32,11 +32,12 @@ public sealed class HallWorkloadReader(ApplicationDbContext db) : IWorkloadReade
         var classes = await TimetableQueries.LiveOccurrences(db)
             .Where(o => ids.Contains(o.LecturerId) && !excluded.Contains(o.Id) &&
                         o.Date >= first && o.Date < end)
-            .Select(o => new { o.LecturerId, o.Date, o.StartsAt, o.EndsAt, o.Status })
+            .Select(o => new { o.Id, o.LecturerId, o.Date, o.StartsAt, o.EndsAt, o.Status, o.ExamBookingId })
             .ToListAsync(cancellationToken);
 
         var booked = WorkloadEngine.BookedByWeek(
-            classes.Select(c => new TaughtClass(c.LecturerId, c.Date, c.EndsAt - c.StartsAt, c.Status)));
+            TimetableQueries.OneRowPerExam(classes, c => c.Id, c => c.ExamBookingId)
+                .Select(c => new TaughtClass(c.LecturerId, c.Date, c.EndsAt - c.StartsAt, c.Status)));
 
         return (from lecturer in lecturerIds
                 from week in weekStarts

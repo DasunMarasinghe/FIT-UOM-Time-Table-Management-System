@@ -53,6 +53,45 @@ public class ClashServiceTests
         Assert.Equal($"{message} IN2103, Mon 4 Jan, 08:15–09:15.", clash.Message);
     }
 
+    [Fact]
+    public async Task Rooms_of_the_same_CA_exam_do_not_clash_on_lecturer_or_batch()
+    {
+        var exam = Guid.NewGuid();
+        // Room 1 is saved; room 2 has the same lecturer, batch and time, in another hall.
+        _reader.Classes.Add(Saved("08:15", "09:45") with { ExamBookingId = exam });
+
+        var result = await Check(Proposed("08:15", "09:45") with { HallId = HallB, ExamBookingId = exam });
+
+        Assert.Empty(result.HardClashes);
+    }
+
+    [Fact]
+    public async Task Proposed_rooms_of_one_CA_exam_do_not_clash_with_each_other()
+    {
+        var exam = Guid.NewGuid();
+
+        var result = await Check(
+            Proposed("08:15", "09:45") with { ExamBookingId = exam },
+            Proposed("08:15", "09:45") with { HallId = HallB, ExamBookingId = exam });
+
+        Assert.Empty(result.HardClashes);
+    }
+
+    [Fact]
+    public async Task A_CA_exam_room_still_clashes_on_its_hall_and_with_other_exams()
+    {
+        var exam = Guid.NewGuid();
+        _reader.Classes.Add(Saved("08:15", "09:45") with { ExamBookingId = exam });
+
+        // The same hall twice, even within one exam, is a hall clash.
+        var sameHall = await Check(Proposed("08:15", "09:45") with { ExamBookingId = exam });
+        Assert.Equal([SharedResource.Hall], sameHall.HardClashes.Select(c => c.Resource));
+
+        // Another exam with the same lecturer and batch clashes as usual.
+        var otherExam = await Check(Proposed("08:15", "09:45") with { HallId = HallB, ExamBookingId = Guid.NewGuid() });
+        Assert.Equal([SharedResource.Lecturer, SharedResource.Batch], otherExam.HardClashes.Select(c => c.Resource).Order());
+    }
+
     [Theory]
     [InlineData("08:15", "09:15", "09:15", "10:15")]  // 1 hour, then back to back
     [InlineData("08:15", "09:15", "09:15", "11:15")]  // 1 hour, then 2 hours

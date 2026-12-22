@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Timetable.Api.Domain.Exams;
 using Timetable.Api.Domain.Timetable;
 
 namespace Timetable.Api.Data.Configurations.Timetable;
@@ -50,6 +51,11 @@ public class OccurrenceConfiguration : IEntityTypeConfiguration<Occurrence>
             .HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Hall).WithMany()
             .HasForeignKey(x => x.HallId).OnDelete(DeleteBehavior.Restrict);
+
+        // Rooms of one CA exam (see the ExamRoomsAsClasses migration for the clash rules).
+        b.HasIndex(x => x.ExamBookingId);
+        b.HasOne<ExamBooking>().WithMany()
+            .HasForeignKey(x => x.ExamBookingId).OnDelete(DeleteBehavior.SetNull);
 
         b.ToTable(t =>
         {

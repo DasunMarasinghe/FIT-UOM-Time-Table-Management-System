@@ -9,13 +9,6 @@ namespace Timetable.Application.Exams;
 
 public enum ExamVenue { LectureHalls, ComputerLabs }
 
-/// <summary>
-/// A room held by another CA exam that is not in the timetable as a class, so the timetable's
-/// own data does not show it as busy. TEMPORARY: only the first room of an exam is booked as a
-/// class until the clash rules allow one class per exam room (see ExamService).
-/// </summary>
-public sealed record HeldRoom(Guid HallId, TimeRange Time);
-
 public sealed record ExamTimeRequest
 {
     public required Guid SemesterId { get; init; }
@@ -46,9 +39,6 @@ public sealed record ExamTimeRequest
 
     /// <summary>Dates when the batch already has another CA exam; those dates score lower.</summary>
     public IReadOnlySet<DateOnly> OtherExamDates { get; init; } = new HashSet<DateOnly>();
-
-    /// <summary>Rooms held by other CA exams outside the timetable; they are busy at those times.</summary>
-    public IReadOnlyList<HeldRoom> HeldRooms { get; init; } = [];
 
     /// <summary>Classes to ignore, e.g. the rooms of an exam that is being moved.</summary>
     public IReadOnlyCollection<Guid> ExcludedOccurrenceIds { get; init; } = [];
@@ -229,8 +219,7 @@ public sealed class ExamTimeFinder(
 
         return world.Halls
             .Where(h => world.Facts.Halls.TryGetValue(h.HallId, out var hall) &&
-                        RoomFree(h.HallId, hall, time, sameDay) &&
-                        !request.HeldRooms.Any(r => r.HallId == h.HallId && r.Time.Overlaps(time)))
+                        RoomFree(h.HallId, hall, time, sameDay))
             .Select(h => new ExamRoomCandidate(
                 h.HallId, world.Facts.Halls[h.HallId].Name, h.BuildingId, h.BuildingName,
                 world.Facts.Halls[h.HallId].Capacity))

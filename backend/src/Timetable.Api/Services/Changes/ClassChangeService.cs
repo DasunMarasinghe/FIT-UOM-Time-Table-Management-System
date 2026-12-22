@@ -152,6 +152,7 @@ public sealed class ClassChangeService(
                 GroupNumber = occurrence.GroupNumber,
                 IsOnline = occurrence.IsOnline,
                 OccurrenceId = occurrence.Id, // never clashes with its own old slot
+                ExamBookingId = occurrence.ExamBookingId, // nor with the other rooms of its exam
             },
         ]), ct);
 

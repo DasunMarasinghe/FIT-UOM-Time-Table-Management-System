@@ -75,7 +75,7 @@ public sealed class WorkloadService(ApplicationDbContext db, AcademicCalendar ca
         // Every class of the semester, so the engine can tell when the timetable begins.
         var classes = await TimetableQueries.LiveOccurrences(db)
             .Where(o => o.Session.Offering.SemesterId == semester.Id)
-            .Select(o => new { o.LecturerId, o.Date, o.StartsAt, o.EndsAt, o.Status })
+            .Select(o => new { o.Id, o.LecturerId, o.Date, o.StartsAt, o.EndsAt, o.Status, o.ExamBookingId })
             .ToListAsync(ct);
 
         var weeks = (await calendar.GetTeachingWeeksAsync(semester.Id, ct))
@@ -86,7 +86,8 @@ public sealed class WorkloadService(ApplicationDbContext db, AcademicCalendar ca
             rows.Select(l => new WorkloadLecturer(
                 l.Id, (l.Title + " " + l.FullName).Trim(), l.DepartmentId, l.DepartmentCode, l.DepartmentName,
                 l.MaxWeeklyHours, planned.GetValueOrDefault(l.Id))),
-            classes.Select(c => new TaughtClass(c.LecturerId, c.Date, c.EndsAt - c.StartsAt, c.Status)).ToList(),
+            TimetableQueries.OneRowPerExam(classes, c => c.Id, c => c.ExamBookingId)
+                .Select(c => new TaughtClass(c.LecturerId, c.Date, c.EndsAt - c.StartsAt, c.Status)).ToList(),
             weeks);
     }
 

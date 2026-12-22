@@ -124,7 +124,8 @@ public sealed class ClashService(
                     other.BatchId,
                     other.GroupNumber,
                     other.IsOnline,
-                    new TimeRange(other.StartsAt, other.EndsAt));
+                    new TimeRange(other.StartsAt, other.EndsAt),
+                    other.ExamBookingId);
 
                 AddConflicts(candidate, otherClass, other.OccurrenceId, facts, hardClashes);
             }
@@ -153,7 +154,8 @@ public sealed class ClashService(
                     other.Class.BatchId,
                     other.Class.GroupNumber,
                     other.Class.IsOnline,
-                    other.Time);
+                    other.Time,
+                    other.Class.ExamBookingId);
 
                 AddConflicts(proposed[j], otherClass, null, facts, hardClashes);
             }
@@ -185,8 +187,17 @@ public sealed class ClashService(
         var overlaps = conflict.Overlaps;
         var description = Describe(other.SubjectCode, other.Time);
 
+        // Rooms of the same CA exam run together with the same lecturer and batch on purpose;
+        // only a shared hall would still be a clash.
+        var sameExam = proposed.ExamBookingId is { } exam && exam == other.ExamBookingId;
+
         foreach (var resource in conflict.Resources)
         {
+            if (sameExam && resource != SharedResource.Hall)
+            {
+                continue;
+            }
+
             // Only the requested halls and lecturers are in the facts, and a shared one is.
             var name = resource switch
             {
@@ -290,7 +301,10 @@ public sealed class ClashService(
         foreach (var week in byLecturerWeek)
         {
             var load = loadByKey[week.Key];
-            var total = load.Booked + TimeSpan.FromTicks(week.Sum(c => c.Time.Duration.Ticks));
+            // A CA exam in several rooms is one sitting for the lecturer: count it once.
+            var hours = week.DistinctBy(c => c.Class.ExamBookingId is { } exam ? (object)exam : c)
+                .Sum(c => c.Time.Duration.Ticks);
+            var total = load.Booked + TimeSpan.FromTicks(hours);
 
             if (total > load.Maximum)
             {
@@ -331,5 +345,6 @@ public sealed class ClashService(
         Guid BatchId,
         int? GroupNumber,
         bool IsOnline,
-        TimeRange Time);
+        TimeRange Time,
+        Guid? ExamBookingId);
 }
