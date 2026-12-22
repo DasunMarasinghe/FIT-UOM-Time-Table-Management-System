@@ -239,6 +239,54 @@ public class HallsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         await Problem(await admin.DeleteAsync($"/api/v1/offerings/{s.It2101}"), HttpStatusCode.Conflict, "IN_USE");
     }
 
+    [Fact]
+    public async Task An_allocation_cannot_be_removed_or_moved_while_its_lecturer_teaches_classes()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var (coordinator, _) = await UserAsync(Roles.Coordinator);
+
+        async Task<Guid> AllocationIdAsync(Guid lecturerId)
+        {
+            var list = await Expect(await coordinator.GetAsync(
+                $"/api/v1/allocations?offeringId={s.It2101}&lecturerId={lecturerId}"), HttpStatusCode.OK);
+            return list.GetProperty("items")[0].GetProperty("id").GetGuid();
+        }
+
+        // Dr. Perera (allocated as MAIN) teaches a weekly IN2101 lecture.
+        var created = await Expect(await coordinator.PostAsJsonAsync("/api/v1/sessions", new
+        {
+            offeringId = s.It2101, lecturerId = s.LecturerA, hallId = s.NextHall(),
+            dayOfWeek = "MONDAY", startTime = "08:15:00", endTime = "10:15:00",
+            sessionType = "LECTURE", recurrence = "WEEKLY", isOnline = false,
+        }), HttpStatusCode.Created);
+        var sessionId = created.GetProperty("session").GetProperty("id").GetGuid();
+        var used = await AllocationIdAsync(s.LecturerA);
+
+        var refused = await Expect(await coordinator.DeleteAsync($"/api/v1/allocations/{used}"), HttpStatusCode.Conflict);
+        Assert.Equal("IN_USE", refused.GetProperty("code").GetString());
+        Assert.Contains("IN2101", refused.GetProperty("detail").GetString());
+        Assert.Contains("1 timetable session.", refused.GetProperty("detail").GetString());
+
+        // Other lecturers would inherit classes they were never given: refused.
+        await Problem(await coordinator.PutAsJsonAsync($"/api/v1/allocations/{used}",
+                new { offeringId = s.It2101, lecturerId = s.Unallocated, weeklyHours = 2, role = "MAIN" }),
+            HttpStatusCode.Conflict, "IN_USE");
+
+        // Hours and role can still change.
+        var updated = await Expect(await coordinator.PutAsJsonAsync($"/api/v1/allocations/{used}",
+                new { offeringId = s.It2101, lecturerId = s.LecturerA, weeklyHours = 4, role = "ASSISTANT" }),
+            HttpStatusCode.OK);
+        Assert.Equal(4, updated.GetProperty("weeklyHours").GetInt32());
+
+        // Dr. Wijesinghe teaches nothing here, so that allocation goes at once.
+        await Expect(await coordinator.DeleteAsync($"/api/v1/allocations/{await AllocationIdAsync(s.LecturerB)}"),
+            HttpStatusCode.NoContent);
+
+        // Once the class is deleted, Dr. Perera's allocation can go too.
+        await Expect(await coordinator.DeleteAsync($"/api/v1/sessions/{sessionId}"), HttpStatusCode.NoContent);
+        await Expect(await coordinator.DeleteAsync($"/api/v1/allocations/{used}"), HttpStatusCode.NoContent);
+    }
+
     // ---------- lecturer availability ----------
 
     [Fact]
