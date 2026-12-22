@@ -23,8 +23,9 @@ public enum SessionSource
     Revision,
 
     /// <summary>
-    /// A CA exam booked by the exam planner (Member 2).
-    /// TEMPORARY until Member 3 adds it with the clash and timetable-grid changes.
+    /// A CA exam booked by the exam planner (Member 2): one class per room, all tagged with the
+    /// exam. Rooms of the same exam do not clash with each other, the timetable builder shows the
+    /// exam as one block, and it is moved or cancelled only on the CA Exams page.
     /// </summary>
     Exam
 }
