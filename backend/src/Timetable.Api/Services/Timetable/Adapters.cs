@@ -39,7 +39,8 @@ public sealed class EfOccurrenceReader(ApplicationDbContext db) : IOccurrenceRea
                 o.EndsAt,
                 o.Status,
                 o.GroupNumber,
-                o.IsOnline))
+                o.IsOnline,
+                o.ExamBookingId))
             .ToListAsync(cancellationToken);
     }
 }
@@ -54,4 +55,11 @@ internal static class TimetableQueries
     /// </summary>
     public static IQueryable<Domain.Timetable.Occurrence> LiveOccurrences(ApplicationDbContext db) =>
         db.Occurrences.IgnoreQueryFilters().AsNoTracking().Where(o => o.DeletedAt == null);
+
+    /// <summary>
+    /// The rooms of one CA exam are one sitting for its lecturer and batch: keeps one row per
+    /// exam (and every ordinary class), so hours and counts do not multiply by the rooms.
+    /// </summary>
+    public static IEnumerable<T> OneRowPerExam<T>(IEnumerable<T> rows, Func<T, Guid> id, Func<T, Guid?> examBookingId) =>
+        rows.DistinctBy(r => examBookingId(r) ?? id(r));
 }

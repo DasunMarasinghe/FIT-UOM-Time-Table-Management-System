@@ -34,6 +34,13 @@ public class Occurrence : BaseEntity
     public bool IsOnline { get; set; }
     public OccurrenceStatus Status { get; set; } = OccurrenceStatus.Scheduled;
 
+    /// <summary>
+    /// Set on every room of a CA exam (Member 2). The rooms of one exam run at the same time
+    /// with the same lecturer and batch, so the lecturer and batch clash rules (in the database
+    /// and in the clash checker) ignore each other's rows that share this value.
+    /// </summary>
+    public Guid? ExamBookingId { get; set; }
+
     public Session Session { get; set; } = null!;
     public Lecturer Lecturer { get; set; } = null!;
     public Hall Hall { get; set; } = null!;

@@ -126,7 +126,7 @@ public sealed class ProblemService(
             .Select(o => new
             {
                 o.Id, o.SessionId, o.Date, o.StartsAt, o.EndsAt, o.HallId, o.LecturerId, o.BatchId,
-                o.GroupNumber, o.IsOnline
+                o.GroupNumber, o.IsOnline, o.ExamBookingId
             })
             .ToListAsync(ct);
 
@@ -147,7 +147,8 @@ public sealed class ProblemService(
                 ExpectedStudents = session.Students,
                 GroupNumber = c.GroupNumber,
                 IsOnline = c.IsOnline,
-                OccurrenceId = c.Id
+                OccurrenceId = c.Id,
+                ExamBookingId = c.ExamBookingId
             }));
         }
 

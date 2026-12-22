@@ -124,6 +124,13 @@ public sealed class SessionService(
         var session = await db.Sessions.Include(s => s.Occurrences).FirstOrDefaultAsync(s => s.Id == id, ct)
                       ?? throw new NotFoundException("Session", id);
 
+        // A CA exam has one class per room; regenerating it here would drop all but one room.
+        if (session.Source == SessionSource.Exam)
+        {
+            throw new TimetableException(StatusCodes.Status409Conflict, "EXAM_SESSION",
+                "CA exam", "This class is a CA exam. Move or cancel it on the CA Exams page.");
+        }
+
         if (request.OfferingId != session.OfferingId)
         {
             throw new TimetableException(StatusCodes.Status400BadRequest, "OFFERING_CHANGE",

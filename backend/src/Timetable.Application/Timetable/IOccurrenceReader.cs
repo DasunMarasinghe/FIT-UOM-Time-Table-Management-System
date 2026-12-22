@@ -33,4 +33,5 @@ public sealed record ScheduledClass(
     DateTimeOffset EndsAt,
     OccurrenceStatus Status = OccurrenceStatus.Scheduled,
     int? GroupNumber = null,
-    bool IsOnline = false);
+    bool IsOnline = false,
+    Guid? ExamBookingId = null);

@@ -27,6 +27,12 @@ public sealed record ProposedClass
 
     /// <summary>Set when an existing class is being changed, so it cannot clash with itself.</summary>
     public Guid? OccurrenceId { get; init; }
+
+    /// <summary>
+    /// Set on the rooms of a CA exam. Rooms of the same exam share the lecturer and the batch
+    /// at the same time, so they never clash with each other on those two; a hall clash still counts.
+    /// </summary>
+    public Guid? ExamBookingId { get; init; }
 }
 
 /// <param name="ReplacedOccurrenceIds">Saved classes that the proposed ones will replace.</param>
