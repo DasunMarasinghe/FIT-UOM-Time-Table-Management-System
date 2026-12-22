@@ -406,11 +406,13 @@
   margin-top: 4px;
 }
 
-.coord-dialog-buttons button {
+.coord-dialog-buttons button,
+.coord-dialog-buttons a.coord-button-primary {
   width: 100%;
   padding: 11px 14px;
   border-radius: 8px;
   font-size: 14px;
+  text-align: center;
 }
 
 .coord-dialog-buttons .coord-button {
@@ -611,6 +613,16 @@
 .coord-grid-cell:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
+}
+
+/* A CA exam: amber, so it stands out from the week's classes. */
+.coord-grid-cell-exam {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.coord-grid-cell-exam:hover {
+  background: #fde68a;
 }
 
 .coord-grid-code {

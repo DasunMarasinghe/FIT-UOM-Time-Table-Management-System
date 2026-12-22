@@ -3,6 +3,8 @@
 // halls and class-change endpoints they need). Every call needs the user's token.
 
 export type SessionType = 'LECTURE' | 'LAB' | 'TUTORIAL'
+/** Where a session came from: the timetable builder, an approved class request, or a CA exam. */
+export type SessionSource = 'TIMETABLE' | 'EXTRA' | 'MAKEUP' | 'REVISION' | 'EXAM'
 export type Recurrence = 'WEEKLY' | 'ODD_WEEKS' | 'EVEN_WEEKS' | 'ONCE'
 export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY'
 export type SemesterStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED'
@@ -76,6 +78,11 @@ export interface Session extends SessionRequest {
   lecturerName: string
   hallName: string
   classCount: number
+  source: SessionSource
+  /** A CA exam has a class in each of its rooms; every other session is in one room. */
+  roomCount: number
+  /** The CA exam this session holds, or null. Exams are changed on the CA Exams page. */
+  examId: string | null
 }
 
 /** A clash or warning; date is the class date in Sri Lanka. */

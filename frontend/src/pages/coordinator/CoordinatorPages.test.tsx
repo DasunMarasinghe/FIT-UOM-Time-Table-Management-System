@@ -72,7 +72,7 @@ function makeSessionRow(overrides: Partial<Session> = {}): Session {
     lecturerId: 'lec-perera', lecturerName: 'Dr. Nadeesha Perera', hallId: 'hall-l1',
     hallName: 'Lecture Hall 01', dayOfWeek: 'MONDAY', startTime: '08:15:00', endTime: '10:15:00',
     sessionType: 'LECTURE', recurrence: 'WEEKLY', onceDate: null, isOnline: false,
-    groupNumber: null, classCount: 14, ...overrides,
+    groupNumber: null, classCount: 14, source: 'TIMETABLE', roomCount: 1, examId: null, ...overrides,
   }
 }
 
@@ -528,6 +528,43 @@ describe('Semester Timetable Builder (screen 03)', () => {
     expect(within(details).getAllByRole('button')).toHaveLength(1)
     expect(within(details).getByRole('button', { name: 'Close' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add Session' })).not.toBeInTheDocument()
+  })
+
+  it('shows a CA exam as one block with its rooms, and sends changes to the CA Exams page', async () => {
+    const { fetchMock } = setup({
+      sessions: [
+        makeSessionRow(),
+        makeSessionRow({
+          id: 'exam-session', dayOfWeek: 'THURSDAY', startTime: '09:00:00', endTime: '10:30:00',
+          sessionType: 'LAB', recurrence: 'ONCE', onceDate: '2026-12-17', hallName: 'Computer Lab 01',
+          source: 'EXAM', roomCount: 3, examId: 'exam-1', classCount: 1,
+        }),
+      ],
+    })
+    const user = userEvent.setup()
+    renderApp('/coordinator/timetable')
+
+    const thursday = await cellAt('09:00', 3)
+    const block = within(thursday).getByRole('button', { name: /^IN2101,/ })
+    expect(within(thursday).getAllByRole('button')).toHaveLength(1)
+    expect(block).toHaveAccessibleName(
+      'IN2101, Thursday 09:00–10:30, Computer Lab 01, Dr. Nadeesha Perera, CA exam, 3 rooms',
+    )
+    expect(within(block).getByText('CA exam · 3 rooms')).toBeInTheDocument()
+    // An ordinary class keeps its usual look.
+    expect(within(await cellAt('08:15', 0)).getByRole('button')).not.toHaveClass('coord-grid-cell-exam')
+
+    await user.click(block)
+    const details = screen.getByRole('dialog', { name: 'CA exam details' })
+    expect(details).toHaveAccessibleDescription(
+      'CA exam: IN2101 · IT 2024 Batch · Dr. Nadeesha Perera · 3 rooms. ' +
+        'Thursday 09:00–10:30 · Once on 17 Dec 2026 · Lab · 1 class. Move or cancel it on the CA Exams page.',
+    )
+    expect(within(details).getByRole('link', { name: 'Open CA exam' })).toHaveAttribute('href', '/exams/exam-1')
+    // Editing, moving or deleting one room from here would break the exam.
+    expect(within(details).getAllByRole('button')).toHaveLength(1)
+    expect(within(details).getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(calls(fetchMock, '/api/v1/sessions/exam-session', 'DELETE')).toHaveLength(0)
   })
 })
 

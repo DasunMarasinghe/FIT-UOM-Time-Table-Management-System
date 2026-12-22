@@ -51,6 +51,8 @@ public record SessionDto(
     bool IsOnline,
     int? GroupNumber,
     int ClassCount,
+    int RoomCount,
+    Guid? ExamId,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt) : IHasId;
 
