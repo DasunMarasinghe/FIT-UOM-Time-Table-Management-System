@@ -178,10 +178,10 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
             Assert.Equal(SessionSource.Exam, session.Source);
             Assert.Equal(Recurrence.Once, session.Recurrence);
 
-            // TEMPORARY: only the first room is a class in the timetable.
-            var occurrence = Assert.Single(session.Occurrences);
-            Assert.Equal(occurrence.Id, Assert.Single(saved.Rooms, r => r.OccurrenceId != null).OccurrenceId);
-            Assert.Equal(batch.BatchId, occurrence.BatchId);
+            // Every room is a class in the timetable, tagged with the exam.
+            Assert.Equal(saved.Rooms.Count, session.Occurrences.Count);
+            Assert.All(session.Occurrences, o => Assert.Equal((id, batch.BatchId), (o.ExamBookingId!.Value, o.BatchId)));
+            Assert.Equal(session.Occurrences.Select(o => o.Id).Order(), saved.Rooms.Select(r => r.OccurrenceId!.Value).Order());
         });
 
         // The lecturer sees it in the list and opens it.
@@ -241,7 +241,7 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
     }
 
     [Fact]
-    public async Task A_room_held_by_one_exam_cannot_be_given_to_another()
+    public async Task Every_room_of_an_exam_is_a_class_that_nothing_else_can_take()
     {
         var s = await factory.CreateScenarioAsync();
         var first = await BatchAsync(s, students: 150);
@@ -252,9 +252,34 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         var option = (await OptionsAsync(coordinator, s, first.OfferingId)).GetProperty("options")[0];
         var rooms = RoomIds(option);
         Assert.True(rooms.Count > 1, "150 students need more than one lab.");
-        await Ok(await coordinator.PostAsJsonAsync(Exams, BookBody(first.OfferingId, option)), HttpStatusCode.Created);
+        var id = (await Ok(await coordinator.PostAsJsonAsync(Exams, BookBody(first.OfferingId, option)), HttpStatusCode.Created))
+            .GetProperty("exam").GetProperty("id").GetGuid();
 
-        // The second room is held only in exam_rooms, not as a class: it is still busy.
+        // One class per room, all tagged with the exam, each linked from its exam room.
+        await factory.WithDbAsync(async db =>
+        {
+            var classes = await db.Occurrences.Where(o => o.ExamBookingId == id).ToListAsync();
+            Assert.Equal(rooms.Order(), classes.Select(o => o.HallId).Order());
+            Assert.Single(classes.Select(o => (o.SessionId, o.StartsAt, o.EndsAt, o.LecturerId, o.BatchId)).Distinct());
+
+            var examRooms = await db.ExamRooms.Where(r => r.ExamBookingId == id).ToListAsync();
+            Assert.Equal(classes.Select(o => o.Id).Order(), examRooms.Select(r => r.OccurrenceId!.Value).Order());
+        });
+
+        var date = DateOnly.Parse(option.GetProperty("date").GetString()!);
+        var start = TimeOnly.Parse(option.GetProperty("startTime").GetString()!);
+
+        // An ordinary class cannot be booked into the second room during the exam.
+        var clash = await coordinator.PostAsJsonAsync("/api/v1/sessions", new Dictionary<string, object?>
+        {
+            ["offeringId"] = s.Itm2101, ["lecturerId"] = s.LecturerC, ["hallId"] = rooms[1],
+            ["dayOfWeek"] = date.DayOfWeek.ToString().ToUpperInvariant(),
+            ["startTime"] = start.ToString("HH:mm:ss"), ["endTime"] = start.AddHours(1).ToString("HH:mm:ss"),
+            ["sessionType"] = "LAB", ["recurrence"] = "ONCE", ["onceDate"] = date.ToString("yyyy-MM-dd"),
+        });
+        Assert.Equal(HttpStatusCode.Conflict, clash.StatusCode);
+
+        // Nor can another exam take it, and the planner does not offer it.
         await Problem(await coordinator.PostAsJsonAsync(Exams, BookBody(second.OfferingId, option, halls: [rooms[1]])),
             HttpStatusCode.Conflict, "EXAM_CLASH");
 
@@ -263,6 +288,34 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
             o.GetProperty("date").GetString() == option.GetProperty("date").GetString() &&
             o.GetProperty("startTime").GetString() == option.GetProperty("startTime").GetString() &&
             RoomIds(o).Intersect(rooms).Any());
+
+        // Cancelling frees every room, not only the first.
+        await Ok(await coordinator.DeleteAsync($"{Exams}/{id}?reason=Moved%20online"));
+        await factory.WithDbAsync(async db =>
+            Assert.False(await db.Occurrences.AnyAsync(o => o.ExamBookingId == id)));
+        await Ok(await coordinator.PostAsJsonAsync(Exams, BookBody(second.OfferingId, option, halls: [rooms[1]])),
+            HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task An_exam_session_cannot_be_edited_from_the_timetable()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var batch = await BatchAsync(s, students: 40);
+        var coordinator = await CoordinatorAsync();
+        var option = (await OptionsAsync(coordinator, s, batch.OfferingId)).GetProperty("options")[0];
+        var id = (await Ok(await coordinator.PostAsJsonAsync(Exams, BookBody(batch.OfferingId, option)), HttpStatusCode.Created))
+            .GetProperty("exam").GetProperty("id").GetGuid();
+        var date = DateOnly.Parse(option.GetProperty("date").GetString()!);
+        var start = TimeOnly.Parse(option.GetProperty("startTime").GetString()!);
+
+        await Problem(await coordinator.PutAsJsonAsync($"/api/v1/sessions/{await SessionOfAsync(id)}", new Dictionary<string, object?>
+        {
+            ["offeringId"] = batch.OfferingId, ["lecturerId"] = s.LecturerA, ["hallId"] = RoomIds(option)[0],
+            ["dayOfWeek"] = date.DayOfWeek.ToString().ToUpperInvariant(),
+            ["startTime"] = start.ToString("HH:mm:ss"), ["endTime"] = start.AddHours(1).ToString("HH:mm:ss"),
+            ["sessionType"] = "LAB", ["recurrence"] = "ONCE", ["onceDate"] = date.ToString("yyyy-MM-dd"),
+        }), HttpStatusCode.Conflict, "EXAM_SESSION");
     }
 
     [Fact]

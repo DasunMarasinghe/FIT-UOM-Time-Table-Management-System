@@ -316,21 +316,25 @@ public class ExamTimeFinderTests
     }
 
     [Fact]
-    public async Task A_room_held_by_another_exam_is_busy()
+    public async Task Every_room_of_another_exam_is_busy()
     {
-        var held = Lab("LAB2", 60);
+        var second = Lab("LAB2", 60);
         Lab("AI LAB", 40);
+        // Another batch's exam in two rooms: each room is its own class, tagged with that exam.
+        var otherExam = Guid.NewGuid();
+        foreach (var room in new[] { Lab("LAB1", 60), second })
+        {
+            _world.Classes.Add(new ScheduledClass(
+                Guid.NewGuid(), "IN2102", room, Guid.NewGuid(), Guid.NewGuid(),
+                At(Monday, "08:00"), At(Monday, "18:00"), ExamBookingId: otherExam));
+        }
 
         var options = await new ExamTimeFinder(_world, _world, _world, _world, new FixedClock(At(Monday, "00:00")))
-            .FindAsync(Request(students: 50) with
-            {
-                HeldRooms = [new HeldRoom(held, new TimeRange(At(Monday, "08:00"), At(Monday, "18:00")))],
-                Limit = 1000,
-            });
+            .FindAsync(Request(students: 50) with { Limit = 1000 });
 
-        // Only LAB2 seats 50, and it is held all Monday.
+        // Only LAB1 and LAB2 seat 50, and both are booked all Monday by the other exam.
         Assert.DoesNotContain(options, o => o.Date == Monday);
-        Assert.Contains(options, o => o.Date == Tuesday && o.Rooms.Rooms.Single().Name == "LAB2");
+        Assert.Contains(options, o => o.Date == Tuesday && o.Rooms.Rooms.Single().Name is "LAB1" or "LAB2");
     }
 
     [Fact]

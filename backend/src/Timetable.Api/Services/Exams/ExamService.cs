@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Timetable.Api.Common.Errors;
 using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Exams;
@@ -31,12 +32,12 @@ public sealed class ExamException(int status, string code, string title, string 
 /// CA exams (Member 2): finds times, books the rooms, seats the batch by index number, and
 /// moves or cancels an exam.
 ///
-/// TEMPORARY, until the team agrees how one exam can hold several rooms: the database allows
-/// only one live class per lecturer and per batch at a time, so only the first (largest) room
-/// is booked as a class, through <see cref="SessionService"/> with source EXAM. The other
-/// rooms are held in exam_rooms only; this service and the time finder treat them as busy,
-/// but the rest of the timetable does not see them yet. Bookings take a transaction-level
-/// lock, so two exams cannot take the same held room at the same moment.
+/// Every room is a class in the timetable: the first (largest) is booked through
+/// <see cref="SessionService"/> with source EXAM, which runs the clash checks, and each other
+/// room is a class of the same one-off session. All of them carry the exam's id, so the
+/// lecturer and batch clash rules let the rooms of one exam run together while the hall rule
+/// still keeps every room to one booking (migration ExamRoomsAsClasses). Bookings take a
+/// transaction-level lock, so two exams cannot take the same room at the same moment.
 ///
 /// Notifications to the batch, the lecturer and the hall managers are Member 5's part.
 /// </summary>
@@ -101,7 +102,6 @@ public sealed class ExamService(
         };
 
         var unseated = await PlaceAsync(exam, offering, lecturerId, students, input.Date, input.StartTime, input.HallIds, ct);
-        db.ExamBookings.Add(exam);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
@@ -206,9 +206,10 @@ public sealed class ExamService(
     // ---------- Booking ----------
 
     /// <summary>
-    /// Checks the chosen rooms are free at the new time, seats the batch, books the first room
-    /// as a class (source EXAM) and saves the rooms with their index ranges. Runs inside the
-    /// caller's transaction, after the booking lock.
+    /// Checks the chosen rooms are free at the new time, seats the batch, books every room as a
+    /// class of one one-off session (source EXAM) and saves the rooms with their index ranges.
+    /// Runs inside the caller's transaction, after the booking lock; a new exam is added to the
+    /// context here, because its classes refer to it.
     /// </summary>
     /// <returns>Names of students with no index number, who were not seated.</returns>
     private async Task<IReadOnlyList<string>> PlaceAsync(
@@ -255,6 +256,13 @@ public sealed class ExamService(
         var first = plan.Rooms[0];
         var end = start.AddMinutes(exam.DurationMinutes);
 
+        exam.StartsAt = SriLankaTime.ToUtc(date, start);
+        exam.EndsAt = SriLankaTime.ToUtc(date, end);
+        if (db.Entry(exam).State == EntityState.Detached)
+        {
+            db.ExamBookings.Add(exam);
+        }
+
         var outcome = await sessions.CreateAsync(new SessionRequest(
             offering.Id, lecturerId, first.HallId, date.DayOfWeek, start, end,
             // Lectures must last 1 or 2 hours, so a hall exam is saved as a tutorial-type class.
@@ -269,18 +277,51 @@ public sealed class ExamService(
 
         var session = await db.Sessions.Include(s => s.Occurrences).SingleAsync(s => s.Id == saved.Session.Id, ct);
         session.Source = SessionSource.Exam;
-        var occurrenceId = session.Occurrences.Single().Id;
-
         exam.SessionId = session.Id;
-        exam.StartsAt = SriLankaTime.ToUtc(date, start);
-        exam.EndsAt = SriLankaTime.ToUtc(date, end);
+
+        // Tag the first room's class with the exam before adding the others: the lecturer and
+        // batch clash rules only let classes of the same exam overlap.
+        var firstClass = session.Occurrences.Single();
+        firstClass.ExamBookingId = exam.Id;
+        await db.SaveChangesAsync(ct);
+
+        var classByHall = new Dictionary<Guid, Guid> { [first.HallId] = firstClass.Id };
+        foreach (var room in plan.Rooms.Where(r => r.HallId != first.HallId))
+        {
+            var roomClass = new Domain.Timetable.Occurrence
+            {
+                SessionId = session.Id,
+                Date = firstClass.Date,
+                StartsAt = firstClass.StartsAt,
+                EndsAt = firstClass.EndsAt,
+                HallId = room.HallId,
+                LecturerId = firstClass.LecturerId,
+                BatchId = firstClass.BatchId,
+                GroupNumber = firstClass.GroupNumber,
+                IsOnline = false,
+                ExamBookingId = exam.Id,
+            };
+            db.Occurrences.Add(roomClass);
+            classByHall[room.HallId] = roomClass.Id;
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
+        {
+            // Another class took one of the rooms after the check above.
+            throw new ExamException(StatusCodes.Status409Conflict, "EXAM_CLASH", "Room taken",
+                "One of the rooms was booked by someone else just now. Search again.");
+        }
 
         foreach (var room in plan.Rooms)
         {
             exam.Rooms.Add(new ExamRoom
             {
                 HallId = room.HallId,
-                OccurrenceId = room.HallId == first.HallId ? occurrenceId : null,
+                OccurrenceId = classByHall[room.HallId],
                 FirstIndex = room.FirstIndex,
                 LastIndex = room.LastIndex,
                 StudentCount = room.StudentCount,
@@ -305,7 +346,7 @@ public sealed class ExamService(
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>Exam bookings take turns, so two cannot take the same held room at once.</summary>
+    /// <summary>Exam bookings take turns, so two cannot take the same room at once.</summary>
     private Task LockBookingsAsync(CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({BookingLockKey})", ct);
 
@@ -320,11 +361,7 @@ public sealed class ExamService(
         var others = await db.ExamBookings.AsNoTracking()
             .Where(e => e.Status == ExamBookingStatus.Scheduled && (examId == null || e.Id != examId) &&
                         e.StartsAt < rangeTo && e.EndsAt > rangeFrom)
-            .Select(e => new
-            {
-                e.StartsAt, e.EndsAt, e.Offering.BatchId,
-                Held = e.Rooms.Where(r => r.OccurrenceId == null).Select(r => r.HallId).ToList(),
-            })
+            .Select(e => new { e.StartsAt, e.Offering.BatchId })
             .ToListAsync(ct);
 
         var ownOccurrences = examId is null
@@ -345,9 +382,6 @@ public sealed class ExamService(
             Days = days,
             SeatMarginPercent = margin,
             OtherExamDates = others.Where(e => e.BatchId == offering.BatchId).Select(e => LocalDate(e.StartsAt)).ToHashSet(),
-            HeldRooms = others
-                .SelectMany(e => e.Held.Select(h => new HeldRoom(h, new TimeRange(e.StartsAt, e.EndsAt))))
-                .ToList(),
             ExcludedOccurrenceIds = ownOccurrences,
         };
     }
