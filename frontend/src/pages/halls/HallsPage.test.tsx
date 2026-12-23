@@ -32,7 +32,7 @@ function mockHalls(user: User = testUser) {
     switch (pathname) {
       case '/api/v1/dashboard/hall':
         return jsonResponse({
-          managedHalls: 3, availableHalls: 2, underMaintenance: 1, todaysBookings: 0, halls, displacedSessions: [],
+          managedHalls: 3, availableHalls: 2, underMaintenance: 1, todaysBookings: 0, halls, displacedSessions: [], upcomingExams: [],
         })
       case '/api/v1/buildings':
         return paged([
