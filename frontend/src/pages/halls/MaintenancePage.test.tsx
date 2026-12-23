@@ -50,6 +50,7 @@ function setup() {
         return jsonResponse({
           managedHalls: 2, availableHalls: 1, underMaintenance: 1, todaysBookings: 0, halls,
           displacedSessions: [{ maintenanceId: 'm1', hallId: 'h3', hallName: 'Hall 03', startsAt: records[0].startsAt, endsAt: records[0].endsAt, reason: 'Projector maintenance', classesAffected: 2 }],
+          upcomingExams: [],
         })
       case '/api/v1/maintenance':
         return paged(records)

@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Headers;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -36,7 +36,7 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Testing");
 
-        builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=localhost;Port=55432;Database=timetable_test;Username=timetable;Password=timetable_dev;Include Error Detail=true");
+        builder.UseSetting("ConnectionStrings:DefaultConnection", _postgres.GetConnectionString());
         builder.UseSetting("Jwt:Key", ApiFactory.JwtKey);
         builder.UseSetting("Jwt:Issuer", ApiFactory.Issuer);
         builder.UseSetting("Jwt:Audience", ApiFactory.Audience);
@@ -50,7 +50,7 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        // patched: local PostgreSQL
+        await _postgres.StartAsync();
 
         using (var scope = Services.CreateScope())
         {
@@ -186,7 +186,7 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
-        // patched
+        await _postgres.DisposeAsync();
     }
 }
 
