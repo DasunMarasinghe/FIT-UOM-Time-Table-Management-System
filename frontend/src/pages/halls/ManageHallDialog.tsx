@@ -12,8 +12,8 @@ import {
   updateHall,
 } from '../../services/hallsService'
 import type { Building, EquipmentType, HallEquipment, HallType } from '../../services/hallsService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 import './HallsPages.css'
 import { MAX_COUNT } from '../../constants/limits'
 

@@ -4,8 +4,8 @@ import type { Day } from '../../services/allocationService'
 import { ApiError } from '../../services/apiClient'
 import { addHallAvailability, updateHallAvailability } from '../../services/hallsService'
 import type { Hall, HallAvailability } from '../../services/hallsService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 import { dayLabels, dayOrder } from './hallsText'
 
 interface HallAvailabilityDialogProps {

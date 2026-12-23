@@ -20,7 +20,7 @@ import type {
   Session,
   SessionRequest,
 } from '../../services/timetableService'
-import Dialog from '../common/Dialog'
+import Dialog from '../../components/common/Dialog'
 import CancelClassDialog from './CancelClassDialog'
 import MoveClassDialog from './MoveClassDialog'
 import SemesterPicker from './SemesterPicker'

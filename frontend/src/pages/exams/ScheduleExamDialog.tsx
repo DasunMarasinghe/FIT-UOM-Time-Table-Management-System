@@ -6,8 +6,8 @@ import { bookExam, findExamOptions, moveExam } from '../../services/examsService
 import type { Exam, ExamOption, ExamOptions, ExamWeekday, VenueType } from '../../services/examsService'
 import { listOfferings } from '../../services/timetableService'
 import type { Offering, Semester } from '../../services/timetableService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 import { hhmm, sriLankaToday } from '../student/studentDates'
 import {
   examDate,

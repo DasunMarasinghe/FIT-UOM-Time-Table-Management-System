@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { applyRelocationPlan, fetchRelocationPlan } from '../../services/hallDashboardService'
 import type { DisplacedSessions, RelocationPlan } from '../../services/hallDashboardService'
-import Dialog from '../common/Dialog'
+import Dialog from '../../components/common/Dialog'
 import { hhmm, shortDate } from '../student/studentDates'
 
 interface RelocationDialogProps {

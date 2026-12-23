@@ -10,8 +10,8 @@ import {
 } from '../../services/allocationService'
 import type { Allocation, AllocationRole, LecturerSuggestion } from '../../services/allocationService'
 import type { Offering } from '../../services/timetableService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 import { MAX_WEEKLY_HOURS } from '../../constants/limits'
 
 interface AllocationDialogProps {
