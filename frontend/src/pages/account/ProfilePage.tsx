@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
 import { ApiError } from '../../services/apiClient'
-import Field from '../common/Field'
+import Field from '../../components/common/Field'
 import {
   changePassword,
   fetchNotificationPreferences,

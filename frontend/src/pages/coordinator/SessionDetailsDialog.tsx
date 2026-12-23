@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { Session } from '../../services/timetableService'
-import Dialog from '../common/Dialog'
+import Dialog from '../../components/common/Dialog'
 import { sessionLabel, sessionWhen } from './coordinatorText'
 
 export type SessionAction = 'edit' | 'reschedule' | 'relocate' | 'cancel' | 'delete'

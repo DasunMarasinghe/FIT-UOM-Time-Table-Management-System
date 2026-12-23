@@ -5,8 +5,8 @@ import { createLecturer, deleteLecturer, lecturerDisplayName, updateLecturer } f
 import type { Department, Lecturer } from '../../services/academicService'
 import { getLecturerAvailability } from '../../services/allocationService'
 import type { AvailabilityWindow } from '../../services/allocationService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 import type { SavedResult } from './SavedDialog'
 import { MAX_WEEKLY_HOURS } from '../../constants/limits'
 

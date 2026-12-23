@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { runRollover, semesterName } from '../../services/academicService'
 import type { RolloverReport, Semester } from '../../services/academicService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 
 interface RolloverDialogProps {
   token: string

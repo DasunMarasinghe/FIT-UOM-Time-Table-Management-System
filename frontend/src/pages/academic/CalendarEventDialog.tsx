@@ -9,8 +9,8 @@ import {
   updateCalendarEvent,
 } from '../../services/academicService'
 import type { CalendarEvent, CalendarEventType, Semester } from '../../services/academicService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 import type { SavedResult } from './SavedDialog'
 import { eventTypeLabels } from './academicText'
 

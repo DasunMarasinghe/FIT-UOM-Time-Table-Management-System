@@ -18,8 +18,11 @@ For Effective Future
 ├── frontend/                     React + TypeScript (Vite)
 │   ├── src/
 │   │   ├── auth/                 Sign-in state, roles and route protection
-│   │   ├── components/layout/    App shell: sidebar, header, navigation
-│   │   ├── pages/                One folder per role: auth/, common/, admin/, student/
+│   │   ├── components/
+│   │   │   ├── common/           Reusable UI pieces used by many pages (Dialog, Field)
+│   │   │   └── layout/           App shell: sidebar, header, navigation
+│   │   ├── constants/            Shared limits that match the API (text lengths, counts)
+│   │   ├── pages/                Screens, grouped by role or by feature (see below)
 │   │   ├── routes/               All routes in one place (AppRoutes.tsx)
 │   │   ├── services/             Calls to the API, one file per area
 │   │   └── test/                 Test setup and helpers
@@ -44,8 +47,26 @@ module (`Academic`, `Auth`, `Halls`, `Notifications`, `Student`, `Timetable`, `U
 | `Common/` | Shared pieces: error responses, paging, validation filter |
 | `http/` | Sample requests to try the API from VS Code or Visual Studio |
 
+`Timetable.Api/Domain/` and the `Timetable.Domain` project are different things. `Timetable.Api/Domain/`
+holds the EF Core entities that map to tables (for example `Domain/Timetable/Session.cs` is the `sessions`
+table). The `Timetable.Domain` project holds plain timetable types and rules with no database code (for
+example `Timetable.Domain/Timetable/Session.cs` is the shape the clash and free-slot logic works on). The
+services turn entities into these types before calling `Timetable.Application`, so the scheduling logic
+can be unit tested without a database.
+
 Tests follow the same module folders. To add a feature, create the files in the same module folder in
 each place, e.g. `Controllers/Reports/`, `Contracts/Reports/`, `Services/Reports/`.
+
+In `frontend/src/pages/`, a folder is either a role or a feature:
+
+| Folder | Screens |
+|---|---|
+| `auth/`, `account/`, `public/` | Sign-in and password reset, the user's own profile, pages that need no sign-in |
+| `admin/`, `coordinator/`, `lecturer/`, `student/`, `hallManager/` | Dashboards and screens only that role uses |
+| `academic/`, `halls/`, `exams/`, `planning/`, `reports/`, `requests/`, `notifications/` | Features shared by more than one role |
+| `common/` | Pages and the timetable grid that every role shares |
+
+Tests (`*.test.tsx`) and styles sit in the same folder as the pages they belong to.
 
 ## Run the whole system in Docker
 

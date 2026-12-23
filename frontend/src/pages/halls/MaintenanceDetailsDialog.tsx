@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { DisplacedSessions } from '../../services/hallDashboardService'
 import { deleteMaintenance, getMaintenance } from '../../services/hallsService'
 import type { Maintenance } from '../../services/hallsService'
-import Dialog from '../common/Dialog'
+import Dialog from '../../components/common/Dialog'
 import { hhmm, shortDate } from '../student/studentDates'
 import { maintenanceStatus, whenText } from './hallsText'
 

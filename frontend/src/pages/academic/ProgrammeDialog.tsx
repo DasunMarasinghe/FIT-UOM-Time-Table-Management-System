@@ -3,8 +3,8 @@ import type { FormEvent } from 'react'
 import { ApiError } from '../../services/apiClient'
 import { createProgramme, deleteProgramme, updateProgramme } from '../../services/academicService'
 import type { Department, Programme, ProgrammeStatus } from '../../services/academicService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 import type { SavedResult } from './SavedDialog'
 
 interface ProgrammeDialogProps {

@@ -22,8 +22,8 @@ import type {
   SessionType,
   Weekday,
 } from '../../services/timetableService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 import { shortDate } from '../student/studentDates'
 import {
   dayLabels,
