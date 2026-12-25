@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { requestPasswordReset } from '../../services/meService'
 import Field from '../../components/common/Field'
+import { useAuth } from '../../auth/useAuth'
 import './AuthPages.css'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** "Forgot Password?": asks for a reset link by email. */
-export default function ForgotPasswordPage() {
+function LocalForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [fieldError, setFieldError] = useState('')
   const [error, setError] = useState('')
@@ -82,4 +83,10 @@ export default function ForgotPasswordPage() {
       </section>
     </main>
   )
+}
+
+/** With Keycloak, passwords are reset on Keycloak's sign-in page ("Forgot Password?"). */
+export default function ForgotPasswordPage() {
+  const { mode } = useAuth()
+  return mode === 'keycloak' ? <Navigate to="/login" replace /> : <LocalForgotPasswordPage />
 }

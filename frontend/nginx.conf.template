@@ -12,9 +12,10 @@ server {
     # because nginx drops the server-level ones in a location that adds its own.
     #   nosniff: the browser must not guess file types (stops a file being run as a script)
     #   frame-ancestors / X-Frame-Options: other sites cannot show this app in a frame (clickjacking)
-    #   Content-Security-Policy: scripts, styles and API calls only from this site
+    #   Content-Security-Policy: scripts, styles and API calls only from this site (and Keycloak,
+    #   ${KEYCLOAK_URL}, which the page calls to sign in and to renew the token)
     #   Referrer-Policy: other sites do not see our page addresses
-    set $csp "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    set $csp "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ${KEYCLOAK_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;

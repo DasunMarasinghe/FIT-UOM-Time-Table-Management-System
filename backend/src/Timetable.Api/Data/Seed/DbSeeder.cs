@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Identity;
+using Timetable.Api.Services.Auth;
 
 namespace Timetable.Api.Data.Seed;
 
@@ -25,11 +27,12 @@ public static class DbSeeder
         var logger = scope.ServiceProvider
             .GetRequiredService<ILoggerFactory>()
             .CreateLogger(nameof(DbSeeder));
+        var keycloak = KeycloakSeeding.From(scope.ServiceProvider, logger);
 
         await EnsureRolesAsync(roleManager);
 
         await EnsureUserAsync(
-            userManager, logger,
+            userManager, keycloak, logger,
             configuration["Seed:AdminEmail"], configuration["Seed:AdminPassword"],
             "System Administrator", Roles.Admin, batchId: null);
 
@@ -39,12 +42,12 @@ public static class DbSeeder
             : (Guid?)null;
 
         await EnsureUserAsync(
-            userManager, logger,
+            userManager, keycloak, logger,
             configuration["Seed:StudentEmail"], configuration["Seed:StudentPassword"],
             "Sample Student", Roles.Student, batchId);
 
         var lecturer = await EnsureUserAsync(
-            userManager, logger,
+            userManager, keycloak, logger,
             configuration["Seed:LecturerEmail"], configuration["Seed:LecturerPassword"],
             DevLecturerName, Roles.Lecturer, batchId: null);
 
@@ -55,7 +58,7 @@ public static class DbSeeder
 
         // HallsSeeder makes this account the manager of the sample buildings.
         await EnsureUserAsync(
-            userManager, logger,
+            userManager, keycloak, logger,
             configuration["Seed:HallManagerEmail"], configuration["Seed:HallManagerPassword"],
             "Sample Hall Manager", Roles.HallManager, batchId: null);
     }
@@ -103,10 +106,21 @@ public static class DbSeeder
             FullName = "System Administrator",
         };
 
+        // With Keycloak, Keycloak keeps the password, as a temporary one to change at the first sign-in.
+        var keycloak = KeycloakSeeding.From(provider, logger);
+        if (keycloak.Enabled)
+        {
+            user.KeycloakId = await keycloak.EnsureAccountAsync(email, user.FullName, password, temporaryPassword: true);
+            if (user.KeycloakId is null)
+            {
+                return;
+            }
+        }
+
         // Both steps or neither: an account left without its role would block the next attempt.
         var db = provider.GetRequiredService<ApplicationDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync();
-        ThrowIfFailed(await userManager.CreateAsync(user, password));
+        ThrowIfFailed(keycloak.Enabled ? await userManager.CreateAsync(user) : await userManager.CreateAsync(user, password));
         ThrowIfFailed(await userManager.AddToRoleAsync(user, Roles.Admin));
         await transaction.CommitAsync();
 
@@ -159,6 +173,7 @@ public static class DbSeeder
 
     private static async Task<ApplicationUser?> EnsureUserAsync(
         UserManager<ApplicationUser> userManager,
+        KeycloakSeeding keycloak,
         ILogger logger,
         string? email,
         string? password,
@@ -182,6 +197,16 @@ public static class DbSeeder
                 existing.BatchId = batchId;
                 await userManager.UpdateAsync(existing);
             }
+
+            // Accounts made before Keycloak was enabled get their Keycloak account now.
+            if (keycloak.Enabled && existing.KeycloakId is null)
+            {
+                existing.KeycloakId = await keycloak.EnsureAccountAsync(email, fullName, password, temporaryPassword: false);
+                if (existing.KeycloakId is not null)
+                {
+                    await userManager.UpdateAsync(existing);
+                }
+            }
             return existing;
         }
 
@@ -194,7 +219,15 @@ public static class DbSeeder
             BatchId = batchId,
         };
 
-        var result = await userManager.CreateAsync(user, password);
+        if (keycloak.Enabled)
+        {
+            user.KeycloakId = await keycloak.EnsureAccountAsync(email, fullName, password, temporaryPassword: false);
+        }
+
+        // With Keycloak the password lives only there.
+        var result = keycloak.Enabled
+            ? await userManager.CreateAsync(user)
+            : await userManager.CreateAsync(user, password);
 
         if (!result.Succeeded)
         {
@@ -207,5 +240,31 @@ public static class DbSeeder
 
         logger.LogInformation("Created development {Role} user {Email}.", role, email);
         return user;
+    }
+
+    /// <summary>Creates seed accounts in Keycloak too, when it is enabled. A Keycloak problem is logged, not fatal.</summary>
+    private sealed class KeycloakSeeding(IKeycloakAdminClient? client, ILogger logger)
+    {
+        public bool Enabled => client is not null;
+
+        public static KeycloakSeeding From(IServiceProvider services, ILogger logger) =>
+            new(services.GetRequiredService<IOptions<KeycloakOptions>>().Value.Enabled
+                ? services.GetRequiredService<IKeycloakAdminClient>()
+                : null, logger);
+
+        /// <summary>The Keycloak id for this email, creating the account if needed; null if Keycloak failed.</summary>
+        public async Task<string?> EnsureAccountAsync(string email, string fullName, string password, bool temporaryPassword)
+        {
+            try
+            {
+                return await client!.FindUserIdByEmailAsync(email)
+                       ?? await client.CreateUserAsync(email, fullName, password, temporaryPassword);
+            }
+            catch (KeycloakUserException ex)
+            {
+                logger.LogWarning("Could not create the Keycloak account for {Email}: {Message}", email, ex.Message);
+                return null;
+            }
+        }
     }
 }

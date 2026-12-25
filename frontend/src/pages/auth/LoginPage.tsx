@@ -8,7 +8,7 @@ import './LoginPage.css'
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, signIn } = useAuth()
+  const { user, signIn, mode, noAccount, signInWithKeycloak, signOut } = useAuth()
   const redirectTo =
     (location.state as { from?: string } | null)?.from ?? '/dashboard'
   const errorDialog = useRef<HTMLDialogElement>(null)
@@ -140,6 +140,13 @@ export default function LoginPage() {
               Sign in to access your faculty timetable.
             </p>
 
+            {mode === 'keycloak' ? (
+              <KeycloakSignIn
+                noAccount={noAccount}
+                onSignIn={() => signInWithKeycloak(redirectTo)}
+                onUseAnotherAccount={signOut}
+              />
+            ) : (
             <form onSubmit={handleSubmit} noValidate aria-busy={loading}>
               <div className="login-field">
                 <label htmlFor="login-email">Email Address</label>
@@ -245,6 +252,7 @@ export default function LoginPage() {
                 Authorized faculty users only
               </p>
             </form>
+            )}
           </div>
         </div>
       </section>
@@ -268,5 +276,41 @@ export default function LoginPage() {
       </dialog>
 
     </main>
+  )
+}
+
+/** Keycloak mode: Keycloak's page asks for the email and password, so this only sends people there. */
+function KeycloakSignIn({
+  noAccount,
+  onSignIn,
+  onUseAnotherAccount,
+}: {
+  noAccount: boolean
+  onSignIn: () => void
+  onUseAnotherAccount: () => void
+}) {
+  if (noAccount) {
+    return (
+      <div className="login-keycloak">
+        <p className="login-field-error" role="alert">
+          You signed in, but this account has no access to the timetable system. Ask the
+          administrator to create your account, or sign in with another account.
+        </p>
+
+        <button type="button" className="login-submit" onClick={onUseAnotherAccount}>
+          Use another account
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="login-keycloak">
+      <button type="button" className="login-submit" onClick={onSignIn}>
+        Sign In
+      </button>
+
+      <p className="login-authorized">Authorized faculty users only</p>
+    </div>
   )
 }

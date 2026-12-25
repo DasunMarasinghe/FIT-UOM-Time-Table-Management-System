@@ -58,38 +58,85 @@ builder.Services
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
-// JWT configuration
-var jwtKey = builder.Configuration["Jwt:Key"];
+// Sign-in. Keycloak:Enabled = true: Keycloak signs people in and keeps the passwords; the API only
+// accepts Keycloak's tokens. Otherwise the API signs people in itself and makes its own JWTs.
+builder.Services.Configure<KeycloakOptions>(builder.Configuration.GetSection(KeycloakOptions.Section));
+var keycloak = builder.Configuration.GetSection(KeycloakOptions.Section).Get<KeycloakOptions>() ?? new KeycloakOptions();
 
-if (string.IsNullOrWhiteSpace(jwtKey))
+var authentication = builder.Services.AddAuthentication(options =>
 {
-    throw new InvalidOperationException(
-        "JWT signing key is missing.");
-}
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+});
 
-var jwtIssuer = builder.Configuration["Jwt:Issuer"];
-var jwtAudience = builder.Configuration["Jwt:Audience"];
-
-if (string.IsNullOrWhiteSpace(jwtIssuer) ||
-    string.IsNullOrWhiteSpace(jwtAudience))
+if (keycloak.Enabled)
 {
-    throw new InvalidOperationException(
-        "JWT issuer or audience is missing.");
-}
-
-var signingKey = new SymmetricSecurityKey(
-    Convert.FromBase64String(jwtKey));
-
-builder.Services
-    .AddAuthentication(options =>
+    if (string.IsNullOrWhiteSpace(keycloak.Url))
     {
-        options.DefaultAuthenticateScheme =
-            JwtBearerDefaults.AuthenticationScheme;
+        throw new InvalidOperationException("Keycloak:Url is missing.");
+    }
 
-        options.DefaultChallengeScheme =
-            JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
+    authentication.AddJwtBearer(options =>
+    {
+        options.Authority = keycloak.Authority;
+        options.MetadataAddress = $"{keycloak.BackchannelUrl}/realms/{keycloak.Realm}/.well-known/openid-configuration";
+        options.RequireHttpsMetadata = keycloak.RequireHttpsMetadata;
+        // Read Keycloak's claim names as they are ("sub", "email").
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = keycloak.Authority,
+            ValidateAudience = true,
+            ValidAudience = keycloak.ApiClientId,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ClockSkew = TimeSpan.FromMinutes(1),
+        };
+        options.Events = new JwtBearerEvents
+        {
+            // The token is genuine; now find the timetable account and its roles.
+            OnTokenValidated = async context =>
+            {
+                var linker = context.HttpContext.RequestServices.GetRequiredService<KeycloakUserLinker>();
+                var user = await linker.ToTimetableUserAsync(context.Principal!, context.HttpContext.RequestAborted);
+                if (user is null)
+                {
+                    context.Fail("This Keycloak account has no timetable account.");
+                    return;
+                }
+
+                context.Principal = user;
+            },
+        };
+    });
+
+    builder.Services.AddScoped<KeycloakUserLinker>();
+}
+else
+{
+    var jwtKey = builder.Configuration["Jwt:Key"];
+
+    if (string.IsNullOrWhiteSpace(jwtKey))
+    {
+        throw new InvalidOperationException(
+            "JWT signing key is missing.");
+    }
+
+    var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+    var jwtAudience = builder.Configuration["Jwt:Audience"];
+
+    if (string.IsNullOrWhiteSpace(jwtIssuer) ||
+        string.IsNullOrWhiteSpace(jwtAudience))
+    {
+        throw new InvalidOperationException(
+            "JWT issuer or audience is missing.");
+    }
+
+    var signingKey = new SymmetricSecurityKey(
+        Convert.FromBase64String(jwtKey));
+
+    authentication.AddJwtBearer(options =>
     {
         options.TokenValidationParameters =
             new TokenValidationParameters
@@ -104,6 +151,15 @@ builder.Services
                 ClockSkew = TimeSpan.FromMinutes(1)
             };
     });
+}
+
+// Creates accounts in Keycloak (Users page, seed data). One instance keeps the service-account token.
+builder.Services.AddHttpClient(nameof(KeycloakAdminClient));
+builder.Services.AddSingleton<IKeycloakAdminClient>(sp => new KeycloakAdminClient(
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(KeycloakAdminClient)),
+    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<KeycloakOptions>>(),
+    sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<ILogger<KeycloakAdminClient>>()));
 
 // Application services
 builder.Services.AddScoped<TokenService>();
