@@ -149,7 +149,7 @@ public sealed class ExamService(
         // The rooms stay in exam_rooms as a record of the seating; a CANCELLED exam holds nothing.
         if (exam.SessionId is { } sessionId)
         {
-            await sessions.DeleteAsync(sessionId, ct);
+            await sessions.DeleteExamSessionAsync(sessionId, ct);
         }
 
         exam.Status = ExamBookingStatus.Cancelled;
@@ -337,7 +337,7 @@ public sealed class ExamService(
     {
         if (exam.SessionId is { } sessionId)
         {
-            await sessions.DeleteAsync(sessionId, ct);
+            await sessions.DeleteExamSessionAsync(sessionId, ct);
             exam.SessionId = null;
         }
 

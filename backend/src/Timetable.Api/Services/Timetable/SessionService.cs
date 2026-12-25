@@ -32,12 +32,20 @@ public sealed class SessionService(
     IClashService clashes,
     TimeProvider clock)
 {
+    // A CA exam is one session with a class per room at the same time: it counts as one class,
+    // in as many rooms as it has classes. Any other session is in one room (its HallId).
     private static readonly Expression<Func<SessionRow, SessionDto>> ToDto = s => new SessionDto(
         s.Id, s.OfferingId, s.Offering.SemesterId, s.Offering.Subject.Code, s.Offering.Subject.Name,
         s.Offering.BatchId, s.Offering.Batch.Name, s.LecturerId, s.Lecturer.Title + " " + s.Lecturer.FullName,
         s.HallId, s.Hall.Name, s.DayOfWeek, s.StartTime, s.EndTime, s.SessionType, s.Recurrence, s.OnceDate, s.Source,
         s.IsOnline, s.GroupNumber,
-        s.Occurrences.Count(o => o.Status != OccurrenceStatus.Cancelled),
+        s.Source == SessionSource.Exam
+            ? s.Occurrences.Where(o => o.Status != OccurrenceStatus.Cancelled).Select(o => o.Date).Distinct().Count()
+            : s.Occurrences.Count(o => o.Status != OccurrenceStatus.Cancelled),
+        s.Source == SessionSource.Exam
+            ? s.Occurrences.Where(o => o.Status != OccurrenceStatus.Cancelled).Select(o => o.HallId).Distinct().Count()
+            : 1,
+        s.Occurrences.Where(o => o.ExamBookingId != null).Select(o => o.ExamBookingId).FirstOrDefault(),
         s.CreatedAt, s.UpdatedAt);
 
     public Task<PagedResult<SessionDto>> ListAsync(SessionQuery query, CancellationToken ct)
@@ -47,7 +55,11 @@ public sealed class SessionService(
         if (query.OfferingId is { } offeringId) q = q.Where(s => s.OfferingId == offeringId);
         if (query.BatchId is { } batchId) q = q.Where(s => s.Offering.BatchId == batchId);
         if (query.LecturerId is { } lecturerId) q = q.Where(s => s.LecturerId == lecturerId);
-        if (query.HallId is { } hallId) q = q.Where(s => s.HallId == hallId);
+        // An exam's other rooms are classes of its session in other halls: show it there too.
+        if (query.HallId is { } hallId)
+            q = q.Where(s => s.HallId == hallId ||
+                             (s.Source == SessionSource.Exam &&
+                              s.Occurrences.Any(o => o.HallId == hallId && o.Status != OccurrenceStatus.Cancelled)));
         if (query.SearchPattern is { } p)
             q = q.Where(s => EF.Functions.ILike(s.Offering.Subject.Code, p) ||
                              EF.Functions.ILike(s.Offering.Subject.Name, p) ||
@@ -125,11 +137,7 @@ public sealed class SessionService(
                       ?? throw new NotFoundException("Session", id);
 
         // A CA exam has one class per room; regenerating it here would drop all but one room.
-        if (session.Source == SessionSource.Exam)
-        {
-            throw new TimetableException(StatusCodes.Status409Conflict, "EXAM_SESSION",
-                "CA exam", "This class is a CA exam. Move or cancel it on the CA Exams page.");
-        }
+        if (session.Source == SessionSource.Exam) throw ExamSession();
 
         if (request.OfferingId != session.OfferingId)
         {
@@ -181,12 +189,38 @@ public sealed class SessionService(
         return new SessionOutcome(new SessionSavedDto(await GetAsync(id, ct), ToItems(result.Warnings)), null);
     }
 
-    /// <summary>Deletes a session and its future classes. Past classes stay as history.</summary>
+    /// <summary>
+    /// Deletes a session and its future classes. Past classes stay as history. A CA exam's session
+    /// is refused (409 EXAM_SESSION): deleting it here would leave the exam SCHEDULED with no rooms.
+    /// </summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
-        var session = await db.Sessions.Include(s => s.Occurrences).FirstOrDefaultAsync(s => s.Id == id, ct)
-                      ?? throw new NotFoundException("Session", id);
+        var session = await LoadWithClassesAsync(id, ct);
+        if (session.Source == SessionSource.Exam) throw ExamSession();
+        await RemoveAsync(session, ct);
+    }
 
+    /// <summary>
+    /// For the CA exam planner only: frees every room of an exam it is cancelling or moving, by
+    /// deleting the exam's session and its future classes.
+    /// </summary>
+    public async Task DeleteExamSessionAsync(Guid id, CancellationToken ct)
+    {
+        var session = await LoadWithClassesAsync(id, ct);
+        if (session.Source != SessionSource.Exam)
+        {
+            throw new InvalidOperationException($"Session {id} is not a CA exam.");
+        }
+
+        await RemoveAsync(session, ct);
+    }
+
+    private async Task<SessionRow> LoadWithClassesAsync(Guid id, CancellationToken ct) =>
+        await db.Sessions.Include(s => s.Occurrences).FirstOrDefaultAsync(s => s.Id == id, ct)
+        ?? throw new NotFoundException("Session", id);
+
+    private async Task RemoveAsync(SessionRow session, CancellationToken ct)
+    {
         EnsureOpen(await LoadOfferingAsync(session.OfferingId, ct));
 
         var now = clock.GetUtcNow();
@@ -235,6 +269,14 @@ public sealed class SessionService(
                 o.SemesterId, o.Semester.Status, o.BatchId, o.Subject.Code, o.ExpectedStudents))
             .FirstOrDefaultAsync(ct)
         ?? throw new NotFoundException("Offering", offeringId);
+
+    /// <summary>
+    /// 409 EXAM_SESSION: a CA exam has one class per room, so editing or deleting its session here
+    /// would drop rooms or leave the exam SCHEDULED. It is moved or cancelled on the CA Exams page.
+    /// </summary>
+    private static TimetableException ExamSession() =>
+        new(StatusCodes.Status409Conflict, "EXAM_SESSION",
+            "CA exam", "This class is a CA exam. Move or cancel it on the CA Exams page.");
 
     private static void EnsureOpen(OfferingFacts offering)
     {

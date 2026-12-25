@@ -10,7 +10,7 @@ import {
 import type { ClassRequest } from '../../services/requestsService'
 import { listHalls } from '../../services/timetableService'
 import type { Hall } from '../../services/timetableService'
-import Dialog from '../common/Dialog'
+import Dialog from '../../components/common/Dialog'
 import { hhmm, shortDate } from '../student/studentDates'
 import { isOpen, statusBadges, statusLabels, typeLabels } from './requestText'
 import { REASON_MAX_LENGTH } from '../../constants/limits'

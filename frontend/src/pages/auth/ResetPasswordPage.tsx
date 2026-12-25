@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../services/apiClient'
 import { resetPassword } from '../../services/meService'
-import Field from '../common/Field'
+import Field from '../../components/common/Field'
 import './AuthPages.css'
 
 /** Opened from the reset email: /reset-password?email=...&token=... */

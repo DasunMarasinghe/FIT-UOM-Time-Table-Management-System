@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { HallState } from '../../services/hallDashboardService'
 import { listUpcomingMaintenance } from '../../services/hallsService'
 import type { Maintenance } from '../../services/hallsService'
-import Dialog from '../common/Dialog'
+import Dialog from '../../components/common/Dialog'
 import { shortDate, sriLankaToday } from '../student/studentDates'
 
 interface MaintenanceOverviewDialogProps {

@@ -1,4 +1,4 @@
-import Dialog from '../common/Dialog'
+import Dialog from '../../components/common/Dialog'
 
 export interface SavedResult {
   title: string

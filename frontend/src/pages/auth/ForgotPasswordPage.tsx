@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { requestPasswordReset } from '../../services/meService'
-import Field from '../common/Field'
+import Field from '../../components/common/Field'
 import './AuthPages.css'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

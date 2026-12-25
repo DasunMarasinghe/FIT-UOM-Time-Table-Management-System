@@ -269,15 +269,15 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
         var date = DateOnly.Parse(option.GetProperty("date").GetString()!);
         var start = TimeOnly.Parse(option.GetProperty("startTime").GetString()!);
 
-        // An ordinary class cannot be booked into the second room during the exam.
-        var clash = await coordinator.PostAsJsonAsync("/api/v1/sessions", new Dictionary<string, object?>
+        // An ordinary class cannot be booked into the second room during the exam. Another batch
+        // and lecturer, so only the room is shared: HALL_CLASH, nothing else.
+        await Problem(await coordinator.PostAsJsonAsync("/api/v1/sessions", new Dictionary<string, object?>
         {
             ["offeringId"] = s.Itm2101, ["lecturerId"] = s.LecturerC, ["hallId"] = rooms[1],
             ["dayOfWeek"] = date.DayOfWeek.ToString().ToUpperInvariant(),
             ["startTime"] = start.ToString("HH:mm:ss"), ["endTime"] = start.AddHours(1).ToString("HH:mm:ss"),
             ["sessionType"] = "LAB", ["recurrence"] = "ONCE", ["onceDate"] = date.ToString("yyyy-MM-dd"),
-        });
-        Assert.Equal(HttpStatusCode.Conflict, clash.StatusCode);
+        }), HttpStatusCode.Conflict, "HALL_CLASH");
 
         // Nor can another exam take it, and the planner does not offer it.
         await Problem(await coordinator.PostAsJsonAsync(Exams, BookBody(second.OfferingId, option, halls: [rooms[1]])),
@@ -316,6 +316,54 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
             ["startTime"] = start.ToString("HH:mm:ss"), ["endTime"] = start.AddHours(1).ToString("HH:mm:ss"),
             ["sessionType"] = "LAB", ["recurrence"] = "ONCE", ["onceDate"] = date.ToString("yyyy-MM-dd"),
         }), HttpStatusCode.Conflict, "EXAM_SESSION");
+    }
+
+    [Fact]
+    public async Task A_multi_room_exam_is_one_block_in_the_timetable_builder_and_cannot_be_deleted_there()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var batch = await BatchAsync(s, students: 150);
+        var coordinator = await CoordinatorAsync();
+        var option = (await OptionsAsync(coordinator, s, batch.OfferingId)).GetProperty("options")[0];
+        var rooms = RoomIds(option);
+        Assert.True(rooms.Count > 1, "150 students need more than one lab.");
+        var id = (await Ok(await coordinator.PostAsJsonAsync(Exams, BookBody(batch.OfferingId, option)), HttpStatusCode.Created))
+            .GetProperty("exam").GetProperty("id").GetGuid();
+        var sessionId = await SessionOfAsync(id);
+
+        async Task<List<JsonElement>> ExamSessionsAsync(string filter)
+        {
+            var page = await Ok(await coordinator.GetAsync($"/api/v1/sessions?semesterId={s.SemesterId}&{filter}"));
+            return page.GetProperty("items").EnumerateArray()
+                .Where(x => x.GetProperty("source").GetString() == "EXAM").ToList();
+        }
+
+        // The batch and lecturer views show the exam once: one class, in every room, linked to the exam.
+        foreach (var filter in new[] { $"batchId={batch.BatchId}", $"lecturerId={s.LecturerA}" })
+        {
+            var exam = Assert.Single(await ExamSessionsAsync(filter));
+            Assert.Equal(sessionId, exam.GetProperty("id").GetGuid());
+            Assert.Equal(1, exam.GetProperty("classCount").GetInt32());
+            Assert.Equal(rooms.Count, exam.GetProperty("roomCount").GetInt32());
+            Assert.Equal(id, exam.GetProperty("examId").GetGuid());
+        }
+
+        // Every room's hall view shows it, not only the first room's.
+        foreach (var room in rooms)
+        {
+            Assert.Equal(sessionId, Assert.Single(await ExamSessionsAsync($"hallId={room}")).GetProperty("id").GetGuid());
+        }
+
+        // Deleting it from the timetable builder would leave the exam SCHEDULED with no rooms: refused.
+        await Problem(await coordinator.DeleteAsync($"/api/v1/sessions/{sessionId}"), HttpStatusCode.Conflict, "EXAM_SESSION");
+        await factory.WithDbAsync(async db =>
+            Assert.Equal(rooms.Count, await db.Occurrences.CountAsync(o => o.ExamBookingId == id)));
+
+        // The CA Exams page still cancels it, freeing every room.
+        await Ok(await coordinator.DeleteAsync($"{Exams}/{id}?reason=Moved%20online"));
+        await factory.WithDbAsync(async db =>
+            Assert.False(await db.Occurrences.AnyAsync(o => o.ExamBookingId == id)));
+        Assert.Empty(await ExamSessionsAsync($"batchId={batch.BatchId}"));
     }
 
     [Fact]

@@ -15,7 +15,7 @@ import type {
   LecturerWorkload,
 } from '../../services/allocationService'
 import { listOfferings } from '../../services/timetableService'
-import Dialog from '../common/Dialog'
+import Dialog from '../../components/common/Dialog'
 import AvailabilityTable from '../lecturer/AvailabilityTable'
 import { hours, useSemesters } from '../reports/useSemesters'
 import SemesterPicker from './SemesterPicker'

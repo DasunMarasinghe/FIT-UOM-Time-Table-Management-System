@@ -20,7 +20,7 @@ import type {
   Session,
   SessionRequest,
 } from '../../services/timetableService'
-import Dialog from '../common/Dialog'
+import Dialog from '../../components/common/Dialog'
 import CancelClassDialog from './CancelClassDialog'
 import MoveClassDialog from './MoveClassDialog'
 import SemesterPicker from './SemesterPicker'
@@ -469,11 +469,15 @@ interface GridCellProps {
 
 /** One session in the grid: the subject first, as in Figma, then when, where and who. */
 function GridCell({ session: s, view, onOpen }: GridCellProps) {
-  const markers = [
-    ...(s.sessionType !== 'LECTURE' ? [typeLabels[s.sessionType]] : []),
-    ...(s.recurrence !== 'WEEKLY' ? [recurrenceLabels[s.recurrence]] : []),
-    ...(s.isOnline ? ['Online'] : []),
-  ]
+  // A CA exam is one block however many rooms it uses, e.g. "CA exam · 3 rooms".
+  const exam = s.source === 'EXAM'
+  const markers = exam
+    ? ['CA exam', ...(s.roomCount > 1 ? [`${s.roomCount} rooms`] : [])]
+    : [
+        ...(s.sessionType !== 'LECTURE' ? [typeLabels[s.sessionType]] : []),
+        ...(s.recurrence !== 'WEEKLY' ? [recurrenceLabels[s.recurrence]] : []),
+        ...(s.isOnline ? ['Online'] : []),
+      ]
   const time = `${toInputTime(s.startTime)}–${toInputTime(s.endTime)}`
   // The lines are separate boxes; the label reads them as one sentence.
   const label = [
@@ -486,7 +490,13 @@ function GridCell({ session: s, view, onOpen }: GridCellProps) {
   ].join(', ')
 
   return (
-    <button type="button" className="coord-grid-cell" aria-haspopup="dialog" aria-label={label} onClick={onOpen}>
+    <button
+      type="button"
+      className={`coord-grid-cell${exam ? ' coord-grid-cell-exam' : ''}`}
+      aria-haspopup="dialog"
+      aria-label={label}
+      onClick={onOpen}
+    >
       <span className="coord-grid-code">
         {s.subjectCode}
         {s.groupNumber !== null && ` G${s.groupNumber}`}

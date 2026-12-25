@@ -5,8 +5,8 @@ import { createBuilding, updateBuilding } from '../../services/hallsService'
 import type { Building } from '../../services/hallsService'
 import { listUsers } from '../../services/usersService'
 import type { UserListItem } from '../../services/usersService'
-import Dialog from '../common/Dialog'
-import Field from '../common/Field'
+import Dialog from '../../components/common/Dialog'
+import Field from '../../components/common/Field'
 
 interface ManageBuildingDialogProps {
   token: string
