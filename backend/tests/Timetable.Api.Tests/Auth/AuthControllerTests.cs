@@ -34,6 +34,14 @@ public class AuthControllerTests(ApiFactory factory) : IClassFixture<ApiFactory>
         return await _client.SendAsync(request);
     }
 
+    [Fact]
+    public async Task The_config_tells_the_website_to_use_its_own_sign_in()
+    {
+        var config = await _client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/auth/config");
+
+        Assert.Equal("local", config.GetProperty("mode").GetString());
+    }
+
     private async Task<AuthResponse> LoginAsAdminAsync()
     {
         var response = await LoginAsync(ApiFactory.AdminEmail, ApiFactory.AdminPassword);

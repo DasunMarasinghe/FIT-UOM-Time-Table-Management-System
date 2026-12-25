@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using Timetable.Api.Common.RateLimiting;
 using Timetable.Api.Contracts.Auth;
 using Timetable.Api.Domain.Identity;
@@ -15,12 +16,25 @@ public class AuthController(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
     TokenService tokenService,
-    PasswordResetService passwordReset) : ControllerBase
+    PasswordResetService passwordReset,
+    IOptions<KeycloakOptions> keycloakOptions) : ControllerBase
 {
     private const string InvalidCredentialsMessage =
         "The email or password is incorrect.";
 
+    /// <summary>Tells the website whether to show its own sign-in page or send people to Keycloak.</summary>
+    [HttpGet("config")]
+    [AllowAnonymous]
+    public AuthConfigResponse Config()
+    {
+        var keycloak = keycloakOptions.Value;
+        return keycloak.Enabled
+            ? new AuthConfigResponse("keycloak", keycloak.Url.TrimEnd('/'), keycloak.Realm, keycloak.WebClientId)
+            : new AuthConfigResponse("local", null, null, null);
+    }
+
     [HttpPost("login")]
+    [LocalSignInOnly]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Login)]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
@@ -68,6 +82,7 @@ public class AuthController(
 
     /// <summary>A signed-in user changes their own password (My Profile, screen 29).</summary>
     [HttpPost("change-password")]
+    [LocalSignInOnly]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -96,6 +111,7 @@ public class AuthController(
     /// the email is registered, so this cannot be used to find accounts. Rate-limited like sign-in.
     /// </summary>
     [HttpPost("forgot-password")]
+    [LocalSignInOnly]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Login)]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
@@ -110,6 +126,7 @@ public class AuthController(
 
     /// <summary>Sets a new password with the token from the reset email.</summary>
     [HttpPost("reset-password")]
+    [LocalSignInOnly]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Login)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

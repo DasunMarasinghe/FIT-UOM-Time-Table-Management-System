@@ -27,7 +27,7 @@ const roleNames: Record<string, string> = {
 
 /** Screen 29: my details, notification preferences, calendar feed and password. */
 export default function ProfilePage() {
-  const { token } = useAuth()
+  const { token, mode, changePasswordWithKeycloak } = useAuth()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -67,7 +67,11 @@ export default function ProfilePage() {
               <ProfileDetails token={token} profile={profile} onSaved={setProfile} />
               <Preferences token={token} />
             </div>
-            <PasswordForm token={token} />
+            {mode === 'keycloak' ? (
+              <KeycloakPassword onChange={changePasswordWithKeycloak} />
+            ) : (
+              <PasswordForm token={token} />
+            )}
           </>
         )}
       </div>
@@ -340,6 +344,25 @@ function Preferences({ token }: { token: string }) {
 }
 
 // ---------- Change password ----------
+
+/** With Keycloak, the password is changed on Keycloak's page; this only sends people there. */
+function KeycloakPassword({ onChange }: { onChange: () => void }) {
+  return (
+    <section className="coord-card" aria-labelledby="security-title">
+      <h2 id="security-title" className="coord-card-title page-section-head">
+        Account security
+      </h2>
+      <p className="coord-muted" style={{ marginBottom: 12 }}>
+        Your password is kept by the university sign-in (Keycloak). Role permissions are managed by
+        the administrator. If you forget your password, use &quot;Forgot Password?&quot; on the
+        sign-in page.
+      </p>
+      <button type="button" className="coord-button-primary" onClick={onChange}>
+        Change password
+      </button>
+    </section>
+  )
+}
 
 function PasswordForm({ token }: { token: string }) {
   const [current, setCurrent] = useState('')

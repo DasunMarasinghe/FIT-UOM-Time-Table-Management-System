@@ -16,9 +16,11 @@ RUN npm run build
 # ---------- serve ----------
 FROM nginx:1.29-alpine AS runtime
 
-# nginx fills ${API_UPSTREAM} into this template when the container starts.
+# nginx fills ${API_UPSTREAM} and ${KEYCLOAK_URL} into this template when the container starts.
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 
 ENV API_UPSTREAM=http://api:8080
+# Keycloak's address as the browser sees it; the page may call it to sign in. 'self' = none.
+ENV KEYCLOAK_URL='self'
 EXPOSE 80

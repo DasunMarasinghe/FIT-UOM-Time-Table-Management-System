@@ -18,6 +18,10 @@ public sealed class RecordNotFoundException(string title, string detail)
 public sealed class ConflictException(string code, string title, string detail)
     : ApiException(StatusCodes.Status409Conflict, code, title, detail);
 
+/// <summary>503: a service the API depends on (e.g. Keycloak) did not answer.</summary>
+public sealed class ServiceUnavailableException(string code, string title, string detail)
+    : ApiException(StatusCodes.Status503ServiceUnavailable, code, title, detail);
+
 public sealed class ForbiddenException(string code, string title, string detail)
     : ApiException(StatusCodes.Status403Forbidden, code, title, detail);
 

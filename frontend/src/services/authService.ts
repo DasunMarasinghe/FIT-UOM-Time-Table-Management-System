@@ -88,3 +88,39 @@ export async function fetchCurrentUser(token: string): Promise<User | null> {
 
   return (await response.json()) as User
 }
+
+/**
+ * How this system signs people in (GET /api/auth/config). "local": our own sign-in form and
+ * passwords. "keycloak": people sign in on Keycloak's page, which also keeps the passwords.
+ */
+export type AuthConfig =
+  | { mode: 'local' }
+  | { mode: 'keycloak'; keycloakUrl: string; realm: string; clientId: string }
+
+/** The sign-in mode. Anything unexpected (old API, network error) means "local". */
+export async function getAuthConfig(): Promise<AuthConfig> {
+  try {
+    const response = await fetch(`${API_BASE}/config`)
+    if (!response.ok) return { mode: 'local' }
+
+    const body = (await response.json()) as Partial<{
+      mode: string
+      keycloakUrl: string
+      realm: string
+      clientId: string
+    }>
+
+    if (body.mode === 'keycloak' && body.keycloakUrl && body.realm && body.clientId) {
+      return {
+        mode: 'keycloak',
+        keycloakUrl: body.keycloakUrl,
+        realm: body.realm,
+        clientId: body.clientId,
+      }
+    }
+  } catch {
+    // Keep the local sign-in.
+  }
+
+  return { mode: 'local' }
+}

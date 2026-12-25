@@ -1,0 +1,104 @@
+/*
+ * FIT Timetable colours on Keycloak's login pages (sign in, forgot password, update password).
+ * Same palette as frontend/src/pages/auth/LoginPage.css: brand blue #173477, button #2563eb.
+ */
+
+.login-pf body {
+  background: #173477;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+#kc-header {
+  color: #ffffff;
+}
+
+#kc-header-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 16px 24px;
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+#kc-header-wrapper::before {
+  content: '';
+  display: block;
+  width: 61px;
+  height: 64px;
+  background: url('../img/uom-logo.png') center / contain no-repeat;
+}
+
+.login-pf-page .card-pf {
+  max-width: 480px;
+  padding: 32px 40px;
+  border: 1px solid #cbd5e1;
+  border-top: 0;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 25%);
+}
+
+#kc-page-title {
+  color: #0f172a;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.login-pf-page label,
+.login-pf-page .control-label {
+  color: #000000;
+  font-weight: 500;
+}
+
+.login-pf-page .form-control {
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid #cbd5e1;
+  border-radius: 30px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: none;
+}
+
+.login-pf-page .form-control:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 20%);
+}
+
+.login-pf-page .pf-c-input-group .pf-c-button {
+  border-radius: 0 30px 30px 0;
+}
+
+.login-pf-page .btn-primary,
+#kc-login {
+  height: 44px;
+  border: 0;
+  border-radius: 30px;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.login-pf-page .btn-primary:hover,
+#kc-login:hover {
+  background: #1d4ed8;
+}
+
+.login-pf-page .btn-primary:active,
+#kc-login:active {
+  background: #1e40af;
+}
+
+.login-pf-page a {
+  color: #2563eb;
+}
+
+.login-pf-page .alert-error,
+.login-pf-page .kc-feedback-text {
+  color: #b91c1c;
+}

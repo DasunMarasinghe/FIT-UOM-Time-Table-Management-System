@@ -3,17 +3,20 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Timetable.Api.Common.Errors;
 using Timetable.Api.Common.Paging;
 using Timetable.Api.Contracts.Users;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Identity;
+using Timetable.Api.Services.Auth;
 
 namespace Timetable.Api.Controllers.Users;
 
 /// <summary>
 /// Users &amp; Access (Member 1): the admin lists accounts and creates new ones, e.g. students.
-/// Passwords are hashed by ASP.NET Identity; they are never stored or returned as text.
+/// Passwords are hashed by ASP.NET Identity; they are never stored or returned as text. With Keycloak
+/// enabled the password goes to Keycloak instead, as a temporary one the user changes at first sign-in.
 /// </summary>
 [ApiController]
 [Authorize(Roles = Roles.Admin)]
@@ -21,7 +24,9 @@ namespace Timetable.Api.Controllers.Users;
 [Produces("application/json")]
 public sealed class UsersController(
     ApplicationDbContext db,
-    UserManager<ApplicationUser> userManager) : ControllerBase
+    UserManager<ApplicationUser> userManager,
+    IKeycloakAdminClient keycloakAdmin,
+    IOptions<KeycloakOptions> keycloakOptions) : ControllerBase
 {
     [HttpGet]
     public async Task<PagedResult<UserListItemDto>> List([FromQuery] UserQuery query, CancellationToken ct)
@@ -97,10 +102,40 @@ public sealed class UsersController(
             BatchId = batchId,
         };
 
-        var created = await userManager.CreateAsync(user, request.Password);
+        IdentityResult created;
+        if (keycloakOptions.Value.Enabled)
+        {
+            // Keycloak keeps the password; this database keeps no password for the account.
+            try
+            {
+                user.KeycloakId = await keycloakAdmin.CreateUserAsync(
+                    email, user.FullName, request.Password, temporaryPassword: true, ct);
+            }
+            catch (KeycloakUserException ex) when (ex.Error == KeycloakUserError.Duplicate)
+            {
+                throw new ConflictException("DUPLICATE", "Email already used", ex.Message);
+            }
+            catch (KeycloakUserException ex) when (ex.Error == KeycloakUserError.InvalidPassword)
+            {
+                return IdentityProblem(IdentityResult.Failed(new IdentityError { Description = ex.Message }));
+            }
+            catch (KeycloakUserException ex)
+            {
+                throw new ServiceUnavailableException("KEYCLOAK_UNAVAILABLE", "Keycloak is not available",
+                    $"The account was not created. {ex.Message}");
+            }
+
+            created = await userManager.CreateAsync(user);
+        }
+        else
+        {
+            created = await userManager.CreateAsync(user, request.Password);
+        }
+
         if (!created.Succeeded)
         {
             // Mostly password rules, e.g. "Passwords must have at least one digit".
+            await DeleteKeycloakAccountAsync(user);
             return IdentityProblem(created);
         }
 
@@ -108,6 +143,7 @@ public sealed class UsersController(
         if (!addedRole.Succeeded)
         {
             await userManager.DeleteAsync(user);
+            await DeleteKeycloakAccountAsync(user);
             return IdentityProblem(addedRole);
         }
 
@@ -183,6 +219,15 @@ public sealed class UsersController(
         lecturer.UserId = userId;
         await db.SaveChangesAsync(ct);
         return lecturer.FullName;
+    }
+
+    /// <summary>Undoes the Keycloak half of a create that failed here, so the email can be used again.</summary>
+    private async Task DeleteKeycloakAccountAsync(ApplicationUser user)
+    {
+        if (user.KeycloakId is { } keycloakId)
+        {
+            await keycloakAdmin.DeleteUserAsync(keycloakId, CancellationToken.None);
+        }
     }
 
     /// <summary>400 in the same shape as FluentValidationFilter, with the password errors under "password".</summary>

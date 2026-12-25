@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useSearchParams, Navigate } from 'react-router'
 import { ApiError } from '../../services/apiClient'
 import { resetPassword } from '../../services/meService'
 import Field from '../../components/common/Field'
+import { useAuth } from '../../auth/useAuth'
 import './AuthPages.css'
 
 /** Opened from the reset email: /reset-password?email=...&token=... */
-export default function ResetPasswordPage() {
+function LocalResetPasswordPage() {
   const [params] = useSearchParams()
   const email = params.get('email') ?? ''
   const token = params.get('token') ?? ''
@@ -118,4 +119,10 @@ export default function ResetPasswordPage() {
       </section>
     </main>
   )
+}
+
+/** With Keycloak, passwords are reset on Keycloak's sign-in page ("Forgot Password?"). */
+export default function ResetPasswordPage() {
+  const { mode } = useAuth()
+  return mode === 'keycloak' ? <Navigate to="/login" replace /> : <LocalResetPasswordPage />
 }

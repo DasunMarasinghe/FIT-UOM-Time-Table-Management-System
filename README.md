@@ -14,7 +14,7 @@ For Effective Future
 │   │   ├── Timetable.Api.Tests/  API tests (real PostgreSQL through Testcontainers)
 │   │   └── Timetable.UnitTests/  Fast tests for Timetable.Application and Timetable.Domain
 │   ├── Dockerfile                API image
-│   └── docker-compose.yml        Database + pgAdmin for local development
+│   └── docker-compose.yml        Database, Keycloak, pgAdmin and Mailpit for local development
 ├── frontend/                     React + TypeScript (Vite)
 │   ├── src/
 │   │   ├── auth/                 Sign-in state, roles and route protection
@@ -28,6 +28,9 @@ For Effective Future
 │   │   └── test/                 Test setup and helpers
 │   ├── Dockerfile                Website image (nginx)
 │   └── nginx.conf.template
+├── keycloak/
+│   ├── realm/                    The Keycloak realm: clients, password rules, lockout (loaded on first start)
+│   └── themes/fit-timetable/     The sign-in page in the FIT Timetable colours
 ├── .github/workflows/            CI (build + tests) and CD (publish images)
 └── docker-compose.yml            The whole system in Docker
 ```
@@ -73,16 +76,18 @@ Tests (`*.test.tsx`) and styles sit in the same folder as the pages they belong 
 Requirements: Docker Desktop only (no .NET or Node needed).
 
 ```bash
-cp .env.example .env      # then set POSTGRES_PASSWORD, JWT_KEY and the SEED_* passwords
+cp .env.example .env      # then set POSTGRES_PASSWORD, JWT_KEY, the KEYCLOAK_* secrets and the SEED_* passwords
 docker compose up --build -d
 ```
 
 - Website: http://localhost:8080 (nginx serves the React app and forwards `/api` to the API)
 - API: http://localhost:5000, health check at http://localhost:5000/health
+- Keycloak: http://localhost:8180, the sign-in page; its admin console signs in with `KEYCLOAK_ADMIN`
+  and `KEYCLOAK_ADMIN_PASSWORD`
 - With `API_ENVIRONMENT=Development` (the default) the sample data and the test accounts
   `admin@uom.example`, `student@uom.example`, `lecturer@uom.example` (linked to the seeded lecturer
   Dr. Kasun Wijesinghe) and `hallmanager@uom.example` (manager of the two sample buildings) are
-  created, using the `SEED_*` passwords from `.env`.
+  created, in this database and in Keycloak, using the `SEED_*` passwords from `.env`.
 - Development also fills every sample batch with students up to its size ("Student 001",
   `student001.it24@student.example`, ...), each with a made-up index number such as `244001A`, for
   the CA exam planner. They have no password and cannot sign in; `student@uom.example` is `244087I`
@@ -94,9 +99,13 @@ Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `do
 **Before a real deployment** (a server other people use):
 - Set `API_ENVIRONMENT=Production` in `.env`. Development shows full error details, publishes the
   OpenAPI document and creates the test accounts; Production does none of these.
-- Use a new long `JWT_KEY` and strong passwords that were never used on a laptop.
+- Use a new long `JWT_KEY`, `KEYCLOAK_API_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD` and strong
+  passwords that were never used on a laptop.
 - Set `FIRST_ADMIN_EMAIL` and `FIRST_ADMIN_PASSWORD`. While the system has no administrator, the API
-  creates this one at startup. Sign in, change the password, then clear `FIRST_ADMIN_PASSWORD`.
+  creates this one at startup (in Keycloak too, with a temporary password). Sign in, change the
+  password, then clear `FIRST_ADMIN_PASSWORD`.
+- Set `KEYCLOAK_URL` to Keycloak's public HTTPS address, and run Keycloak with `start` (not
+  `start-dev`) and a PostgreSQL database; see the Keycloak server guide.
 - Set the `EMAIL_*` values for a real mail server and `APP_BASE_URL` to the website's public address;
   password reset links are sent by email.
 - Put HTTPS in front of the website (the hosting provider or a proxy such as Caddy). Inside Docker
@@ -107,13 +116,28 @@ Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `do
 - **SQL:** all queries go through EF Core LINQ, which sends values as parameters, so SQL injection is
   not possible. Do not add `FromSqlRaw`/`ExecuteSqlRaw` with values joined into the SQL text; if raw
   SQL is ever needed, use `FromSql($"... {value}")`, which still sends `value` as a parameter.
-- **Sign-in:** passwords are hashed by ASP.NET Identity. An account is locked for 5 minutes after
-  5 wrong passwords, and one address may try to sign in at most 10 times a minute
-  (`RateLimiting:LoginsPerMinute`); after that the API answers 429 with code `RATE_LIMITED`.
+- **Sign-in (Keycloak):** people sign in on Keycloak's page (OpenID Connect, authorization code with
+  PKCE), so no password ever reaches the website or this API. Keycloak keeps the passwords (hashed),
+  enforces the password rules (8+ characters, upper and lower case, a digit, not the email, not one
+  of the last 3), locks an account for 5 minutes after 5 wrong passwords, and sends the password
+  reset emails. A password the admin sets on the Users page is temporary: Keycloak asks for a new one
+  at the first sign-in.
+- **Tokens:** the API accepts only Keycloak tokens signed with the realm's key, issued by
+  `Keycloak:Url`, for the audience `timetable-api` and not expired. Keycloak tokens last 5 minutes;
+  the website renews them in the background and keeps them in memory only.
+- **Roles stay here:** Keycloak proves who someone is; their roles, batch and lecturer record are in
+  this database. The first sign-in links the Keycloak account to the timetable account with the same
+  email (`AspNetUsers.KeycloakId`); a Keycloak account with no timetable account gets 401.
+- **Without Keycloak** (`Keycloak:Enabled=false`): the API signs people in itself, as before.
+  Passwords are hashed by ASP.NET Identity, an account is locked for 5 minutes after 5 wrong
+  passwords, and one address may try to sign in at most 10 times a minute
+  (`RateLimiting:LoginsPerMinute`); after that the API answers 429 with code `RATE_LIMITED`. With
+  Keycloak enabled these endpoints answer 404 `KEYCLOAK_SIGN_IN`.
 - **Access:** every endpoint needs a signed-in user; changes need the right role. Endpoints for "my"
   data (notifications, the student timetable) only ever read the signed-in user's own records.
 - **Website:** nginx sends security headers (Content-Security-Policy, X-Frame-Options, nosniff,
-  Referrer-Policy). The page may only load scripts and styles from this site.
+  Referrer-Policy). The page may only load scripts and styles from this site, and only call this
+  site and Keycloak.
 - **Secrets** live in user-secrets or `.env`, never in Git.
 
 ## CI/CD (GitHub Actions)
@@ -129,7 +153,9 @@ Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `do
 
 Requirements: .NET 10 SDK and Docker Desktop.
 
-1. **Start the database** (PostgreSQL 17, plus pgAdmin on http://localhost:5050):
+1. **Start the database and Keycloak** (PostgreSQL 17, Keycloak on http://localhost:8180 with its
+   admin console signed in as admin / admin, pgAdmin on http://localhost:5050, Mailpit on
+   http://localhost:8025):
    ```bash
    cd backend
    cp .env.example .env        # change POSTGRES_PORT if 5432 is already used on your machine
@@ -147,7 +173,9 @@ Requirements: .NET 10 SDK and Docker Desktop.
    ```
    To make a key in PowerShell: `[Convert]::ToBase64String((1..64 | % { Get-Random -Max 256 }))`
 3. **Run the API**: `dotnet run` (http://localhost:5289). In Development it applies migrations and loads the seed data
-   automatically. The OpenAPI document is at `/openapi/v1.json`. Sample requests are in the `http/` folder.
+   automatically, and creates the test accounts in Keycloak too. Development uses Keycloak
+   (`Keycloak` in `appsettings.Development.json`); to sign in without it, run
+   `dotnet user-secrets set "Keycloak:Enabled" "false"`. The OpenAPI document is at `/openapi/v1.json`. Sample requests are in the `http/` folder.
 4. **Run the tests** from `backend/`: `dotnet test TimetableSystem.sln` (Docker Desktop must be running for the
    PostgreSQL tests). `dotnet ef` is installed as a local tool: run `dotnet tool restore` once.
 

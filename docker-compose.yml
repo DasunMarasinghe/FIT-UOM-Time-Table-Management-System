@@ -1,7 +1,7 @@
-# The whole system in Docker: PostgreSQL + API + website.
+# The whole system in Docker: PostgreSQL + Keycloak + API + website.
 #   cp .env.example .env      (then set JWT_KEY and the passwords)
 #   docker compose up --build
-# Website: http://localhost:8080   API: http://localhost:5000   (ports set in .env)
+# Website: http://localhost:8080   API: http://localhost:5000   Keycloak: http://localhost:8180
 #
 # For day-to-day coding you can keep using backend/docker-compose.yml (database only)
 # with `dotnet run` and `npm run dev`; see README.md.
@@ -24,12 +24,51 @@ services:
       timeout: 5s
       retries: 10
 
+  # Keycloak: the sign-in page, passwords, lockout and password reset. The realm, its clients and
+  # password rules are loaded from keycloak/realm on the first start; the admin console is at
+  # KEYCLOAK_URL. start-dev serves plain http with a built-in database: fine on one computer.
+  # For a real deployment run `start` behind HTTPS with a PostgreSQL database (see README).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      # Tokens name this address as issuer; the API still reaches Keycloak as http://keycloak:8080.
+      KC_HOSTNAME: ${KEYCLOAK_URL:-http://localhost:8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Used by keycloak/realm/fit-timetable-realm.json.
+      KC_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET:?Set KEYCLOAK_API_CLIENT_SECRET in .env}
+      KC_WEB_URL: ${APP_BASE_URL:-http://localhost:8080}
+      KC_SMTP_HOST: ${EMAIL_HOST:-host.docker.internal}
+      KC_SMTP_PORT: ${EMAIL_PORT:-1025}
+      KC_SMTP_FROM: ${EMAIL_FROM:-timetable@fit.uom.local}
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/realm:/opt/keycloak/data/import:ro
+      - ./keycloak/themes:/opt/keycloak/themes:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      # The image has no curl: ask the management port for /health/ready with bash.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    ports:
+      - "${KEYCLOAK_PORT:-8180}:8080"
+
   api:
     build: ./backend
     image: fit-timetable-api
     restart: unless-stopped
     depends_on:
       db:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     environment:
       # Development also loads the sample data and test accounts (admin, student, lecturer).
@@ -39,6 +78,12 @@ services:
       ConnectionStrings__DefaultConnection: >-
         Host=db;Port=5432;Database=${POSTGRES_DB:-timetable};Username=${POSTGRES_USER:-timetable};Password=${POSTGRES_PASSWORD}
       Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env}
+      # Keycloak signs people in. KEYCLOAK_ENABLED=false goes back to the API's own sign-in.
+      Keycloak__Enabled: ${KEYCLOAK_ENABLED:-true}
+      Keycloak__Url: ${KEYCLOAK_URL:-http://localhost:8180}
+      Keycloak__InternalUrl: http://keycloak:8080
+      Keycloak__RequireHttpsMetadata: "false"
+      Keycloak__ApiClientSecret: ${KEYCLOAK_API_CLIENT_SECRET}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
       Seed__StudentPassword: ${SEED_STUDENT_PASSWORD:-}
       Seed__LecturerPassword: ${SEED_LECTURER_PASSWORD:-}
@@ -68,8 +113,10 @@ services:
       - api
     environment:
       API_UPSTREAM: http://api:8080
+      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:8180}
     ports:
       - "${WEB_PORT:-8080}:80"
 
 volumes:
   db-data:
+  keycloak-data:

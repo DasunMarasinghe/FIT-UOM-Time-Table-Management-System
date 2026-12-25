@@ -8,3 +8,11 @@ body {
   color: #172033;
   background: #f4f6fa;
 }
+
+/* Shown for a moment while the Keycloak sign-in is restored. */
+.auth-loading {
+  margin: 0;
+  padding: 48px;
+  color: #64748b;
+  text-align: center;
+}

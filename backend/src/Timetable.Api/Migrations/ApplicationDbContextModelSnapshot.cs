@@ -1370,6 +1370,10 @@ namespace Timetable.Api.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<string>("KeycloakId")
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
 
@@ -1410,6 +1414,10 @@ namespace Timetable.Api.Migrations
                     b.HasIndex("IndexNumber")
                         .IsUnique()
                         .HasFilter("\"IndexNumber\" IS NOT NULL");
+
+                    b.HasIndex("KeycloakId")
+                        .IsUnique()
+                        .HasFilter("\"KeycloakId\" IS NOT NULL");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");

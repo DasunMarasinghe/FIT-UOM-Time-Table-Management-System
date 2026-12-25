@@ -38,14 +38,22 @@ type FetchHandler = (
   init?: RequestInit,
 ) => Response | Promise<Response>
 
-/** Replaces window.fetch for one test. Returns the mock to inspect calls. */
+/**
+ * Replaces window.fetch for one test. Returns the mock to inspect calls. The sign-in mode
+ * request (/api/auth/config) is answered with "local" and is not passed to the handler or
+ * recorded, so tests only see the calls their page makes.
+ */
 export function mockFetch(handler: FetchHandler) {
   const fetchMock = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) =>
       handler(String(input), init),
   )
 
-  vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input) === '/api/auth/config'
+      ? jsonResponse({ mode: 'local' })
+      : fetchMock(input, init),
+  )
 
   return fetchMock
 }

@@ -19,4 +19,10 @@ public class ApplicationUser : IdentityUser
     /// and the Users &amp; Access page.
     /// </summary>
     public string? IndexNumber { get; set; }
+
+    /// <summary>
+    /// The Keycloak account ("sub") this user signs in with, when Keycloak is enabled. Set when the
+    /// API creates the Keycloak account, or at the first Keycloak sign-in with this email. Null otherwise.
+    /// </summary>
+    public string? KeycloakId { get; set; }
 }

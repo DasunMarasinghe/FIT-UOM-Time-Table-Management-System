@@ -1,4 +1,4 @@
-# Local development database. Run in backend/:  docker compose up -d
+# Local development services: database, Keycloak and Mailpit. Run in backend/:  docker compose up -d
 # Values come from backend/.env (copy .env.example). The defaults below match .env.example.
 services:
   postgres:
@@ -41,5 +41,34 @@ services:
       - "${MAILPIT_SMTP_PORT:-1025}:1025"
       - "${MAILPIT_UI_PORT:-8025}:8025"
 
+  # Keycloak: the sign-in page, passwords, lockout and password reset. Admin console at
+  # http://localhost:8180 (KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD below). The realm, its clients
+  # and password rules are loaded from ../keycloak/realm on the first start.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    container_name: timetable-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HEALTH_ENABLED: "true"
+      # Used by the realm file: the API's client secret (same as Keycloak:ApiClientSecret in
+      # appsettings.Development.json), the website address and Mailpit for reset emails.
+      KC_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET:-dev-only-timetable-api-secret}
+      KC_WEB_URL: ${KEYCLOAK_WEB_URL:-http://localhost:5173}
+      KC_SMTP_HOST: mailpit
+      KC_SMTP_PORT: "1025"
+      KC_SMTP_FROM: timetable@fit.uom.local
+    ports:
+      - "${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ../keycloak/realm:/opt/keycloak/data/import:ro
+      - ../keycloak/themes:/opt/keycloak/themes:ro
+    depends_on:
+      - mailpit
+
 volumes:
   postgres-data:
+  keycloak-data:
