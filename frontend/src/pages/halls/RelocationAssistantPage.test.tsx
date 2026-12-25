@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { jsonResponse, makeSession, mockFetch, renderApp, storeSession } from '../../test/helpers'
 import type { User } from '../../services/authService'
 import type { MyClass, MyTimetable } from '../../services/meService'
@@ -12,11 +12,18 @@ const manager: User = { id: 'hm-1', email: 'halls@uom.example', fullName: 'Hall 
 
 const today = sriLankaToday()
 
+// The classes are at 23:00 today. Pin the clock (Date only, timers stay real) to 08:00 Sri Lanka
+// time, so they have not started yet whenever the tests run. test/setup.ts restores it.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(`${today}T08:00:00+05:30`))
+})
+
 function makeClass(overrides: Partial<MyClass>): MyClass {
   return {
     occurrenceId: crypto.randomUUID(),
     date: today,
-    // Late in the day, so it has not started when the test runs.
+    // Late in the day, so it has not started at the pinned time (08:00).
     startTime: '23:00:00',
     endTime: '23:59:00',
     subjectCode: 'IN2101',
