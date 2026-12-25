@@ -13,7 +13,10 @@ public class Session : BaseEntity
 {
     public Guid OfferingId { get; set; }
 
-    /// <summary>TEMPORARY: replaced by allocation_id when Member 4's allocations exist.</summary>
+    /// <summary>
+    /// The lecturer who teaches this class. They must be allocated to the offering
+    /// (<c>TimetableGuards.EnsureAllocatedAsync</c>), so the allocation is checked, not stored here.
+    /// </summary>
     public Guid LecturerId { get; set; }
 
     public Guid HallId { get; set; }

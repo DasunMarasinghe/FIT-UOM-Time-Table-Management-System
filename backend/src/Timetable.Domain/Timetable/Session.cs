@@ -48,7 +48,8 @@ public sealed class Session
     public Guid OfferingId { get; }
 
     /// <summary>
-    /// Until Member 4's allocations exist, the API passes the lecturer id here.
+    /// The API passes the id of the lecturer teaching the class here, already checked against the
+    /// offering's allocations.
     /// </summary>
     public Guid AllocationId { get; }
 
