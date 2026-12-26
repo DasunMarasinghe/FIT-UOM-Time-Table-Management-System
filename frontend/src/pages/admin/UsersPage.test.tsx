@@ -17,14 +17,21 @@ const batches = [
   { id: 'b-ai-2025', name: 'AI 2025 Batch', degreeProgrammeCode: 'AI', intakeYear: 2025 },
 ]
 
+const lecturers = [
+  { id: 'l-1', fullName: 'Nadeesha Perera', title: 'Dr.', userId: null },
+  { id: 'l-2', fullName: 'Tharindu Silva', title: 'Mr.', userId: 'someone-else' },
+]
+
 const existing: UserListItem[] = [
   {
     id: 'u1', email: 'admin@uom.example', fullName: 'System Administrator',
     roles: ['Admin'], batchId: null, batchName: null, indexNumber: null, isActive: true,
+    lecturerId: null, lecturerName: null,
   },
   {
     id: 'u2', email: 'student@uom.example', fullName: 'Sample Student',
     roles: ['Student'], batchId: 'b-it-2024', batchName: 'IT 2024 Batch', indexNumber: '244087I', isActive: true,
+    lecturerId: null, lecturerName: null,
   },
 ]
 
@@ -43,20 +50,22 @@ function setup({
     const { pathname, searchParams } = new URL(url, 'http://localhost')
 
     if (pathname === '/api/auth/me') return jsonResponse(user)
+    if (pathname === '/api/v1/lecturers') return jsonResponse({ items: lecturers, total: lecturers.length })
     if (pathname === '/api/v1/batches') return jsonResponse({ items: batches, total: batches.length })
     if (pathname === '/api/v1/users' && init?.method === 'POST') {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>
       if (onCreate) return onCreate(body)
       const created: UserListItem = {
         id: 'new', email: String(body.email), fullName: String(body.fullName),
-        roles: [String(body.role)], batchId: body.batchId as string | null,
+        roles: body.roles as string[], batchId: body.batchId as string | null,
         batchName: batches.find((b) => b.id === body.batchId)?.name ?? null,
         indexNumber: body.indexNumber as string | null, isActive: true,
+        lecturerId: body.lecturerId as string | null, lecturerName: null,
       }
       users.push(created)
       return jsonResponse(created, 201)
     }
-    const [, id, active] = /^\/api\/v1\/users\/([^/]+)(\/active)?$/.exec(pathname) ?? []
+    const [, id, part] = /^\/api\/v1\/users\/([^/]+)(\/active|\/lecturer)?$/.exec(pathname) ?? []
     if (id) {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
       const answer = onChange?.(init!.method!, pathname, body)
@@ -68,9 +77,9 @@ function setup({
       users = users.map((u) =>
         u.id !== id
           ? u
-          : active
+          : part === '/active'
             ? { ...u, isActive: Boolean(body?.active) }
-            : { ...u, ...(body as Partial<UserListItem>), roles: [String(body?.role)] },
+            : { ...u, ...(body as Partial<UserListItem>) },
       )
       return jsonResponse(users.find((u) => u.id === id))
     }
@@ -89,7 +98,7 @@ async function fillStudentForm(user: ReturnType<typeof userEvent.setup>, passwor
   await user.click(screen.getByRole('button', { name: 'Add student' }))
   const form = screen.getByRole('region', { name: 'Add a student' })
   await user.type(within(form).getByLabelText('Full name'), 'Kamal Perera')
-  await user.type(within(form).getByLabelText('Email'), 'kamal@uom.example')
+  await user.type(within(form).getByLabelText('Email'), 'kamal25@uom.lk')
   await within(form).findByRole('option', { name: 'AI 2025 Batch' })
   await user.selectOptions(within(form).getByLabelText('Batch'), 'AI 2025 Batch')
   await user.type(within(form).getByLabelText('Password'), password)
@@ -134,7 +143,7 @@ describe('Users & Access', () => {
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
     expect(
-      await screen.findByText('Kamal Perera can now sign in with kamal@uom.example.'),
+      await screen.findByText('Kamal Perera can now sign in with kamal25@uom.lk.'),
     ).toBeInTheDocument()
     expect(await screen.findByText('Kamal Perera')).toBeInTheDocument()
     expect(screen.getByText('AI 2025 Batch')).toBeInTheDocument()
@@ -143,10 +152,11 @@ describe('Users & Access', () => {
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(JSON.parse(String(post[1]!.body))).toEqual({
       fullName: 'Kamal Perera',
-      email: 'kamal@uom.example',
-      role: 'Student',
+      email: 'kamal25@uom.lk',
+      roles: ['Student'],
       batchId: 'b-ai-2025',
       indexNumber: null,
+      lecturerId: null,
       password: 'Student123',
     })
   })
@@ -205,7 +215,7 @@ describe('Users & Access', () => {
     setup({
       onCreate: () =>
         jsonResponse(
-          { code: 'DUPLICATE', detail: 'An account with the email kamal@uom.example already exists.' },
+          { code: 'DUPLICATE', detail: 'An account with the email kamal25@uom.lk already exists.' },
           409,
         ),
     })
@@ -228,7 +238,7 @@ describe('Users & Access', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add student' }))
     const form = screen.getByRole('region', { name: 'Add a student' })
-    await user.selectOptions(within(form).getByLabelText('Role'), 'Lecturer')
+    await user.click(within(form).getByRole('checkbox', { name: 'Lecturer' }))
 
     expect(screen.getByRole('heading', { name: 'Add an account' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Batch')).not.toBeInTheDocument()
@@ -242,9 +252,9 @@ describe('Users & Access', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add student' }))
     const form = screen.getByRole('region', { name: 'Add a student' })
-    await user.selectOptions(within(form).getByLabelText('Role'), 'Student representative')
+    await user.click(within(form).getByRole('checkbox', { name: 'Student representative' }))
     await user.type(within(form).getByLabelText('Full name'), 'Nimali Rep')
-    await user.type(within(form).getByLabelText('Email'), 'rep@uom.example')
+    await user.type(within(form).getByLabelText('Email'), 'rep24@uom.lk')
     await user.type(within(form).getByLabelText('Password'), 'Student123')
     await user.type(within(form).getByLabelText('Confirm password'), 'Student123')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
@@ -262,7 +272,7 @@ describe('Users & Access', () => {
     expect(await screen.findByText(/Nimali Rep can now sign in/)).toBeInTheDocument()
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(JSON.parse(String(post[1]!.body))).toMatchObject({
-      role: 'StudentRep', batchId: 'b-it-2024', indexNumber: '244122X',
+      roles: ['Student', 'StudentRep'], batchId: 'b-it-2024', indexNumber: '244122X',
     })
   })
 
@@ -284,7 +294,7 @@ describe('Users & Access', () => {
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!
     expect(put[0]).toBe('/api/v1/users/u2')
     expect(JSON.parse(String(put[1]!.body))).toEqual({
-      fullName: 'Sample Student', role: 'Student', batchId: 'b-ai-2025', indexNumber: '244087I',
+      fullName: 'Sample Student', roles: ['Student'], batchId: 'b-ai-2025', indexNumber: '244087I',
     })
   })
 
@@ -341,9 +351,77 @@ describe('Users & Access', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Edit System Administrator' }))
     const form = screen.getByRole('region', { name: 'Edit System Administrator' })
-    expect(within(form).getByLabelText('Role')).toBeDisabled()
+    expect(within(form).getByRole('checkbox', { name: 'Administrator' })).toBeDisabled()
+    expect(within(form).getByRole('checkbox', { name: 'Lecturer' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: 'Deactivate System Administrator' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete System Administrator' })).not.toBeInTheDocument()
+  })
+
+  it('gives one person several staff roles and links the lecturer record', async () => {
+    const fetchMock = setup({ user: { ...testUser, id: 'u1' } })
+    const user = userEvent.setup()
+    renderApp('/admin/users')
+
+    await user.click(await screen.findByRole('button', { name: 'Edit System Administrator' }))
+    const form = screen.getByRole('region', { name: 'Edit System Administrator' })
+    await user.click(within(form).getByRole('checkbox', { name: 'Lecturer' }))
+    await within(form).findByRole('option', { name: 'Dr. Nadeesha Perera' })
+    // This record already belongs to another account.
+    expect(within(form).queryByRole('option', { name: 'Mr. Tharindu Silva' })).not.toBeInTheDocument()
+    await user.selectOptions(within(form).getByLabelText('Lecturer record'), 'Dr. Nadeesha Perera')
+    await user.click(within(form).getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText('System Administrator is updated.')).toBeInTheDocument()
+    const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
+    expect(puts.map(([url]) => url)).toEqual(['/api/v1/users/u1', '/api/v1/users/u1/lecturer'])
+    expect(JSON.parse(String(puts[0][1]!.body))).toMatchObject({ roles: ['Admin', 'Lecturer'] })
+    expect(JSON.parse(String(puts[1][1]!.body))).toEqual({ lecturerId: 'l-1' })
+  })
+
+  it('does not mix student and staff roles', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderApp('/admin/users')
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('button', { name: 'Add student' }))
+    const box = (name: string) => screen.getByRole('checkbox', { name })
+
+    await user.click(box('Coordinator'))
+    expect(box('Student')).not.toBeChecked()
+
+    await user.click(box('Student representative'))
+    expect(box('Coordinator')).not.toBeChecked()
+    expect(box('Student')).toBeChecked()
+
+    await user.click(box('Student'))
+    expect(box('Student representative')).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(screen.getByText('Choose at least one role.')).toBeInTheDocument()
+  })
+
+  it('suggests a student email, warns about the year and refuses other domains', async () => {
+    const fetchMock = setup()
+    const user = userEvent.setup()
+    renderApp('/admin/users')
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('button', { name: 'Add student' }))
+    const email = screen.getByLabelText('Email')
+
+    await user.type(screen.getByLabelText('Full name'), 'M.M.D.I. Marasinghe')
+    await screen.findByRole('option', { name: 'IT 2024 Batch' })
+    await user.selectOptions(screen.getByLabelText('Batch'), 'IT 2024 Batch')
+    await user.click(screen.getByRole('button', { name: 'Use marasinghemmdi24@uom.lk' }))
+    expect(email).toHaveValue('marasinghemmdi24@uom.lk')
+
+    await user.clear(email)
+    await user.type(email, 'marasinghemmdi23@uom.lk')
+    expect(screen.getByText(/usually end with the batch year \(2024\)/)).toBeInTheDocument()
+
+    await user.clear(email)
+    await user.type(email, 'someone@gmail.com')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(screen.getByText('Use the university email address, ending with @uom.lk.')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
 
   it('is not open to students', () => {

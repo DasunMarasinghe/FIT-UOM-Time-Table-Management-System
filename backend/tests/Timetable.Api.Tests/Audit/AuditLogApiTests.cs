@@ -78,7 +78,7 @@ public class AuditLogApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
         const string password = "Secret12345";
         await Ok(await admin.PostAsJsonAsync("/api/v1/users", new
         {
-            email, fullName = "Audited Student", password, role = "Student", batchId = SeedIds.For("batch:IT:2024"),
+            email, fullName = "Audited Student", password, roles = new[] { "Student" }, batchId = SeedIds.For("batch:IT:2024"),
         }));
         var student = await factory.ClientAsync(email, password);
         await Ok(await student.PutAsJsonAsync("/api/v1/me/profile", new { fullName = "Audited Student", phoneNumber = "0711234567" }));

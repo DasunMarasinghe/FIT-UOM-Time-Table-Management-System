@@ -10,18 +10,18 @@ interface ProtectedRouteProps {
 }
 
 export default function ProtectedRoute({ role, anyOf }: ProtectedRouteProps) {
-  const { user } = useAuth()
+  const { user, accountRoles } = useAuth()
   const location = useLocation()
 
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
-  if (role && !user.roles.includes(role)) {
+  if (role && !accountRoles.includes(role)) {
     return <Navigate to="/dashboard" replace />
   }
 
-  if (anyOf && !anyOf.some((r) => user.roles.includes(r))) {
+  if (anyOf && !anyOf.some((r) => accountRoles.includes(r))) {
     return <Navigate to="/dashboard" replace />
   }
 

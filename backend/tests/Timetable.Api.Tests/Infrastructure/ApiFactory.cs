@@ -48,6 +48,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Email:WorkerEnabled", "false");
         builder.UseSetting("Reminders:WorkerEnabled", "false");
         // Tests sign in many times from one address; RateLimitTests checks the limit itself.
+        // Test accounts use @test.local; UsersApiTests checks the @uom.lk rule.
+        builder.UseSetting("Accounts:EmailDomain", "");
         builder.UseSetting("RateLimiting:LoginsPerMinute", "10000");
 
         builder.ConfigureServices(services =>

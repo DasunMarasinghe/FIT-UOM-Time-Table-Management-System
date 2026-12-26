@@ -30,6 +30,9 @@ public record RejectRequest(string Reason);
 public class ClassRequestQuery : PageQuery
 {
     public ClassRequestStatus? Status { get; set; }
+
+    /// <summary>Only the caller's own requests. For approvers, who otherwise see everyone's.</summary>
+    public bool Mine { get; set; }
 }
 
 public record ApprovalDto(

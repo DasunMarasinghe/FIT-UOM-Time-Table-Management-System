@@ -303,7 +303,7 @@ public class ClassRequestsApiTests(PostgresApiFactory factory) : IClassFixture<P
         var email = $"rep-{Guid.NewGuid():N}@test.local";
         await Ok(await admin.PostAsJsonAsync("/api/v1/users", new
         {
-            email, fullName = "Nimali Rep", password = Password, role = Roles.StudentRep, batchId = s.ItBatch2024,
+            email, fullName = "Nimali Rep", password = Password, roles = new[] { Roles.StudentRep }, batchId = s.ItBatch2024,
         }), HttpStatusCode.Created);
 
         var rep = await LoginAsync(factory, email, Password);
@@ -345,5 +345,75 @@ public class ClassRequestsApiTests(PostgresApiFactory factory) : IClassFixture<P
 
         var weekly = await Ok(await coordinator.PutAsJsonAsync($"/api/v1/sessions/{session}", Edit("WEEKLY")));
         Assert.Equal("TIMETABLE", weekly.GetProperty("session").GetProperty("source").GetString());
+    }
+
+    [Fact]
+    public async Task A_lecturer_who_is_also_a_coordinator_cannot_decide_their_own_request()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var (id, _) = await LecturerAsync(s);
+        var (otherId, _) = await NewUserAsync(Roles.StudentRep, s.ItBatch2024);
+        string email = "", otherEmail = "";
+        await factory.WithDbAsync(async db =>
+        {
+            var coordinator = await db.Roles.SingleAsync(r => r.Name == Roles.Coordinator);
+            db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = id, RoleId = coordinator.Id });
+            await db.SaveChangesAsync();
+            email = (await db.Users.SingleAsync(u => u.Id == id)).Email!;
+            otherEmail = (await db.Users.SingleAsync(u => u.Id == otherId)).Email!;
+        });
+        var both = await LoginAsync(factory, email, Password);
+        var rep = await LoginAsync(factory, otherEmail, Password);
+        async Task<Guid> SubmitAsync(HttpClient client, string type) =>
+            (await Ok(await client.PostAsJsonAsync(Requests, Body(s, s.NextHall(), type: type)), HttpStatusCode.Created))
+            .GetProperty("request").GetProperty("id").GetGuid();
+        var own = await SubmitAsync(both, "EXTRA");
+        var others = await SubmitAsync(rep, "REVISION");
+
+        await Problem(await both.PostAsJsonAsync($"{Requests}/{own}/approve", new { }), HttpStatusCode.Conflict, "OWN_REQUEST");
+        await Problem(await both.PostAsJsonAsync($"{Requests}/{own}/reject", new { reason = "No" }), HttpStatusCode.Conflict, "OWN_REQUEST");
+        await Ok(await both.PostAsJsonAsync($"{Requests}/{others}/reject", new { reason = "Another day" }));
+
+        // As a coordinator they see every request, and with mine=true only their own.
+        async Task<List<Guid>> IdsAsync(string query) =>
+            (await Ok(await both.GetAsync($"{Requests}?pageSize=100{query}"))).GetProperty("items").EnumerateArray()
+            .Select(r => r.GetProperty("id").GetGuid()).ToList();
+        Assert.Contains(others, await IdsAsync(""));
+        Assert.Equal([own], await IdsAsync("&mine=true"));
+
+        var admin = await factory.ClientAsync();
+        await Ok(await admin.PostAsJsonAsync($"{Requests}/{own}/approve", new { }));
+    }
+
+    [Fact]
+    public async Task The_admins_are_told_when_the_only_coordinator_asks_for_a_class()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var (id, lecturer) = await LecturerAsync(s);
+        var others = new List<string>();
+        await factory.WithDbAsync(async db =>
+        {
+            var role = (await db.Roles.SingleAsync(r => r.Name == Roles.Coordinator)).Id;
+            others = await db.UserRoles.Where(r => r.RoleId == role).Select(r => r.UserId).ToListAsync();
+            await db.Users.Where(u => others.Contains(u.Id)).ExecuteUpdateAsync(u => u.SetProperty(x => x.DeactivatedAt, DateTimeOffset.UtcNow));
+            db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = id, RoleId = role });
+            await db.SaveChangesAsync();
+        });
+        try
+        {
+            var request = (await Ok(await lecturer.PostAsJsonAsync(Requests, Body(s, s.NextHall())), HttpStatusCode.Created))
+                .GetProperty("request").GetProperty("id").GetGuid();
+
+            await factory.WithDbAsync(async db =>
+            {
+                var admin = await db.Users.SingleAsync(u => u.Email == ApiFactory.AdminEmail);
+                Assert.True(await db.Notifications.AnyAsync(n => n.UserId == admin.Id && n.Link == $"/requests/{request}"));
+            });
+        }
+        finally
+        {
+            await factory.WithDbAsync(db => db.Users.Where(u => others.Contains(u.Id))
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.DeactivatedAt, (DateTimeOffset?)null)));
+        }
     }
 }

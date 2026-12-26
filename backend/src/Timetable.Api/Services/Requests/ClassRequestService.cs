@@ -80,7 +80,7 @@ public sealed class ClassRequestService(
         await db.SaveChangesAsync(ct);
 
         await notifications.NotifyAsync(
-            await ApproverIdsAsync(), NotificationType.RequestDecision,
+            await ApproverIdsAsync(request.RequestedByUserId), NotificationType.RequestDecision,
             $"New {Describe(request.Type)} request",
             await SummaryAsync(request.Id, ct) + $" Purpose: {request.Purpose}",
             Link(request.Id), caller.UserId, ct);
@@ -93,6 +93,7 @@ public sealed class ClassRequestService(
     public async Task<ClassRequestResultDto> ApproveAsync(Caller caller, Guid id, ApproveRequest input, CancellationToken ct)
     {
         var request = await LoadAsync(id, ct);
+        EnsureNotOwnRequest(caller, request);
         EnsureStatus(request, ClassRequestStatus.Pending, "approved");
 
         if (await db.ApprovalRecords.AnyAsync(a => a.ClassRequestId == id && a.Round == request.Round
@@ -118,7 +119,7 @@ public sealed class ClassRequestService(
         {
             await db.SaveChangesAsync(ct);
             await notifications.NotifyAsync(
-                await ApproverIdsAsync(), NotificationType.RequestDecision,
+                await ApproverIdsAsync(request.RequestedByUserId), NotificationType.RequestDecision,
                 "Class request needs another approval",
                 await SummaryAsync(id, ct) + $" Approvals: {request.ApprovalsGiven} of {request.RequiredApprovals}.",
                 Link(id), caller.UserId, ct);
@@ -131,6 +132,7 @@ public sealed class ClassRequestService(
     public async Task<ClassRequestDto> RejectAsync(Caller caller, Guid id, RejectRequest input, CancellationToken ct)
     {
         var request = await LoadAsync(id, ct);
+        EnsureNotOwnRequest(caller, request);
         EnsureStatus(request, ClassRequestStatus.Pending, "rejected");
 
         db.ApprovalRecords.Add(new ApprovalRecord
@@ -178,7 +180,7 @@ public sealed class ClassRequestService(
         await db.SaveChangesAsync(ct);
 
         await notifications.NotifyAsync(
-            await ApproverIdsAsync(), NotificationType.RequestDecision,
+            await ApproverIdsAsync(request.RequestedByUserId), NotificationType.RequestDecision,
             $"{Describe(request.Type)} request has a new time",
             await SummaryAsync(id, ct), Link(id), caller.UserId, ct);
 
@@ -204,7 +206,7 @@ public sealed class ClassRequestService(
     public Task<PagedResult<ClassRequestDto>> ListAsync(Caller caller, ClassRequestQuery query, CancellationToken ct)
     {
         var q = db.ClassRequests.AsNoTracking();
-        if (!caller.IsApprover)
+        if (query.Mine || !caller.IsApprover)
         {
             q = q.Where(r => r.RequestedByUserId == caller.UserId);
         }
@@ -404,6 +406,16 @@ public sealed class ClassRequestService(
         new(StatusCodes.Status409Conflict, "INVALID_STATUS", "Request cannot change",
             $"This request is {request.Status} and cannot be {action}.");
 
+    /// <summary>Someone can be both a lecturer and a coordinator: another person must decide their requests.</summary>
+    private static void EnsureNotOwnRequest(Caller caller, ClassRequest request)
+    {
+        if (request.RequestedByUserId == caller.UserId)
+        {
+            throw new RequestException(StatusCodes.Status409Conflict, "OWN_REQUEST", "This is your own request",
+                "Another coordinator or an administrator must decide it.");
+        }
+    }
+
     private static void EnsureRequester(Caller caller, ClassRequest request)
     {
         if (request.RequestedByUserId != caller.UserId)
@@ -417,8 +429,15 @@ public sealed class ClassRequestService(
     private async Task<ClassRequest> LoadAsync(Guid id, CancellationToken ct) =>
         await db.ClassRequests.SingleOrDefaultAsync(r => r.Id == id, ct) ?? throw new NotFoundException("Class request", id);
 
-    private async Task<IEnumerable<string>> ApproverIdsAsync() =>
-        (await users.GetUsersInRoleAsync(Roles.Coordinator)).Select(u => u.Id);
+    /// <summary>The coordinators who can decide, or the admins when the requester is the only one.</summary>
+    private async Task<IReadOnlyList<string>> ApproverIdsAsync(string requesterId)
+    {
+        async Task<List<string>> InRoleAsync(string role) =>
+            (await users.GetUsersInRoleAsync(role)).Where(u => u.IsActive && u.Id != requesterId).Select(u => u.Id).ToList();
+
+        var coordinators = await InRoleAsync(Roles.Coordinator);
+        return coordinators.Count > 0 ? coordinators : await InRoleAsync(Roles.Admin);
+    }
 
     /// <summary>The lecturer and everyone in the batch (students and representatives).</summary>
     private async Task<IEnumerable<string>> AffectedByNewClassAsync(ClassRequest request, CancellationToken ct)

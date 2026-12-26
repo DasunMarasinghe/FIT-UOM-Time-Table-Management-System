@@ -7,12 +7,16 @@ import {
   UsersApiError,
   createUser,
   deleteUser,
+  linkLecturer,
   listBatches,
   listUsers,
   setUserActive,
   updateUser,
 } from '../../services/usersService'
 import type { Batch, UserListItem } from '../../services/usersService'
+import { listLecturers } from '../../services/academicService'
+import type { Lecturer } from '../../services/academicService'
+import { EMAIL_DOMAIN, missesBatchYear, suggestStudentEmail } from './studentEmail'
 import '../coordinator/CoordinatorPages.css'
 import './UsersPage.css'
 
@@ -31,6 +35,21 @@ const roleLabel = (role: string) =>
 
 /** Students and student representatives belong to a batch and have an index number. */
 const isStudentRole = (role: string) => role === 'Student' || role === 'StudentRep'
+
+const roleGroups = [
+  { label: 'Student account', roles: roleOptions.filter((r) => isStudentRole(r.value)) },
+  { label: 'Staff account', roles: roleOptions.filter((r) => !isStudentRole(r.value)) },
+]
+
+/**
+ * Ticks or unticks a role. Student and staff roles cannot be mixed, so ticking one kind clears
+ * the other; a representative is always a student too.
+ */
+function toggleRole(roles: string[], role: string) {
+  if (roles.includes(role)) return role === 'Student' ? [] : roles.filter((r) => r !== role)
+  const sameKind = roles.filter((r) => isStudentRole(r) === isStudentRole(role))
+  return [...new Set([...sameKind, role, ...(role === 'StudentRep' ? ['Student'] : [])])]
+}
 
 /** The page's form: closed, adding an account, or editing one. */
 type FormState = { user?: UserListItem } | null
@@ -189,7 +208,7 @@ export default function UsersPage() {
                     <tr>
                       <th scope="col">Name</th>
                       <th scope="col">Email</th>
-                      <th scope="col">Role</th>
+                      <th scope="col">Roles</th>
                       <th scope="col">Batch</th>
                       <th scope="col">Index no.</th>
                       <th scope="col">Status</th>
@@ -337,9 +356,9 @@ const indexNumberPattern = /^\d{6}[A-Z]$/
 const emptyForm = {
   fullName: '',
   email: '',
-  role: 'Student',
   batchId: '',
   indexNumber: '',
+  lecturerId: '',
   password: '',
   confirmPassword: '',
 }
@@ -355,7 +374,7 @@ function UserForm({
   token: string
   /** Set when editing. */
   user?: UserListItem
-  /** Editing your own account: the role is locked, so you cannot lose your access. */
+  /** Editing your own account: you stay an administrator, so you cannot lose your access. */
   isMe: boolean
   onCancel: () => void
   onSaved: (user: UserListItem) => void
@@ -366,13 +385,15 @@ function UserForm({
           ...emptyForm,
           fullName: user.fullName,
           email: user.email,
-          role: user.roles[0] ?? 'Student',
+          lecturerId: user.lecturerId ?? '',
           batchId: user.batchId ?? '',
           indexNumber: user.indexNumber ?? '',
         }
       : emptyForm,
   )
+  const [roles, setRoles] = useState<string[]>(user ? user.roles : ['Student'])
   const [batches, setBatches] = useState<Batch[]>([])
+  const [lecturers, setLecturers] = useState<Lecturer[]>([])
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -391,7 +412,30 @@ function UserForm({
     }
   }, [token])
 
-  const isStudent = isStudentRole(form.role)
+  const isStudent = roles.some(isStudentRole)
+  const isLecturer = roles.includes('Lecturer')
+
+  useEffect(() => {
+    if (!isLecturer) return
+    let cancelled = false
+    listLecturers(token)
+      .then((items) => {
+        if (!cancelled) setLecturers(items)
+      })
+      .catch(() => {
+        if (!cancelled) setFormError('Could not load the lecturer records. Please try again later.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token, isLecturer])
+
+  // Records that already have an account cannot be chosen, except this account's own.
+  const freeLecturers = lecturers.filter((l) => !l.userId || l.userId === user?.id)
+
+  const intakeYear = isStudent ? batches.find((b) => b.id === form.batchId)?.intakeYear : undefined
+  const suggestedEmail = !user && intakeYear ? suggestStudentEmail(form.fullName, intakeYear) : null
+  const wrongYear = !user && intakeYear !== undefined && missesBatchYear(form.email, intakeYear)
 
   function set(field: keyof typeof emptyForm, value: string) {
     setForm((f) => ({ ...f, [field]: value }))
@@ -405,6 +449,10 @@ function UserForm({
     const local: Record<string, string[]> = {}
     if (!form.fullName.trim()) local.fullName = ['Enter the full name.']
     if (!form.email.trim()) local.email = ['Enter the email address.']
+    else if (!user && !form.email.trim().toLowerCase().endsWith(`@${EMAIL_DOMAIN}`)) {
+      local.email = [`Use the university email address, ending with @${EMAIL_DOMAIN}.`]
+    }
+    if (roles.length === 0) local.roles = ['Choose at least one role.']
     if (isStudent && !form.batchId) local.batchId = ["Choose the student's batch."]
     if (isStudent && form.indexNumber.trim() && !indexNumberPattern.test(form.indexNumber.trim())) {
       local.indexNumber = ['Use six digits and a letter, e.g. 244122X.']
@@ -424,14 +472,23 @@ function UserForm({
     try {
       const details = {
         fullName: form.fullName.trim(),
-        role: form.role,
+        roles,
         batchId: isStudent ? form.batchId : null,
         indexNumber: isStudent ? form.indexNumber.trim() || null : null,
       }
+      const lecturerId = isLecturer ? form.lecturerId || null : null
+      if (!user) {
+        onSaved(
+          await createUser(token, { ...details, lecturerId, email: form.email.trim(), password: form.password }),
+        )
+        return
+      }
+
+      const saved = await updateUser(token, user.id, details)
       onSaved(
-        user
-          ? await updateUser(token, user.id, details)
-          : await createUser(token, { ...details, email: form.email.trim(), password: form.password }),
+        isLecturer && lecturerId !== (user.lecturerId ?? null)
+          ? await linkLecturer(token, user.id, lecturerId)
+          : saved,
       )
     } catch (error) {
       if (error instanceof UsersApiError) {
@@ -445,18 +502,20 @@ function UserForm({
     }
   }
 
+  const hinted = ['password', 'indexNumber', 'lecturerId']
+
   const invalid = (field: keyof typeof emptyForm) => ({
     id: `user-${field}`,
     'aria-invalid': errors[field]?.length ? true : undefined,
     'aria-describedby': errors[field]?.length
       ? `user-${field}-error`
-      : field === 'password' || field === 'indexNumber' ? `user-${field}-hint` : undefined,
+      : hinted.includes(field) || (field === 'email' && wrongYear) ? `user-${field}-hint` : undefined,
   })
 
   return (
     <section className="users-card users-form-card" aria-labelledby="add-user-title">
       <h2 id="add-user-title" className="users-card-title">
-        {user ? `Edit ${user.fullName}` : form.role === 'Student' ? 'Add a student' : 'Add an account'}
+        {user ? `Edit ${user.fullName}` : roles.join() === 'Student' ? 'Add a student' : 'Add an account'}
       </h2>
 
       {formError && (
@@ -475,7 +534,12 @@ function UserForm({
           />
         </Field>
 
-        <Field id="email" label="Email" error={errors.email}>
+        <Field
+          id="email"
+          label="Email"
+          error={errors.email}
+          hint={wrongYear ? `Student addresses usually end with the batch year (${intakeYear}). Please check it.` : undefined}
+        >
           <input
             type="email"
             value={form.email}
@@ -484,22 +548,63 @@ function UserForm({
             disabled={Boolean(user)}
             {...invalid('email')}
           />
+          {suggestedEmail && suggestedEmail !== form.email.trim() && (
+            <button type="button" className="users-suggestion" onClick={() => set('email', suggestedEmail)}>
+              Use {suggestedEmail}
+            </button>
+          )}
         </Field>
 
-        <Field id="role" label="Role">
-          <select
-            id="user-role"
-            value={form.role}
-            disabled={isMe}
-            onChange={(e) => set('role', e.target.value)}
+        <fieldset className="users-roles" aria-describedby={errors.roles?.length ? 'user-roles-error' : 'user-roles-hint'}>
+          <legend>Roles</legend>
+          {roleGroups.map((group) => (
+            <div key={group.label} className="users-role-group">
+              <span className="users-role-group-title">{group.label}</span>
+              {group.roles.map((r) => (
+                <label key={r.value}>
+                  <input
+                    type="checkbox"
+                    checked={roles.includes(r.value)}
+                    // Ticking a student role would clear your own administrator role.
+                    disabled={isMe && (r.value === 'Admin' || isStudentRole(r.value))}
+                    onChange={() => {
+                      setRoles(toggleRole(roles, r.value))
+                      setErrors((e) => ({ ...e, roles: [] }))
+                    }}
+                  />
+                  {r.label}
+                </label>
+              ))}
+            </div>
+          ))}
+          {errors.roles?.length ? (
+            <span id="user-roles-error" className="users-field-error">
+              {errors.roles.join(' ')}
+            </span>
+          ) : (
+            <span id="user-roles-hint" className="users-hint">
+              Staff can have several roles. Student and staff roles cannot be mixed.
+            </span>
+          )}
+        </fieldset>
+
+        {isLecturer && (
+          <Field
+            id="lecturerId"
+            label="Lecturer record"
+            error={errors.lecturerId}
+            hint="Links the account to the person's classes. Without it they see no timetable."
           >
-            {roleOptions.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+            <select value={form.lecturerId} onChange={(e) => set('lecturerId', e.target.value)} {...invalid('lecturerId')}>
+              <option value="">Not linked</option>
+              {freeLecturers.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {`${l.title} ${l.fullName}`.trim()}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
 
         {isStudent && (
           <Field id="batchId" label="Batch" error={errors.batchId}>

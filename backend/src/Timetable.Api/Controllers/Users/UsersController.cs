@@ -104,7 +104,8 @@ public sealed class UsersController(
                 $"An account with the email {email} already exists.");
         }
 
-        var student = Roles.IsStudent(request.Role);
+        var roles = Roles.Complete(request.Roles);
+        var student = roles.Any(Roles.IsStudent);
         var batchId = student ? request.BatchId : null;
         var indexNumber = student ? UserAccountService.CleanIndexNumber(request.IndexNumber) : null;
         await accounts.EnsureIndexNumberFreeAsync(indexNumber, exceptUserId: null, ct);
@@ -156,12 +157,12 @@ public sealed class UsersController(
             return IdentityProblem(created);
         }
 
-        var addedRole = await userManager.AddToRoleAsync(user, request.Role);
-        if (!addedRole.Succeeded)
+        var addedRoles = await userManager.AddToRolesAsync(user, roles);
+        if (!addedRoles.Succeeded)
         {
             await userManager.DeleteAsync(user);
             await DeleteKeycloakAccountAsync(user);
-            return IdentityProblem(addedRole);
+            return IdentityProblem(addedRoles);
         }
 
         var batchName = batchId is null
@@ -169,17 +170,17 @@ public sealed class UsersController(
             : await db.Batches.Where(b => b.Id == batchId).Select(b => b.Name).FirstOrDefaultAsync(ct);
 
         string? lecturerName = null;
-        if (request.Role == Roles.Lecturer && request.LecturerId is { } lecturerId)
+        if (roles.Contains(Roles.Lecturer) && request.LecturerId is { } lecturerId)
         {
             lecturerName = await LinkAsync(user.Id, lecturerId, ct);
         }
 
         return StatusCode(StatusCodes.Status201Created,
-            new UserListItemDto(user.Id, email, user.FullName, [request.Role], batchId, batchName,
+            new UserListItemDto(user.Id, email, user.FullName, roles.Order().ToList(), batchId, batchName,
                 lecturerName is null ? null : request.LecturerId, lecturerName, indexNumber));
     }
 
-    /// <summary>Changes the name, role, batch and index number. The email stays the same.</summary>
+    /// <summary>Changes the name, roles, batch and index number. The email stays the same.</summary>
     [HttpPut("{id}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

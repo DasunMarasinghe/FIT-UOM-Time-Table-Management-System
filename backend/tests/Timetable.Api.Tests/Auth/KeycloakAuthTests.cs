@@ -169,7 +169,7 @@ public class KeycloakAuthTests(KeycloakApiFactory factory) : IClassFixture<Keycl
         email,
         fullName = "Nimal Silva",
         password,
-        role = Roles.Student,
+        roles = new[] { Roles.Student },
         batchId = SeedIds.For("batch:IT:2024"),
     };
 

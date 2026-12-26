@@ -139,6 +139,15 @@ Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `do
 - **Tokens:** the API accepts only Keycloak tokens signed with the realm's key, issued by
   `Keycloak:Url`, for the audience `timetable-api` and not expired. Keycloak tokens last 5 minutes;
   the website renews them in the background and keeps them in memory only.
+- **Email addresses:** new accounts need an `@uom.lk` address (`Accounts:EmailDomain`; empty allows any).
+  For students the form suggests surname + initials + batch year, e.g. `marasinghemmdi24@uom.lk`. The
+  role is never worked out from the address: the admin always chooses it.
+- **Several roles:** one person has one account. Staff roles can be combined, e.g. Lecturer and
+  Administrator, and a student can also be a student representative; student and staff roles cannot be
+  mixed. Staff with several roles pick one under *View as* in the sidebar, which changes the menu and
+  dashboard, not their permissions. Nobody can approve or reject their own class request.
+- **Lecturer accounts:** choose the *Lecturer record* when adding or editing the account, or the lecturer
+  sees no classes.
 - **Accounts:** admins edit, deactivate and delete accounts on Users & Access. A role change or a
   deactivation works at once, also for people who are signed in. An account with requests or timetable
   changes cannot be deleted, only deactivated, and admins cannot remove their own access.

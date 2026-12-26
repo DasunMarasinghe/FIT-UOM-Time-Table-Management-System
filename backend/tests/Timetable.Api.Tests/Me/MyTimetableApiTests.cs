@@ -64,7 +64,7 @@ public class MyTimetableApiTests(PostgresApiFactory factory) : IClassFixture<Pos
 
         var created = await (await admin.PostAsJsonAsync("/api/v1/users", new
         {
-            email, fullName = "Tharindu Silva", password = Password, role = Roles.Lecturer,
+            email, fullName = "Tharindu Silva", password = Password, roles = new[] { Roles.Lecturer },
         })).Content.ReadFromJsonAsync<JsonElement>();
         var lecturer = await factory.ClientAsync(email, Password);
 

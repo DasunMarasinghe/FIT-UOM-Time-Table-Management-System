@@ -40,8 +40,8 @@ public sealed class FirstAdminTests : IAsyncLifetime
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
             var created = await client.PostAsJsonAsync("/api/v1/users", new
             {
-                email = "coordinator@test.local", fullName = "New Coordinator",
-                password = "Coordinator123", role = "Coordinator",
+                email = "coordinator@uom.lk", fullName = "New Coordinator",
+                password = "Coordinator123", roles = new[] { "Coordinator" },
             });
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         }

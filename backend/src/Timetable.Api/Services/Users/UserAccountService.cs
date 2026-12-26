@@ -37,14 +37,15 @@ public sealed class UserAccountService(
     public async Task UpdateAsync(string actorId, string id, UpdateUserRequest request, CancellationToken ct)
     {
         var user = await LoadAsync(id);
-        var roles = await userManager.GetRolesAsync(user);
-        var changesRole = !roles.Contains(request.Role);
-        if (changesRole)
+        var before = await userManager.GetRolesAsync(user);
+        var after = Roles.Complete(request.Roles);
+        var removed = before.Except(after).ToList();
+        if (removed.Contains(Roles.Admin))
         {
-            EnsureNotSelf(actorId, id, "change your own role");
+            EnsureNotSelf(actorId, id, "remove your own Administrator role");
         }
 
-        var student = Roles.IsStudent(request.Role);
+        var student = after.Any(Roles.IsStudent);
         var indexNumber = student ? CleanIndexNumber(request.IndexNumber) : null;
         await EnsureIndexNumberFreeAsync(indexNumber, id, ct);
 
@@ -55,15 +56,13 @@ public sealed class UserAccountService(
         user.IndexNumber = indexNumber;
         ThrowIfFailed(await userManager.UpdateAsync(user));
 
-        if (changesRole)
-        {
-            ThrowIfFailed(await userManager.RemoveFromRolesAsync(user, roles));
-            ThrowIfFailed(await userManager.AddToRoleAsync(user, request.Role));
+        // Only the differences, so the audit log shows exactly what was added and removed.
+        ThrowIfFailed(await userManager.RemoveFromRolesAsync(user, removed));
+        ThrowIfFailed(await userManager.AddToRolesAsync(user, after.Except(before)));
 
-            if (roles.Contains(Roles.Lecturer)) await UnlinkLecturerAsync(id, ct);
-            if (roles.Contains(Roles.HallManager)) await ReleaseBuildingsAsync(id, ct);
-            await db.SaveChangesAsync(ct);
-        }
+        if (removed.Contains(Roles.Lecturer)) await UnlinkLecturerAsync(id, ct);
+        if (removed.Contains(Roles.HallManager)) await ReleaseBuildingsAsync(id, ct);
+        await db.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
     }

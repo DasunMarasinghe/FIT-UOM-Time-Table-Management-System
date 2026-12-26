@@ -7,6 +7,9 @@ export interface UserListItem {
   roles: string[]
   batchId: string | null
   batchName: string | null
+  /** The lecturer record (Lecturers page) this account signs in as. */
+  lecturerId: string | null
+  lecturerName: string | null
   /** A student's university index number, e.g. "244122X". */
   indexNumber: string | null
   /** False when an admin has deactivated the account. */
@@ -24,13 +27,16 @@ export interface NewUser {
   email: string
   fullName: string
   password: string
-  role: string
+  /** Several staff roles, or Student with or without StudentRep. Never both kinds. */
+  roles: string[]
   batchId: string | null
   indexNumber: string | null
+  /** For lecturers; set with linkLecturer when editing. */
+  lecturerId?: string | null
 }
 
 /** The email and password cannot be changed here. */
-export type UserChanges = Omit<NewUser, 'email' | 'password'>
+export type UserChanges = Omit<NewUser, 'email' | 'password' | 'lecturerId'>
 
 interface Paged<T> {
   items: T[]
@@ -104,7 +110,7 @@ async function saveFailure(response: Response, fallback: string): Promise<UsersA
 
   if (response.status === 409) {
     const message = body.detail ?? 'This email is already used.'
-    const field = body.code === 'INDEX_NUMBER_USED' ? 'indexNumber' : body.code === 'DUPLICATE' ? 'email' : null
+    const field = body.code === 'INDEX_NUMBER_USED' ? 'indexNumber' : body.code === 'LECTURER_LINKED' ? 'lecturerId' : body.code === 'DUPLICATE' ? 'email' : null
     return new UsersApiError(409, message, field ? { [field]: [message] } : {})
   }
 
@@ -138,6 +144,13 @@ export async function setUserActive(token: string, id: string, active: boolean):
   const response = await send(`/api/v1/users/${id}/active`, token, json('PUT', { active }))
   if (response.ok) return (await response.json()) as UserListItem
   throw await saveFailure(response, 'Could not change the account. Please try again later.')
+}
+
+/** Links the account to a lecturer record, so they see their own classes. Null unlinks it. */
+export async function linkLecturer(token: string, id: string, lecturerId: string | null): Promise<UserListItem> {
+  const response = await send(`/api/v1/users/${id}/lecturer`, token, json('PUT', { lecturerId }))
+  if (response.ok) return (await response.json()) as UserListItem
+  throw await saveFailure(response, 'Could not link the lecturer record. Please try again later.')
 }
 
 /** Refused (409) when requests or timetable changes carry the person's name. */

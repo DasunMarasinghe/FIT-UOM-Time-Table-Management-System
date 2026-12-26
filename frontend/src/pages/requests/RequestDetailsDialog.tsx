@@ -169,6 +169,10 @@ export default function RequestDetailsDialog({
           </ul>
         )}
 
+        {isRequester && !canDecide && request.status === 'PENDING' && (
+          <p className="coord-muted">This is your own request. A coordinator or an administrator will decide it.</p>
+        )}
+
         {canDecide && request.status === 'PENDING' && (
           <>
             <label className="coord-field">

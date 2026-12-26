@@ -9,20 +9,30 @@ namespace Timetable.Api.Validators.Users;
 
 public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
 {
-    public CreateUserRequestValidator(ApplicationDbContext db)
+    public CreateUserRequestValidator(ApplicationDbContext db, IConfiguration configuration)
     {
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
+
+        // Everyone signs in with a university address. Empty allows any address.
+        if (configuration["Accounts:EmailDomain"] is { Length: > 0 } domain)
+        {
+            RuleFor(x => x.Email)
+                .Must(email => email.Trim().EndsWith($"@{domain}", StringComparison.OrdinalIgnoreCase))
+                .When(x => !string.IsNullOrWhiteSpace(x.Email), ApplyConditionTo.CurrentValidator)
+                .WithMessage($"Use the university email address, ending with @{domain}.");
+        }
+
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Password).NotEmpty();
-        RuleFor(x => x.Role).MustBeARole();
+        RuleFor(x => x.Roles).MustBeRoles();
 
-        When(x => Roles.IsStudent(x.Role), () =>
+        When(x => x.Roles?.Any(Roles.IsStudent) == true, () =>
         {
             RuleFor(x => x.BatchId).MustBeABatch(db);
             RuleFor(x => x.IndexNumber).MustBeAnIndexNumber();
         });
 
-        When(x => x.Role == Roles.Lecturer && x.LecturerId is not null, () =>
+        When(x => x.Roles?.Contains(Roles.Lecturer) == true && x.LecturerId is not null, () =>
         {
             RuleFor(x => x.LecturerId!.Value).Cascade(CascadeMode.Stop)
                 .MustAsync((id, ct) => db.Lecturers.AnyAsync(l => l.Id == id, ct))
@@ -39,9 +49,9 @@ public sealed class UpdateUserRequestValidator : AbstractValidator<UpdateUserReq
     public UpdateUserRequestValidator(ApplicationDbContext db)
     {
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
-        RuleFor(x => x.Role).MustBeARole();
+        RuleFor(x => x.Roles).MustBeRoles();
 
-        When(x => Roles.IsStudent(x.Role), () =>
+        When(x => x.Roles?.Any(Roles.IsStudent) == true, () =>
         {
             RuleFor(x => x.BatchId).MustBeABatch(db);
             RuleFor(x => x.IndexNumber).MustBeAnIndexNumber();
@@ -55,10 +65,14 @@ internal static class UserRules
     /// <summary>Two-digit intake year, four digits and a letter, e.g. 244122X.</summary>
     private const string IndexNumberPattern = "^[0-9]{6}[A-Za-z]$";
 
-    public static void MustBeARole<T>(this IRuleBuilder<T, string> rule) =>
-        rule.NotEmpty()
-            .Must(role => Roles.All.Contains(role))
-            .WithMessage($"Role must be one of: {string.Join(", ", Roles.All)}.");
+    /// <summary>At least one known role, and never student and staff roles together.</summary>
+    public static void MustBeRoles<T>(this IRuleBuilderInitial<T, IReadOnlyList<string>> rule) =>
+        rule.Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Choose at least one role.")
+            .Must(roles => roles.All(role => Roles.All.Contains(role)))
+            .WithMessage($"Each role must be one of: {string.Join(", ", Roles.All)}.")
+            .Must(roles => roles.All(Roles.IsStudent) || !roles.Any(Roles.IsStudent))
+            .WithMessage("A student account cannot have staff roles. Use a separate account for staff work.");
 
     public static void MustBeABatch<T>(this IRuleBuilderInitial<T, Guid?> rule, ApplicationDbContext db) =>
         rule.Cascade(CascadeMode.Stop).NotEmpty().WithMessage("Choose the student's batch.")

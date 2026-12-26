@@ -44,7 +44,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
         email,
         fullName = "Kamal Perera",
         password,
-        role = Roles.Student,
+        roles = new[] { Roles.Student },
         batchId = batchId ?? ItBatch2024,
     };
 
@@ -102,7 +102,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
 
         var missing = await admin.PostAsJsonAsync(Users, new
         {
-            email = NewEmail(), fullName = "No Batch", password = "Student123", role = Roles.Student,
+            email = NewEmail(), fullName = "No Batch", password = "Student123", roles = new[] { Roles.Student },
         });
         var body = await Problem(missing, HttpStatusCode.BadRequest, "VALIDATION");
         Assert.Equal("Choose the student's batch.", body.GetProperty("errors").GetProperty("BatchId")[0].GetString());
@@ -141,7 +141,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
 
         var response = await admin.PostAsJsonAsync(Users, new
         {
-            email = NewEmail(), fullName = "Someone", password = "Student123", role = "SuperUser",
+            email = NewEmail(), fullName = "Someone", password = "Student123", roles = new[] { "SuperUser" },
         });
 
         await Problem(response, HttpStatusCode.BadRequest, "VALIDATION");
@@ -175,7 +175,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
 
     private static object Lecturer(string email, Guid? lecturerId) => new
     {
-        email, fullName = "Lecturer Account", password = "Lecturer123", role = Roles.Lecturer, lecturerId,
+        email, fullName = "Lecturer Account", password = "Lecturer123", roles = new[] { Roles.Lecturer }, lecturerId,
     };
 
     private async Task<JsonElement> ListedAsync(HttpClient admin, string email)
@@ -297,7 +297,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
     {
         var admin = await AdminAsync();
         var email = NewEmail();
-        object Rep(Guid? batchId) => new { email, fullName = "Nimali Rep", password = "Student123", role = Roles.StudentRep, batchId };
+        object Rep(Guid? batchId) => new { email, fullName = "Nimali Rep", password = "Student123", roles = new[] { Roles.StudentRep }, batchId };
 
         var missing = await Problem(await admin.PostAsJsonAsync(Users, Rep(null)), HttpStatusCode.BadRequest, "VALIDATION");
         Assert.Equal("Choose the student's batch.", missing.GetProperty("errors").GetProperty("BatchId")[0].GetString());
@@ -317,7 +317,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
         var index = NewIndexNumber();
         object With(string indexNumber) => new
         {
-            email = NewEmail(), fullName = "Kamal Perera", password = "Student123", role = Roles.Student,
+            email = NewEmail(), fullName = "Kamal Perera", password = "Student123", roles = new[] { Roles.Student },
             batchId = ItBatch2024, indexNumber,
         };
 
@@ -340,7 +340,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
         var id = IdOf(await CreateAsync(admin, Student(email)));
         var index = NewIndexNumber();
         var aiBatch = SeedIds.For("batch:ITM:2024");
-        var edit = new { fullName = "Kamal R. Perera", role = Roles.Student, batchId = aiBatch, indexNumber = index };
+        var edit = new { fullName = "Kamal R. Perera", roles = new[] { Roles.Student }, batchId = aiBatch, indexNumber = index };
 
         for (var i = 0; i < 2; i++)
         {
@@ -367,7 +367,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
         var person = await SignedInAsync(email, "Lecturer123");
         Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync(Users)).StatusCode);
 
-        var saved = await admin.PutAsJsonAsync($"{Users}/{id}", new { fullName = "Now Admin", role = Roles.Admin });
+        var saved = await admin.PutAsJsonAsync($"{Users}/{id}", new { fullName = "Now Admin", roles = new[] { Roles.Admin } });
 
         var body = await saved.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal([Roles.Admin], body.GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
@@ -416,7 +416,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
         var admin = await AdminAsync();
         var me = IdOf(await admin.GetFromJsonAsync<JsonElement>("/api/auth/me"));
 
-        await Problem(await admin.PutAsJsonAsync($"{Users}/{me}", new { fullName = "Me", role = Roles.Lecturer }),
+        await Problem(await admin.PutAsJsonAsync($"{Users}/{me}", new { fullName = "Me", roles = new[] { Roles.Lecturer } }),
             HttpStatusCode.Conflict, "OWN_ACCOUNT");
         await Problem(await admin.PutAsJsonAsync($"{Users}/{me}/active", new { active = false }),
             HttpStatusCode.Conflict, "OWN_ACCOUNT");
@@ -432,9 +432,82 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
         var student = await SignedInAsync(email, "Student123");
 
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await student.PutAsJsonAsync($"{Users}/{id}", new { fullName = "X", role = Roles.Admin })).StatusCode);
+            (await student.PutAsJsonAsync($"{Users}/{id}", new { fullName = "X", roles = new[] { Roles.Admin } })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await student.PutAsJsonAsync($"{Users}/{id}/active", new { active = true })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await student.DeleteAsync($"{Users}/{id}")).StatusCode);
+    }
+
+    // ---------- Several roles, university addresses ----------
+
+    private static IEnumerable<string?> RolesOf(JsonElement user) =>
+        user.GetProperty("roles").EnumerateArray().Select(r => r.GetString());
+
+    [Fact]
+    public async Task One_person_can_have_several_staff_roles_and_lose_one_again()
+    {
+        var admin = await AdminAsync();
+        var email = NewEmail();
+        var created = await CreateAsync(admin, new
+        {
+            email, fullName = "Lecturer Admin", password = "Lecturer123", roles = new[] { Roles.Lecturer, Roles.Admin },
+        });
+        Assert.Equal([Roles.Admin, Roles.Lecturer], RolesOf(created));
+        var person = await SignedInAsync(email, "Lecturer123");
+        Assert.Equal(HttpStatusCode.OK, (await person.GetAsync(Users)).StatusCode);
+
+        // They may add a role to themselves, but not remove Administrator.
+        var url = $"{Users}/{IdOf(created)}";
+        var added = await person.PutAsJsonAsync(url,
+            new { fullName = "Lecturer Admin", roles = new[] { Roles.Admin, Roles.Lecturer, Roles.Coordinator } });
+        Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+        await Problem(await person.PutAsJsonAsync(url, new { fullName = "Lecturer Admin", roles = new[] { Roles.Lecturer } }),
+            HttpStatusCode.Conflict, "OWN_ACCOUNT");
+
+        var changed = await admin.PutAsJsonAsync(url, new { fullName = "Lecturer Admin", roles = new[] { Roles.Lecturer } });
+        Assert.Equal([Roles.Lecturer], RolesOf(await changed.Content.ReadFromJsonAsync<JsonElement>()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync(Users)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_representative_is_also_a_student_and_students_cannot_be_staff()
+    {
+        var admin = await AdminAsync();
+        object With(params string[] roles) => new
+        {
+            email = NewEmail(), fullName = "Nimali Rep", password = "Student123", roles, batchId = ItBatch2024,
+        };
+
+        Assert.Equal([Roles.Student, Roles.StudentRep], RolesOf(await CreateAsync(admin, With(Roles.StudentRep))));
+
+        foreach (var roles in new[] { [], new[] { Roles.Student, Roles.Lecturer } })
+        {
+            var problem = await Problem(await admin.PostAsJsonAsync(Users, With(roles)), HttpStatusCode.BadRequest, "VALIDATION");
+            Assert.True(problem.GetProperty("errors").TryGetProperty("Roles", out _));
+        }
+    }
+
+    [Theory]
+    [InlineData("marasinghemmdi24@uom.lk", true)]
+    [InlineData("dean-it@UOM.lk", true)]
+    [InlineData("someone@gmail.com", false)]
+    [InlineData("someone@notuom.lk", false)]
+    [InlineData("someone@uom.lk.example", false)]
+    public async Task New_accounts_need_a_university_address(string email, bool allowed)
+    {
+        await using var app = factory.WithWebHostBuilder(b => b.UseSetting("Accounts:EmailDomain", "uom.lk"));
+        var admin = app.CreateClient();
+        admin.DefaultRequestHeaders.Authorization = (await AdminAsync()).DefaultRequestHeaders.Authorization;
+
+        var response = await admin.PostAsJsonAsync(Users,
+            new { email, fullName = "Someone", password = "Lecturer123", roles = new[] { Roles.Lecturer } });
+
+        if (allowed)
+        {
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return;
+        }
+        var problem = await Problem(response, HttpStatusCode.BadRequest, "VALIDATION");
+        Assert.Contains("@uom.lk", problem.GetProperty("errors").GetProperty("Email")[0].GetString());
     }
 }
