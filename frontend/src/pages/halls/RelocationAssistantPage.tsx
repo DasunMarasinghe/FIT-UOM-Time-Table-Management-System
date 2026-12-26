@@ -37,7 +37,7 @@ export default function RelocationAssistantPage() {
   useEffect(() => {
     if (!token) return
     let cancelled = false
-    fetchMyTimetable(token, monday)
+    fetchMyTimetable(token, monday, true)
       .then((week) => {
         if (!cancelled) setState({ status: 'ready', week })
       })

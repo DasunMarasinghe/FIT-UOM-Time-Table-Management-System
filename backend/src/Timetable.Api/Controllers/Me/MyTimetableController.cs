@@ -23,9 +23,11 @@ public sealed class MyTimetableController(
         User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToHashSet());
 
     /// <summary>One week. ?week=2027-01-12 may be any date in it; leave it out for this week.</summary>
+    /// <param name="halls">For hall managers who also teach: their halls' classes instead of their own.</param>
     [HttpGet("me/timetable")]
-    public async Task<MyTimetableDto> Week([FromQuery] DateOnly? week, CancellationToken ct) =>
-        await service.GetWeekAsync(await service.ResolveAsync(Caller, ct), week, ct);
+    public async Task<MyTimetableDto> Week(
+        [FromQuery] DateOnly? week, CancellationToken ct, [FromQuery] bool halls = false) =>
+        await service.GetWeekAsync(await service.ResolveAsync(Caller, ct, halls), week, ct);
 
     [HttpGet("dashboard/lecturer")]
     [Authorize(Roles = Roles.Lecturer)]

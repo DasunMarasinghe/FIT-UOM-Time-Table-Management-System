@@ -78,7 +78,7 @@ export default function WeekTimetablePage({ audience }: { audience: Audience }) 
   useEffect(() => {
     if (!token) return
     let cancelled = false
-    fetchMyTimetable(token, monday)
+    fetchMyTimetable(token, monday, audience === 'HALL')
       .then((week) => {
         if (!cancelled) setState({ status: 'ready', week })
       })
@@ -88,7 +88,7 @@ export default function WeekTimetablePage({ audience }: { audience: Audience }) 
     return () => {
       cancelled = true
     }
-  }, [token, monday])
+  }, [token, monday, audience])
 
   useEffect(() => {
     if (!token || audience !== 'STUDENT') return

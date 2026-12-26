@@ -30,9 +30,11 @@ public sealed class MyTimetableService(ApplicationDbContext db, TimeProvider clo
     private DateOnly Today => DateOnly.FromDateTime(SriLankaTime.ToLocal(clock.GetUtcNow()));
 
     /// <summary>Lecturers see their own classes, hall managers their halls, everyone else their batch.</summary>
-    public async Task<Audience> ResolveAsync(Caller caller, CancellationToken ct)
+    /// <param name="preferHalls">Someone who teaches and manages halls asks for the halls.</param>
+    public async Task<Audience> ResolveAsync(Caller caller, CancellationToken ct, bool preferHalls = false)
     {
-        if (caller.Roles.Contains(Roles.Lecturer) && await LecturerAsync(caller, ct) is { } lecturer)
+        var skipLecturer = preferHalls && caller.Roles.Contains(Roles.HallManager);
+        if (!skipLecturer && caller.Roles.Contains(Roles.Lecturer) && await LecturerAsync(caller, ct) is { } lecturer)
         {
             return lecturer;
         }
