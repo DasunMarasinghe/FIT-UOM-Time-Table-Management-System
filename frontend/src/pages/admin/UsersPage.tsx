@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useAuth } from '../../auth/useAuth'
+import Dialog from '../../components/common/Dialog'
 import PageHeader from '../../components/layout/PageHeader'
 import {
   UsersApiError,
   createUser,
+  deleteUser,
   listBatches,
   listUsers,
+  setUserActive,
+  updateUser,
 } from '../../services/usersService'
 import type { Batch, UserListItem } from '../../services/usersService'
+import '../coordinator/CoordinatorPages.css'
 import './UsersPage.css'
 
 // Must match Roles in backend/Timetable.Api/Data/DbSeeder.cs.
@@ -24,18 +29,28 @@ const roleOptions = [
 const roleLabel = (role: string) =>
   roleOptions.find((r) => r.value === role)?.label ?? role
 
+/** Students and student representatives belong to a batch and have an index number. */
+const isStudentRole = (role: string) => role === 'Student' || role === 'StudentRep'
+
+/** The page's form: closed, adding an account, or editing one. */
+type FormState = { user?: UserListItem } | null
+
+type Confirmation = { action: 'deactivate' | 'delete'; user: UserListItem }
+
 type ListState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; users: UserListItem[]; total: number }
 
 export default function UsersPage() {
-  const { token } = useAuth()
+  const { token, user: me } = useAuth()
   const [roleFilter, setRoleFilter] = useState('')
   const [search, setSearch] = useState('')
   const [list, setList] = useState<ListState>({ status: 'loading' })
   const [reload, setReload] = useState(0)
-  const [formOpen, setFormOpen] = useState(false)
+  const [form, setForm] = useState<FormState>(null)
+  const [confirming, setConfirming] = useState<Confirmation | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
   useEffect(() => {
@@ -59,15 +74,34 @@ export default function UsersPage() {
     }
   }, [token, roleFilter, search, reload])
 
-  function handleCreated(user: UserListItem) {
-    setFormOpen(false)
-    setSuccess(`${user.fullName} can now sign in with ${user.email}.`)
+  function open(next: FormState) {
+    setSuccess(null)
+    setError(null)
+    setForm(next)
+  }
+
+  function done(message: string) {
+    setForm(null)
+    setConfirming(null)
+    setError(null)
+    setSuccess(message)
     setReload((n) => n + 1)
+  }
+
+  async function reactivate(user: UserListItem) {
+    setSuccess(null)
+    setError(null)
+    try {
+      await setUserActive(token!, user.id, true)
+      done(`${user.fullName} can sign in again.`)
+    } catch (e) {
+      setError((e as Error).message)
+    }
   }
 
   return (
     <>
-      <PageHeader title="Users & Access" subtitle="Create accounts and see who can sign in" />
+      <PageHeader title="Users & Access" subtitle="Create and manage accounts, and see who can sign in" />
 
       <div className="page-body users-page">
         <div className="users-toolbar">
@@ -87,21 +121,18 @@ export default function UsersPage() {
               <span>Search</span>
               <input
                 type="search"
-                placeholder="Name or email"
+                placeholder="Name, email or index no."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
           </div>
 
-          {!formOpen && (
+          {!form && (
             <button
               type="button"
               className="users-primary"
-              onClick={() => {
-                setSuccess(null)
-                setFormOpen(true)
-              }}
+              onClick={() => open({})}
             >
               Add student
             </button>
@@ -114,11 +145,26 @@ export default function UsersPage() {
           </p>
         )}
 
-        {formOpen && token && (
-          <AddUserForm
+        {error && (
+          <p role="alert" className="users-error users-action-error">
+            {error}
+          </p>
+        )}
+
+        {form && token && (
+          <UserForm
+            key={form.user?.id ?? 'new'}
             token={token}
-            onCancel={() => setFormOpen(false)}
-            onCreated={handleCreated}
+            user={form.user}
+            isMe={form.user !== undefined && form.user.id === me?.id}
+            onCancel={() => setForm(null)}
+            onSaved={(user) =>
+              done(
+                form.user
+                  ? `${user.fullName} is updated.`
+                  : `${user.fullName} can now sign in with ${user.email}.`,
+              )
+            }
           />
         )}
 
@@ -145,6 +191,9 @@ export default function UsersPage() {
                       <th scope="col">Email</th>
                       <th scope="col">Role</th>
                       <th scope="col">Batch</th>
+                      <th scope="col">Index no.</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -154,6 +203,56 @@ export default function UsersPage() {
                         <td>{u.email}</td>
                         <td>{u.roles.map(roleLabel).join(', ') || '—'}</td>
                         <td>{u.batchName ?? '—'}</td>
+                        <td>{u.indexNumber ?? '—'}</td>
+                        <td>
+                          <span className={u.isActive ? 'coord-badge coord-badge-ok' : 'coord-badge'}>
+                            {u.isActive ? 'Active' : 'Deactivated'}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="users-actions">
+                            <button
+                              type="button"
+                              className="coord-link-button"
+                              aria-label={`Edit ${u.fullName}`}
+                              onClick={() => open({ user: u })}
+                            >
+                              Edit
+                            </button>
+                            {/* You cannot take away your own access. */}
+                            {u.id !== me?.id && (
+                              <>
+                                {u.isActive ? (
+                                  <button
+                                    type="button"
+                                    className="coord-link-button"
+                                    aria-label={`Deactivate ${u.fullName}`}
+                                    onClick={() => setConfirming({ action: 'deactivate', user: u })}
+                                  >
+                                    Deactivate
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="coord-link-button"
+                                    aria-label={`Reactivate ${u.fullName}`}
+                                    onClick={() => void reactivate(u)}
+                                  >
+                                    Reactivate
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="coord-link-button users-delete"
+                                  aria-label={`Delete ${u.fullName}`}
+                                  onClick={() => setConfirming({ action: 'delete', user: u })}
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -162,30 +261,117 @@ export default function UsersPage() {
             </>
           )}
         </section>
+
+        {confirming && token && (
+          <ConfirmDialog
+            token={token}
+            confirmation={confirming}
+            onDone={done}
+            onClose={() => setConfirming(null)}
+          />
+        )}
       </div>
     </>
   )
 }
+
+/** Asks before an account is deactivated or deleted. */
+function ConfirmDialog({
+  token,
+  confirmation: { action, user },
+  onDone,
+  onClose,
+}: {
+  token: string
+  confirmation: Confirmation
+  onDone: (message: string) => void
+  onClose: () => void
+}) {
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const deleting = action === 'delete'
+
+  async function confirm() {
+    setBusy(true)
+    setError(null)
+    try {
+      if (deleting) await deleteUser(token, user.id)
+      else await setUserActive(token, user.id, false)
+      onDone(deleting ? `${user.fullName}'s account is deleted.` : `${user.fullName} can no longer sign in.`)
+    } catch (e) {
+      setBusy(false)
+      setError((e as Error).message)
+    }
+  }
+
+  return (
+    <Dialog
+      title={deleting ? 'Delete account' : 'Deactivate account'}
+      description={
+        deleting
+          ? `Delete the account of ${user.fullName} (${user.email})? This cannot be undone.`
+          : `${user.fullName} (${user.email}) will be signed out and cannot sign in until you reactivate the account.`
+      }
+      onClose={onClose}
+    >
+      {error && (
+        <p role="alert" className="coord-error">
+          {error}
+        </p>
+      )}
+      <div className="coord-dialog-buttons">
+        <button type="button" className="coord-button-danger" disabled={busy} onClick={() => void confirm()}>
+          {deleting ? 'Delete account' : 'Deactivate account'}
+        </button>
+        <button type="button" className="coord-button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+
+/** Same rule as the API: six digits and a letter. */
+const indexNumberPattern = /^\d{6}[A-Z]$/
 
 const emptyForm = {
   fullName: '',
   email: '',
   role: 'Student',
   batchId: '',
+  indexNumber: '',
   password: '',
   confirmPassword: '',
 }
 
-function AddUserForm({
+/** Adds an account, or edits one. The email and password are only set when it is created. */
+function UserForm({
   token,
+  user,
+  isMe,
   onCancel,
-  onCreated,
+  onSaved,
 }: {
   token: string
+  /** Set when editing. */
+  user?: UserListItem
+  /** Editing your own account: the role is locked, so you cannot lose your access. */
+  isMe: boolean
   onCancel: () => void
-  onCreated: (user: UserListItem) => void
+  onSaved: (user: UserListItem) => void
 }) {
-  const [form, setForm] = useState(emptyForm)
+  const [form, setForm] = useState(
+    user
+      ? {
+          ...emptyForm,
+          fullName: user.fullName,
+          email: user.email,
+          role: user.roles[0] ?? 'Student',
+          batchId: user.batchId ?? '',
+          indexNumber: user.indexNumber ?? '',
+        }
+      : emptyForm,
+  )
   const [batches, setBatches] = useState<Batch[]>([])
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -205,7 +391,7 @@ function AddUserForm({
     }
   }, [token])
 
-  const isStudent = form.role === 'Student'
+  const isStudent = isStudentRole(form.role)
 
   function set(field: keyof typeof emptyForm, value: string) {
     setForm((f) => ({ ...f, [field]: value }))
@@ -220,9 +406,14 @@ function AddUserForm({
     if (!form.fullName.trim()) local.fullName = ['Enter the full name.']
     if (!form.email.trim()) local.email = ['Enter the email address.']
     if (isStudent && !form.batchId) local.batchId = ["Choose the student's batch."]
-    if (!form.password) local.password = ['Enter a password.']
-    else if (form.password !== form.confirmPassword) {
-      local.confirmPassword = ['The passwords do not match.']
+    if (isStudent && form.indexNumber.trim() && !indexNumberPattern.test(form.indexNumber.trim())) {
+      local.indexNumber = ['Use six digits and a letter, e.g. 244122X.']
+    }
+    if (!user) {
+      if (!form.password) local.password = ['Enter a password.']
+      else if (form.password !== form.confirmPassword) {
+        local.confirmPassword = ['The passwords do not match.']
+      }
     }
     if (Object.keys(local).length > 0) {
       setErrors(local)
@@ -231,20 +422,23 @@ function AddUserForm({
 
     setSaving(true)
     try {
-      const user = await createUser(token, {
+      const details = {
         fullName: form.fullName.trim(),
-        email: form.email.trim(),
         role: form.role,
         batchId: isStudent ? form.batchId : null,
-        password: form.password,
-      })
-      onCreated(user)
+        indexNumber: isStudent ? form.indexNumber.trim() || null : null,
+      }
+      onSaved(
+        user
+          ? await updateUser(token, user.id, details)
+          : await createUser(token, { ...details, email: form.email.trim(), password: form.password }),
+      )
     } catch (error) {
       if (error instanceof UsersApiError) {
         setErrors(error.fieldErrors)
         setFormError(error.message)
       } else {
-        setFormError('Could not create the account. Please try again later.')
+        setFormError('Could not save the account. Please try again later.')
       }
     } finally {
       setSaving(false)
@@ -256,13 +450,13 @@ function AddUserForm({
     'aria-invalid': errors[field]?.length ? true : undefined,
     'aria-describedby': errors[field]?.length
       ? `user-${field}-error`
-      : field === 'password' ? 'user-password-hint' : undefined,
+      : field === 'password' || field === 'indexNumber' ? `user-${field}-hint` : undefined,
   })
 
   return (
     <section className="users-card users-form-card" aria-labelledby="add-user-title">
       <h2 id="add-user-title" className="users-card-title">
-        {isStudent ? 'Add a student' : 'Add an account'}
+        {user ? `Edit ${user.fullName}` : form.role === 'Student' ? 'Add a student' : 'Add an account'}
       </h2>
 
       {formError && (
@@ -287,12 +481,18 @@ function AddUserForm({
             value={form.email}
             onChange={(e) => set('email', e.target.value)}
             autoComplete="off"
+            disabled={Boolean(user)}
             {...invalid('email')}
           />
         </Field>
 
         <Field id="role" label="Role">
-          <select id="user-role" value={form.role} onChange={(e) => set('role', e.target.value)}>
+          <select
+            id="user-role"
+            value={form.role}
+            disabled={isMe}
+            onChange={(e) => set('role', e.target.value)}
+          >
             {roleOptions.map((r) => (
               <option key={r.value} value={r.value}>
                 {r.label}
@@ -318,37 +518,57 @@ function AddUserForm({
           </Field>
         )}
 
-        <Field
-          id="password"
-          label="Password"
-          error={errors.password}
-          hint="At least 8 characters, with upper-case and lower-case letters and a number."
-        >
-          <input
-            type="password"
-            value={form.password}
-            onChange={(e) => set('password', e.target.value)}
-            autoComplete="new-password"
-            {...invalid('password')}
-          />
-        </Field>
+        {isStudent && (
+          <Field
+            id="indexNumber"
+            label="Index number"
+            error={errors.indexNumber}
+            hint="For example 244122X. Needed to give the student a seat in CA exams."
+          >
+            <input
+              value={form.indexNumber}
+              onChange={(e) => set('indexNumber', e.target.value.toUpperCase())}
+              autoComplete="off"
+              {...invalid('indexNumber')}
+            />
+          </Field>
+        )}
 
-        <Field id="confirmPassword" label="Confirm password" error={errors.confirmPassword}>
-          <input
-            type="password"
-            value={form.confirmPassword}
-            onChange={(e) => set('confirmPassword', e.target.value)}
-            autoComplete="new-password"
-            {...invalid('confirmPassword')}
-          />
-        </Field>
+        {!user && (
+          <>
+            <Field
+              id="password"
+              label="Password"
+              error={errors.password}
+              hint="At least 8 characters, with upper-case and lower-case letters and a number."
+            >
+              <input
+                type="password"
+                value={form.password}
+                onChange={(e) => set('password', e.target.value)}
+                autoComplete="new-password"
+                {...invalid('password')}
+              />
+            </Field>
+
+            <Field id="confirmPassword" label="Confirm password" error={errors.confirmPassword}>
+              <input
+                type="password"
+                value={form.confirmPassword}
+                onChange={(e) => set('confirmPassword', e.target.value)}
+                autoComplete="new-password"
+                {...invalid('confirmPassword')}
+              />
+            </Field>
+          </>
+        )}
 
         <div className="users-form-actions">
           <button type="button" className="users-secondary" onClick={onCancel}>
             Cancel
           </button>
           <button type="submit" className="users-primary" disabled={saving}>
-            {saving ? 'Creating…' : 'Create account'}
+            {user ? (saving ? 'Saving…' : 'Save changes') : saving ? 'Creating…' : 'Create account'}
           </button>
         </div>
       </form>

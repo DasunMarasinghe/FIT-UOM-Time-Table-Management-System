@@ -116,6 +116,26 @@ function setup({
   })
 }
 
+describe('Student representatives', () => {
+  const rep: User = { ...student, roles: ['StudentRep'] }
+
+  it('see the student dashboard', async () => {
+    setup({ user: rep })
+    renderApp('/dashboard')
+
+    expect(await screen.findByRole('heading', { name: 'Student Dashboard' })).toBeInTheDocument()
+  })
+
+  it('open their batch timetable from a notice', async () => {
+    const fetchMock = setup({ user: rep })
+    renderApp('/timetable')
+
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith('/api/v1/me/timetable'))).toBe(true),
+    )
+  })
+})
+
 describe('Student dashboard', () => {
   it('shows the student dashboard with the batch and summary', async () => {
     setup({

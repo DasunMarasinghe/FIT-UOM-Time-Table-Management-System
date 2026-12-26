@@ -294,4 +294,56 @@ public class ClassRequestsApiTests(PostgresApiFactory factory) : IClassFixture<P
         var cancelled = await Ok(await lecturer.PostAsync($"{Requests}/{id}/cancel", null));
         Assert.Equal("CANCELLED", Status(cancelled));
     }
+
+    [Fact]
+    public async Task A_student_rep_created_on_the_Users_page_can_request_a_revision_class()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var admin = await factory.ClientAsync();
+        var email = $"rep-{Guid.NewGuid():N}@test.local";
+        await Ok(await admin.PostAsJsonAsync("/api/v1/users", new
+        {
+            email, fullName = "Nimali Rep", password = Password, role = Roles.StudentRep, batchId = s.ItBatch2024,
+        }), HttpStatusCode.Created);
+
+        var rep = await LoginAsync(factory, email, Password);
+
+        await Ok(await rep.PostAsJsonAsync(Requests, Body(s, s.NextHall(), type: "REVISION")), HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task Someone_with_requests_cannot_be_deleted_only_deactivated()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var (repId, rep) = await RepAsync(s.ItBatch2024);
+        await Ok(await rep.PostAsJsonAsync(Requests, Body(s, s.NextHall(), type: "REVISION")), HttpStatusCode.Created);
+        var admin = await factory.ClientAsync();
+
+        await Problem(await admin.DeleteAsync($"/api/v1/users/{repId}"), HttpStatusCode.Conflict, "IN_USE");
+        await Ok(await admin.PutAsJsonAsync($"/api/v1/users/{repId}/active", new { active = false }));
+    }
+
+    [Fact]
+    public async Task Editing_an_approved_class_keeps_its_type_until_it_is_made_weekly()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var (_, lecturer) = await LecturerAsync(s);
+        var coordinator = await factory.ClientAsync(PostgresApiFactory.CoordinatorEmail, PostgresApiFactory.CoordinatorPassword);
+        var id = (await Ok(await lecturer.PostAsJsonAsync(Requests, Body(s, s.NextHall())), HttpStatusCode.Created))
+            .GetProperty("request").GetProperty("id").GetGuid();
+        var session = (await Ok(await coordinator.PostAsJsonAsync($"{Requests}/{id}/approve", new { })))
+            .GetProperty("request").GetProperty("sessionId").GetGuid();
+        Dictionary<string, object?> Edit(string recurrence) => new()
+        {
+            ["offeringId"] = s.It2101, ["lecturerId"] = s.LecturerA, ["hallId"] = s.NextHall(), ["dayOfWeek"] = "TUESDAY",
+            ["startTime"] = "13:15:00", ["endTime"] = "15:15:00", ["sessionType"] = "LECTURE", ["recurrence"] = recurrence,
+            ["onceDate"] = recurrence == "ONCE" ? s.FirstMonday.AddDays(15).ToString("yyyy-MM-dd") : null,
+        };
+
+        var once = await Ok(await coordinator.PutAsJsonAsync($"/api/v1/sessions/{session}", Edit("ONCE")));
+        Assert.Equal("EXTRA", once.GetProperty("session").GetProperty("source").GetString());
+
+        var weekly = await Ok(await coordinator.PutAsJsonAsync($"/api/v1/sessions/{session}", Edit("WEEKLY")));
+        Assert.Equal("TIMETABLE", weekly.GetProperty("session").GetProperty("source").GetString());
+    }
 }

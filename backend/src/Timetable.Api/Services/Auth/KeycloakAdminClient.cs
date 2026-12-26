@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
@@ -19,6 +20,9 @@ public interface IKeycloakAdminClient
     Task<string?> FindUserIdByEmailAsync(string email, CancellationToken ct = default);
 
     Task DeleteUserAsync(string keycloakId, CancellationToken ct = default);
+
+    /// <summary>Lets an account sign in, or stops it. The account and its password are kept.</summary>
+    Task SetEnabledAsync(string keycloakId, bool enabled, CancellationToken ct = default);
 }
 
 public enum KeycloakUserError
@@ -115,6 +119,28 @@ public sealed class KeycloakAdminClient(
         if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
         {
             throw Unavailable(response.StatusCode, (await ReadErrorAsync(response, ct)).Message);
+        }
+    }
+
+    public async Task SetEnabledAsync(string keycloakId, bool enabled, CancellationToken ct = default)
+    {
+        var url = $"{UsersUrl}/{Uri.EscapeDataString(keycloakId)}";
+
+        // Send the whole account back with one field changed, so Keycloak keeps everything else.
+        using var found = await SendAsync(HttpMethod.Get, url, body: null, ct);
+        if (!found.IsSuccessStatusCode)
+        {
+            throw Unavailable(found.StatusCode, (await ReadErrorAsync(found, ct)).Message);
+        }
+
+        var account = await found.Content.ReadFromJsonAsync<JsonObject>(ct)
+                      ?? throw new KeycloakUserException(KeycloakUserError.Unavailable, "Keycloak sent an empty account.");
+        account["enabled"] = enabled;
+
+        using var saved = await SendAsync(HttpMethod.Put, url, account, ct);
+        if (!saved.IsSuccessStatusCode)
+        {
+            throw Unavailable(saved.StatusCode, (await ReadErrorAsync(saved, ct)).Message);
         }
     }
 

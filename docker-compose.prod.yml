@@ -1,0 +1,58 @@
+# Changes for a real server, used on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+#
+# - Keycloak runs in production mode (`start`) and keeps its accounts in PostgreSQL, in a database
+#   of its own, instead of the development mode and built-in database.
+# - The API always runs as Production: no sample data, test accounts or detailed errors.
+# - The website and Keycloak listen only on this machine, and the API not at all: a proxy with
+#   HTTPS (e.g. Caddy) goes in front. See "Before a real deployment" in README.md.
+
+services:
+  # Creates Keycloak's database and user when they are missing, then stops.
+  keycloak-db:
+    image: postgres:17
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-timetable}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-timetable}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        psql -v ON_ERROR_STOP=1 -v password="$$KEYCLOAK_DB_PASSWORD" <<'SQL'
+        SELECT 'CREATE ROLE keycloak LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'keycloak') \gexec
+        ALTER ROLE keycloak PASSWORD :'password';
+        SELECT 'CREATE DATABASE keycloak OWNER keycloak' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak') \gexec
+        SQL
+
+  keycloak:
+    command: ["start", "--import-realm"]
+    depends_on:
+      keycloak-db:
+        condition: service_completed_successfully
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+      KC_HOSTNAME: ${KEYCLOAK_URL:?Set KEYCLOAK_URL in .env to the public https address of Keycloak}
+      # The proxy handles HTTPS and passes requests on as plain http.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_WEB_URL: ${APP_BASE_URL:?Set APP_BASE_URL in .env to the public https address of the website}
+    ports: !override
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+    ports: !reset []
+
+  web:
+    ports: !override
+      - "127.0.0.1:${WEB_PORT:-8080}:80"

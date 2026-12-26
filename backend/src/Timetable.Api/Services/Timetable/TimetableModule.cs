@@ -21,6 +21,7 @@ public static class TimetableModule
         services.AddScoped<IClashService, ClashService>();
         services.AddScoped<IOccurrenceReader, EfOccurrenceReader>();
         services.AddScoped<SessionService>();
+        services.AddScoped<SessionNotifier>();
         services.AddScoped<FreeSlotFinder>();
         services.AddScoped<SlotsWithHallsFinder>();
         services.AddScoped<FreeSlotService>();

@@ -220,4 +220,40 @@ public class KeycloakAuthTests(KeycloakApiFactory factory) : IClassFixture<Keycl
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.False(await db.Users.AnyAsync(u => u.Email == email));
     }
+
+    [Fact]
+    public async Task Deactivating_and_deleting_an_account_does_the_same_in_Keycloak()
+    {
+        var email = NewEmail();
+        (await Admin().PostAsJsonAsync(UsersUrl, NewStudent(email))).EnsureSuccessStatusCode();
+        var user = await UserAsync(email);
+        var student = factory.ClientFor(user.KeycloakId!, email);
+        Assert.Equal(HttpStatusCode.OK, (await student.GetAsync(MeUrl)).StatusCode);
+
+        (await Admin().PutAsJsonAsync($"{UsersUrl}/{user.Id}/active", new { active = false })).EnsureSuccessStatusCode();
+        Assert.False(factory.KeycloakAdmin.Find(email)!.Enabled);
+        // A token Keycloak gave out before is refused too.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await student.GetAsync(MeUrl)).StatusCode);
+
+        (await Admin().PutAsJsonAsync($"{UsersUrl}/{user.Id}/active", new { active = true })).EnsureSuccessStatusCode();
+        Assert.True(factory.KeycloakAdmin.Find(email)!.Enabled);
+        Assert.Equal(HttpStatusCode.OK, (await student.GetAsync(MeUrl)).StatusCode);
+
+        (await Admin().DeleteAsync($"{UsersUrl}/{user.Id}")).EnsureSuccessStatusCode();
+        Assert.Null(factory.KeycloakAdmin.Find(email));
+    }
+
+    [Fact]
+    public async Task When_Keycloak_is_down_the_account_stays_as_it_was()
+    {
+        var email = NewEmail();
+        (await Admin().PostAsJsonAsync(UsersUrl, NewStudent(email))).EnsureSuccessStatusCode();
+        var user = await UserAsync(email);
+        factory.KeycloakAdmin.NextError = KeycloakUserError.Unavailable;
+
+        var response = await Admin().PutAsJsonAsync($"{UsersUrl}/{user.Id}/active", new { active = false });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.True((await UserAsync(email)).IsActive);
+    }
 }

@@ -13,11 +13,12 @@ using Timetable.Api.Validators.Timetable;
 namespace Timetable.Api.Controllers.Student;
 
 /// <summary>
-/// The signed-in student's own data. Only the Student role can call these endpoints, and
+/// The signed-in student's own data. Only students and student
+/// representatives can call these endpoints, and
 /// a student can only ever see the timetable of the batch on their own account.
 /// </summary>
 [ApiController]
-[Authorize(Roles = Roles.Student)]
+[Authorize(Roles = Roles.Student + "," + Roles.StudentRep)]
 [Route("api/v1/student")]
 [Produces("application/json")]
 public sealed class StudentController(

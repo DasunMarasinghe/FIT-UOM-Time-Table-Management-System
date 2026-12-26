@@ -32,7 +32,8 @@ For Effective Future
 │   ├── realm/                    The Keycloak realm: clients, password rules, lockout (loaded on first start)
 │   └── themes/fit-timetable/     The sign-in page in the FIT Timetable colours
 ├── .github/workflows/            CI (build + tests) and CD (publish images)
-└── docker-compose.yml            The whole system in Docker
+├── docker-compose.yml            The whole system in Docker
+└── docker-compose.prod.yml       Changes for a real server (Keycloak in production mode)
 ```
 
 Inside `Timetable.Api`, every kind of file has its own folder, and inside each one there is a folder per
@@ -97,19 +98,32 @@ Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `do
 (stop and delete the database).
 
 **Before a real deployment** (a server other people use):
-- Set `API_ENVIRONMENT=Production` in `.env`. Development shows full error details, publishes the
-  OpenAPI document and creates the test accounts; Production does none of these.
-- Use a new long `JWT_KEY`, `KEYCLOAK_API_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD` and strong
-  passwords that were never used on a laptop.
+- Start it with both files. `docker-compose.prod.yml` runs Keycloak with `start` and its own
+  PostgreSQL database, runs the API as Production (no detailed errors, OpenAPI document or test
+  accounts), and opens the website and Keycloak only to the server itself:
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+  ```
+- Put HTTPS in front with a proxy on the same server. With Caddy, which gets the certificates itself:
+  ```
+  timetable.example.lk {
+      reverse_proxy localhost:8080
+  }
+  login.example.lk {
+      reverse_proxy localhost:8180
+  }
+  ```
+  Then set `APP_BASE_URL=https://timetable.example.lk` and `KEYCLOAK_URL=https://login.example.lk`.
+- Use a new long `JWT_KEY`, `KEYCLOAK_API_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD`,
+  `KEYCLOAK_DB_PASSWORD` and strong passwords that were never used on a laptop.
 - Set `FIRST_ADMIN_EMAIL` and `FIRST_ADMIN_PASSWORD`. While the system has no administrator, the API
   creates this one at startup (in Keycloak too, with a temporary password). Sign in, change the
   password, then clear `FIRST_ADMIN_PASSWORD`.
-- Set `KEYCLOAK_URL` to Keycloak's public HTTPS address, and run Keycloak with `start` (not
-  `start-dev`) and a PostgreSQL database; see the Keycloak server guide.
-- Set the `EMAIL_*` values for a real mail server and `APP_BASE_URL` to the website's public address;
-  password reset links are sent by email.
-- Put HTTPS in front of the website (the hosting provider or a proxy such as Caddy). Inside Docker
-  everything is plain http.
+- Set the `EMAIL_*` values for a real mail server. Keycloak sends the password reset emails and has
+  its own mail settings: after the first start, open its admin console, realm *fit-timetable*,
+  *Realm settings > Email*, and enter the server's encryption, user name and password there.
+- In the same console, *Clients > timetable-web*, remove the two `http://localhost` redirect
+  addresses. They are only for development.
 
 ## Security
 
@@ -125,6 +139,13 @@ Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `do
 - **Tokens:** the API accepts only Keycloak tokens signed with the realm's key, issued by
   `Keycloak:Url`, for the audience `timetable-api` and not expired. Keycloak tokens last 5 minutes;
   the website renews them in the background and keeps them in memory only.
+- **Accounts:** admins edit, deactivate and delete accounts on Users & Access. A role change or a
+  deactivation works at once, also for people who are signed in. An account with requests or timetable
+  changes cannot be deleted, only deactivated, and admins cannot remove their own access.
+- **Audit log:** every change a signed-in person makes to accounts, academic data, halls and the
+  timetable is recorded with who, when and the old and new values (`audit_entries`, written by
+  `AuditInterceptor`). Passwords and phone numbers are never written to it. A new table is recorded
+  only after it is added to the list in that class.
 - **Roles stay here:** Keycloak proves who someone is; their roles, batch and lecturer record are in
   this database. The first sign-in links the Keycloak account to the timetable account with the same
   email (`AspNetUsers.KeycloakId`); a Keycloak account with no timetable account gets 401.

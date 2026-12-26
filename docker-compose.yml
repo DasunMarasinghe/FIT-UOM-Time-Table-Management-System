@@ -27,7 +27,7 @@ services:
   # Keycloak: the sign-in page, passwords, lockout and password reset. The realm, its clients and
   # password rules are loaded from keycloak/realm on the first start; the admin console is at
   # KEYCLOAK_URL. start-dev serves plain http with a built-in database: fine on one computer.
-  # For a real deployment run `start` behind HTTPS with a PostgreSQL database (see README).
+  # A real server adds docker-compose.prod.yml, which runs `start` with PostgreSQL (see README).
   keycloak:
     image: quay.io/keycloak/keycloak:26.8
     restart: unless-stopped

@@ -118,4 +118,19 @@ public class KeycloakAdminClientTests
         Assert.Equal(KeycloakUserError.Unavailable, error.Error);
         Assert.Empty(keycloak.Requests);
     }
+
+    [Fact]
+    public async Task Switches_an_account_off_and_keeps_the_rest_of_it()
+    {
+        var (client, keycloak) = Create(_ => Json(HttpStatusCode.OK,
+            """{"id":"id-1","email":"a@test.local","firstName":"Kamal","enabled":true}"""));
+
+        await client.SetEnabledAsync("id-1", enabled: false);
+
+        var save = keycloak.Requests.Last();
+        Assert.Equal(HttpMethod.Put, save.Method);
+        Assert.Equal($"{Base}/admin/realms/fit-timetable/users/id-1", save.RequestUri!.ToString());
+        Assert.Contains("\"enabled\":false", keycloak.LastBody);
+        Assert.Contains("\"firstName\":\"Kamal\"", keycloak.LastBody);
+    }
 }

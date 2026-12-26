@@ -12,13 +12,16 @@ namespace Timetable.Api.Services.Auth;
 /// Keycloak account to the timetable account with the same email; later sign-ins use that link,
 /// so changing the email in Keycloak does not lose the account.
 /// </summary>
-public sealed class KeycloakUserLinker(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
+public sealed class KeycloakUserLinker(
+    ApplicationDbContext db,
+    UserManager<ApplicationUser> userManager,
+    TimetablePrincipal principals)
 {
     /// <summary>The claims Keycloak puts in its access tokens.</summary>
     public const string SubjectClaim = "sub";
     public const string EmailClaim = "email";
 
-    /// <summary>The signed-in user with their roles, or null when no timetable account matches.</summary>
+    /// <summary>The signed-in user with their roles, or null when no active timetable account matches.</summary>
     public async Task<ClaimsPrincipal?> ToTimetableUserAsync(ClaimsPrincipal keycloakUser, CancellationToken ct)
     {
         var subject = keycloakUser.FindFirstValue(SubjectClaim);
@@ -45,15 +48,6 @@ public sealed class KeycloakUserLinker(ApplicationDbContext db, UserManager<Appl
             return null;
         }
 
-        var roles = await userManager.GetRolesAsync(user);
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id),
-            new(ClaimTypes.Name, user.FullName),
-            new(ClaimTypes.Email, user.Email ?? string.Empty),
-        };
-        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
-
-        return new ClaimsPrincipal(new ClaimsIdentity(claims, "Keycloak", ClaimTypes.Name, ClaimTypes.Role));
+        return await principals.CreateAsync(user, "Keycloak");
     }
 }

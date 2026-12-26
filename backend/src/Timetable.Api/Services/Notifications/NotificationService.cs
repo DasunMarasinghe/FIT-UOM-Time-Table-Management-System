@@ -49,13 +49,19 @@ public sealed class NotificationService(ApplicationDbContext db) : INotification
             return 0;
         }
 
+        // Deactivated accounts cannot sign in, so they get no notices (or emails).
+        var active = await db.Users
+            .Where(u => recipients.Contains(u.Id) && u.DeactivatedAt == null)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+
         // Users without a preferences row get everything.
         var preferences = await db.NotificationPreferences
             .Where(p => recipients.Contains(p.UserId))
             .ToListAsync(ct);
         var optedOut = preferences.Where(p => !p.Allows(type)).Select(p => p.UserId).ToHashSet();
 
-        var notices = recipients
+        var notices = active
             .Where(id => !optedOut.Contains(id))
             .Select(id => new Notification { UserId = id, Type = type, Title = title, Body = body, Link = link })
             .ToList();

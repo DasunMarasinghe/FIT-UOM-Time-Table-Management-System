@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Timetable.Api.Common.Paging;
@@ -15,8 +16,11 @@ namespace Timetable.Api.Controllers.Timetable;
 [Authorize]
 [Route("api/v1/sessions")]
 [Produces("application/json")]
-public class SessionsController(SessionService service) : ControllerBase
+public class SessionsController(SessionService service, SessionNotifier notifier) : ControllerBase
 {
+    private string ActorId =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("The token has no user id.");
+
     [HttpGet]
     public Task<PagedResult<SessionDto>> List([FromQuery] SessionQuery query, CancellationToken ct) =>
         service.ListAsync(query, ct);
@@ -39,9 +43,10 @@ public class SessionsController(SessionService service) : ControllerBase
     public async Task<ActionResult<SessionSavedDto>> Create(SessionRequest request, CancellationToken ct)
     {
         var outcome = await service.CreateAsync(request, ct);
-        return outcome.Saved is { } saved
-            ? CreatedAtAction(nameof(Get), new { id = saved.Id }, saved)
-            : ClashProblem(outcome.Clashes!);
+        if (outcome.Saved is not { } saved) return ClashProblem(outcome.Clashes!);
+
+        await notifier.AddedAsync(ActorId, saved.Session, ct);
+        return CreatedAtAction(nameof(Get), new { id = saved.Id }, saved);
     }
 
     [HttpPut("{id:guid}")]
@@ -51,8 +56,12 @@ public class SessionsController(SessionService service) : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<SessionSavedDto>> Update(Guid id, SessionRequest request, CancellationToken ct)
     {
+        var before = await service.GetAsync(id, ct);
         var outcome = await service.UpdateAsync(id, request, ct);
-        return outcome.Saved is { } saved ? saved : ClashProblem(outcome.Clashes!);
+        if (outcome.Saved is not { } saved) return ClashProblem(outcome.Clashes!);
+
+        await notifier.ChangedAsync(ActorId, before, saved.Session, ct);
+        return saved;
     }
 
     [HttpDelete("{id:guid}")]
@@ -61,7 +70,9 @@ public class SessionsController(SessionService service) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
+        var session = await service.GetAsync(id, ct);
         await service.DeleteAsync(id, ct);
+        await notifier.RemovedAsync(ActorId, session, ct);
         return NoContent();
     }
 

@@ -19,11 +19,13 @@ using Timetable.Api.Data.Interceptors;
 using Timetable.Api.Data.Seed;
 using Timetable.Api.Domain.Identity;
 using Timetable.Api.Services.Academic;
+using Timetable.Api.Services.Audit;
 using Timetable.Api.Services.Auth;
 using Timetable.Api.Services.Halls;
 using Timetable.Api.Services.Notifications;
 using Timetable.Api.Services.Notifications.Email;
 using Timetable.Api.Services.Timetable;
+using Timetable.Api.Services.Users;
 using Timetable.Application.Halls.Matching;
 using Timetable.Application.Halls.Relocation;
 
@@ -39,10 +41,15 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "Database connection string is missing.");
 }
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<AuditInterceptor>();
 builder.Services.AddSingleton<TimestampSoftDeleteInterceptor>();
 builder.Services.AddDbContext<ApplicationDbContext>((services, options) =>
     options.UseNpgsql(connectionString)
-        .AddInterceptors(services.GetRequiredService<TimestampSoftDeleteInterceptor>()));
+        // The audit log first: the other one turns deletes into updates.
+        .AddInterceptors(
+            services.GetRequiredService<AuditInterceptor>(),
+            services.GetRequiredService<TimestampSoftDeleteInterceptor>()));
 
 // ASP.NET Core Identity
 builder.Services
@@ -102,7 +109,7 @@ if (keycloak.Enabled)
                 var user = await linker.ToTimetableUserAsync(context.Principal!, context.HttpContext.RequestAborted);
                 if (user is null)
                 {
-                    context.Fail("This Keycloak account has no timetable account.");
+                    context.Fail("This Keycloak account has no active timetable account.");
                     return;
                 }
 
@@ -150,6 +157,22 @@ else
                 IssuerSigningKey = signingKey,
                 ClockSkew = TimeSpan.FromMinutes(1)
             };
+        options.Events = new JwtBearerEvents
+        {
+            // Use the account's roles as they are now, and refuse deleted or deactivated accounts.
+            OnTokenValidated = async context =>
+            {
+                var principals = context.HttpContext.RequestServices.GetRequiredService<TimetablePrincipal>();
+                var user = await principals.FromLocalTokenAsync(context.Principal!);
+                if (user is null)
+                {
+                    context.Fail("This account does not exist or is deactivated.");
+                    return;
+                }
+
+                context.Principal = user;
+            },
+        };
     });
 }
 
@@ -163,6 +186,9 @@ builder.Services.AddSingleton<IKeycloakAdminClient>(sp => new KeycloakAdminClien
 
 // Application services
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<TimetablePrincipal>();
+builder.Services.AddScoped<UserAccountService>();
+builder.Services.AddScoped<AuditLogService>();
 builder.Services.AddScoped<PasswordResetService>();
 
 // Behind nginx (Docker) every request seems to come from the proxy. Read the real client

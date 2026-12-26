@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Timetable.Api.Data.Conventions;
 using Timetable.Api.Domain.Academic;
+using Timetable.Api.Domain.Audit;
 using Timetable.Api.Domain.Calendar;
 using Timetable.Api.Domain.Changes;
 using Timetable.Api.Domain.Common;
@@ -38,6 +39,9 @@ public class ApplicationDbContext
         : base(options)
     {
     }
+
+    // Member 1: who changed what
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     // Member 2: academic data
     public DbSet<Department> Departments => Set<Department>();

@@ -18,7 +18,7 @@ export default function DashboardPage() {
     return <CoordinatorDashboardPage />
   }
 
-  if (hasRole(user, Roles.Student)) {
+  if (hasRole(user, Roles.Student) || hasRole(user, Roles.StudentRep)) {
     return <StudentDashboardPage />
   }
 

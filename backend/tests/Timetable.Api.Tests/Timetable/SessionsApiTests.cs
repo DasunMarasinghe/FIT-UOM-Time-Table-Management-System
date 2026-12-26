@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Timetable.Api.Domain.Academic;
+using Timetable.Api.Domain.Identity;
 using Timetable.Domain.Timetable;
 using OccurrenceRow = Timetable.Api.Domain.Timetable.Occurrence;
 
@@ -365,6 +367,69 @@ public class SessionsApiTests(PostgresApiFactory factory) : IClassFixture<Postgr
     private static Guid SeedLecturer(string name) => Data.Seed.SeedIds.For($"lecturer:{name}");
 
     private static Guid SeedBatch(string key) => Data.Seed.SeedIds.For($"batch:{key}");
+
+    [Fact]
+    public async Task Changes_to_the_active_timetable_tell_the_batch_but_a_draft_stays_quiet()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var client = await factory.ClientAsync();
+        var studentId = Guid.NewGuid().ToString();
+        await factory.WithDbAsync(async db =>
+        {
+            db.Users.Add(new ApplicationUser
+            {
+                Id = studentId, UserName = studentId, NormalizedUserName = studentId.ToUpperInvariant(),
+                FullName = "Batch Student", BatchId = s.ItBatch2024,
+            });
+            await db.SaveChangesAsync();
+        });
+        async Task<List<(string Title, string Body)>> NoticesAsync()
+        {
+            var found = new List<(string, string)>();
+            await factory.WithDbAsync(async db => found.AddRange(
+                (await db.Notifications.Where(n => n.UserId == studentId).OrderBy(n => n.Id).ToListAsync())
+                .Select(n => (n.Title, n.Body))));
+            return found;
+        }
+
+        var body = Body(s);
+        var id = (await Created(await client.PostAsJsonAsync(Sessions, body))).GetProperty("session").GetProperty("id").GetGuid();
+        Assert.Empty(await NoticesAsync());
+
+        // Only one semester can be ACTIVE: borrow the place of the seeded one.
+        var wasActive = Guid.Empty;
+        await factory.WithDbAsync(async db =>
+        {
+            var active = await db.Semesters.SingleOrDefaultAsync(x => x.Status == SemesterStatus.Active);
+            if (active is not null) (wasActive, active.Status) = (active.Id, SemesterStatus.Draft);
+            await db.SaveChangesAsync();
+            (await db.Semesters.SingleAsync(x => x.Id == s.SemesterId)).Status = SemesterStatus.Active;
+            await db.SaveChangesAsync();
+        });
+        try
+        {
+            // Saving with nothing changed is not news.
+            Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"{Sessions}/{id}", body)).StatusCode);
+            body["dayOfWeek"] = "TUESDAY";
+            Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"{Sessions}/{id}", body)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Sessions}/{id}")).StatusCode);
+
+            var notices = await NoticesAsync();
+            Assert.Equal(["IN2101 timetable changed", "IN2101 class removed"], notices.Select(n => n.Title));
+            Assert.Contains("from every Monday, 08:15–10:15", notices[0].Body);
+            Assert.Contains("to every Tuesday, 08:15–10:15", notices[0].Body);
+        }
+        finally
+        {
+            await factory.WithDbAsync(async db =>
+            {
+                (await db.Semesters.SingleAsync(x => x.Id == s.SemesterId)).Status = SemesterStatus.Draft;
+                await db.SaveChangesAsync();
+                if (await db.Semesters.FindAsync(wasActive) is { } before) before.Status = SemesterStatus.Active;
+                await db.SaveChangesAsync();
+            });
+        }
+    }
 }
 
 internal static class OccurrenceRowExtensions

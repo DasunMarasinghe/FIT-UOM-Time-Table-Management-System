@@ -15,8 +15,7 @@ public class ApplicationUser : IdentityUser
     /// <summary>
     /// A student's university index number, e.g. 244122X: two-digit intake year, four digits
     /// and a capital letter. Unique where set; null for staff. CA exams seat students by it.
-    /// TEMPORARY (Member 2): the column only. Member 1 adds the format check, the users API
-    /// and the Users &amp; Access page.
+    /// The admin sets it on the Users &amp; Access page.
     /// </summary>
     public string? IndexNumber { get; set; }
 
@@ -25,4 +24,9 @@ public class ApplicationUser : IdentityUser
     /// API creates the Keycloak account, or at the first Keycloak sign-in with this email. Null otherwise.
     /// </summary>
     public string? KeycloakId { get; set; }
+
+    /// <summary>When an admin switched the account off; null while it can sign in.</summary>
+    public DateTimeOffset? DeactivatedAt { get; set; }
+
+    public bool IsActive => DeactivatedAt is null;
 }

@@ -426,4 +426,63 @@ public class ExamsApiTests(PostgresApiFactory factory) : IClassFixture<PostgresA
             sessionId = (await db.ExamBookings.SingleAsync(e => e.Id == examId)).SessionId!.Value);
         return sessionId;
     }
+
+    private async Task<List<(string UserId, string Title, string Body, string? Link)>> NoticesAsync(string code, Guid examId, IReadOnlyCollection<string> students)
+    {
+        var link = $"/exams/{examId}";
+        var found = new List<(string, string, string, string?)>();
+        await factory.WithDbAsync(async db =>
+        {
+            var rows = await db.Notifications
+                .Where(n => n.Title.Contains(code) && (n.Link == link || students.Contains(n.UserId)))
+                .OrderBy(n => n.Id).ToListAsync();
+            found.AddRange(rows.Select(n => (n.UserId, n.Title, n.Body, n.Link)));
+        });
+        return found;
+    }
+
+    [Fact]
+    public async Task Booking_moving_and_cancelling_tell_the_batch_and_the_staff()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var batch = await BatchAsync(s, students: 40);
+        await LecturerAsync(s.LecturerA);
+        var lecturerUser = "";
+        await factory.WithDbAsync(async db =>
+        {
+            lecturerUser = (await db.Lecturers.SingleAsync(l => l.Id == s.LecturerA)).UserId!;
+            // One student has left: no notice for them, and no seat.
+            await db.Users.Where(u => u.Id == batch.StudentIds[0])
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.DeactivatedAt, DateTimeOffset.UtcNow));
+        });
+        var students = batch.StudentIds.Skip(1).ToList();
+        var coordinator = await CoordinatorAsync();
+        var options = (await OptionsAsync(coordinator, s, batch.OfferingId)).GetProperty("options");
+
+        var exam = (await Ok(await coordinator.PostAsJsonAsync(Exams, BookBody(batch.OfferingId, options[0])), HttpStatusCode.Created))
+            .GetProperty("exam");
+        var id = exam.GetProperty("id").GetGuid();
+        Assert.Equal(39, exam.GetProperty("seatedStudents").GetInt32());
+
+        await Ok(await coordinator.PutAsJsonAsync($"{Exams}/{id}", new
+        {
+            date = options[1].GetProperty("date").GetString(),
+            startTime = options[1].GetProperty("startTime").GetString(),
+            hallIds = RoomIds(options[1]),
+        }));
+        await Ok(await coordinator.DeleteAsync($"{Exams}/{id}?reason=Moved%20online"));
+
+        var notices = await NoticesAsync("IN2101", id, batch.StudentIds);
+        string[] titles = ["CA exam scheduled: IN2101", "CA exam moved: IN2101", "CA exam cancelled: IN2101"];
+        Assert.All(students, student => Assert.Equal(titles, notices.Where(n => n.UserId == student).Select(n => n.Title)));
+        Assert.Equal(titles, notices.Where(n => n.UserId == lecturerUser).Select(n => n.Title));
+        Assert.DoesNotContain(notices, n => n.UserId == batch.StudentIds[0]);
+
+        var room = exam.GetProperty("rooms")[0];
+        var first = notices.First(n => n.UserId == students[0]);
+        Assert.Equal("/timetable", first.Link);
+        Assert.Contains(room.GetProperty("hallName").GetString()!, first.Body);
+        Assert.Contains(room.GetProperty("firstIndex").GetString()!, first.Body);
+        Assert.Contains("Reason: Moved online", notices.Last(n => n.UserId == students[0]).Body);
+    }
 }
