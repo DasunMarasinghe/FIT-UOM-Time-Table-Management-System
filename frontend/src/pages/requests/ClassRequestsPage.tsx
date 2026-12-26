@@ -65,7 +65,7 @@ export default function ClassRequestsPage() {
   useEffect(() => {
     if (!token) return
     let stopped = false
-    Promise.all([listClassRequests(token), mode === 'review' ? Promise.resolve(null) : fetchProfile(token)])
+    Promise.all([listClassRequests(token, undefined, mode !== 'review'), mode === 'review' ? Promise.resolve(null) : fetchProfile(token)])
       .then(([requests, profile]) => {
         if (!stopped) setData({ key: reload, requests, profile })
       })
@@ -116,7 +116,8 @@ export default function ClassRequestsPage() {
   }
 
   const page = copy[mode]
-  const canDecide = hasRole(user, Roles.Coordinator) || hasRole(user, Roles.Admin)
+  /** Nobody decides their own request, e.g. a coordinator who also teaches. */
+  const canDecide = (r: ClassRequest) => mode === 'review' && r.requestedById !== user?.id
 
   return (
     <>
@@ -256,13 +257,13 @@ export default function ClassRequestsPage() {
                         <button
                           type="button"
                           className="coord-link-button"
-                          aria-label={`${canDecide && r.status === 'PENDING' ? 'Review' : 'View'} ${r.subjectCode} ${typeLabels[r.type]}`}
+                          aria-label={`${canDecide(r) && r.status === 'PENDING' ? 'Review' : 'View'} ${r.subjectCode} ${typeLabels[r.type]}`}
                           onClick={() => {
                             setMessage(null)
                             setDetails(r)
                           }}
                         >
-                          {canDecide && r.status === 'PENDING' ? 'Review' : 'View'}
+                          {canDecide(r) && r.status === 'PENDING' ? 'Review' : 'View'}
                         </button>
                       </td>
                     </tr>
@@ -294,7 +295,7 @@ export default function ClassRequestsPage() {
         <RequestDetailsDialog
           token={token}
           request={details}
-          canDecide={canDecide}
+          canDecide={canDecide(details)}
           isRequester={details.requestedById === user?.id}
           onChanged={finish}
           onClose={() => setDetails(null)}

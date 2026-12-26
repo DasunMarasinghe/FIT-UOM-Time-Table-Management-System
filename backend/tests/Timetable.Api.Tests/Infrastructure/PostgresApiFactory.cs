@@ -44,6 +44,8 @@ public class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:AdminEmail", ApiFactory.AdminEmail);
         builder.UseSetting("Seed:AdminPassword", ApiFactory.AdminPassword);
         // Tests sign in many times from one address; RateLimitTests checks the limit itself.
+        // Test accounts use @test.local; UsersApiTests checks the @uom.lk rule.
+        builder.UseSetting("Accounts:EmailDomain", "");
         builder.UseSetting("RateLimiting:LoginsPerMinute", "10000");
         builder.UseSetting("Reminders:WorkerEnabled", "false");
     }

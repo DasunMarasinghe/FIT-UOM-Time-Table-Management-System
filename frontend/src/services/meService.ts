@@ -149,9 +149,13 @@ export interface PersonalDashboard {
   unreadNotifications: number
 }
 
-/** The week containing the date ("YYYY-MM-DD"); this week when left out. */
-export function fetchMyTimetable(token: string, week?: string) {
-  const query = week ? `?${new URLSearchParams({ week })}` : ''
+/**
+ * The week containing the date ("YYYY-MM-DD"); this week when left out.
+ * halls: the hall pages, so a hall manager who also teaches sees the halls, not their own classes.
+ */
+export function fetchMyTimetable(token: string, week?: string, halls = false) {
+  const params = new URLSearchParams({ ...(week ? { week } : {}), ...(halls ? { halls: 'true' } : {}) })
+  const query = params.size > 0 ? `?${params}` : ''
   return apiCall<MyTimetable>(`/api/v1/me/timetable${query}`, token)
 }
 

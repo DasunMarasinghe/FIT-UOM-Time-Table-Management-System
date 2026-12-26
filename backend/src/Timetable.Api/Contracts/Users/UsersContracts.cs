@@ -21,6 +21,11 @@ public sealed class UserQuery : PageQuery
     public string? Role { get; set; }
 }
 
+/// <param name="Email">Must end with "Accounts:EmailDomain" (uom.lk) when that is set.</param>
+/// <param name="Roles">
+/// One or more. Staff roles can be combined; a student can also be a student representative.
+/// Student and staff roles cannot be mixed.
+/// </param>
 /// <param name="BatchId">Required for students and student representatives; ignored for other roles.</param>
 /// <param name="LecturerId">
 /// For lecturers: the lecturer record (from Academic Data) this account belongs to. Optional; it can
@@ -31,20 +36,20 @@ public sealed record CreateUserRequest(
     string Email,
     string FullName,
     string Password,
-    string Role,
+    IReadOnlyList<string> Roles,
     Guid? BatchId = null,
     Guid? LecturerId = null,
     string? IndexNumber = null);
 
 /// <summary>
-/// PUT /users/{id}. The email cannot change: it is how the person signs in. A new role replaces the
-/// old one, and leaving the Lecturer or HallManager role unlinks the lecturer record or buildings.
+/// PUT /users/{id}. The email cannot change: it is how the person signs in. The given roles
+/// replace the old ones, and losing the Lecturer or HallManager role unlinks the lecturer record or buildings.
 /// </summary>
 /// <param name="BatchId">Required for students and student representatives; cleared for other roles.</param>
 /// <param name="IndexNumber">For students, e.g. 244122X; optional, but a CA exam cannot seat them without it.</param>
 public sealed record UpdateUserRequest(
     string FullName,
-    string Role,
+    IReadOnlyList<string> Roles,
     Guid? BatchId = null,
     string? IndexNumber = null);
 

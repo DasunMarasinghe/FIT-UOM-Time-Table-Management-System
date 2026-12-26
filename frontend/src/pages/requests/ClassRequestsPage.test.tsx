@@ -68,6 +68,16 @@ describe('request text', () => {
 })
 
 describe('Class Requests Management (screen 05)', () => {
+  it('does not let a coordinator decide their own request', async () => {
+    setup(coordinator, [request({ requestedById: 'coord-1' })])
+    const user = userEvent.setup()
+    renderApp('/coordinator/requests')
+
+    await user.click(await screen.findByRole('button', { name: /^View IN2101/ }))
+    expect(screen.getByText(/This is your own request/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+  })
+
   it('counts the requests and approves a pending one', async () => {
     const fetchMock = setup(coordinator, [request(), request({ id: 'r2', status: 'REJECTED' })])
     const user = userEvent.setup()

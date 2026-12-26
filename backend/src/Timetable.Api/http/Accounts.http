@@ -21,10 +21,10 @@ Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
-  "email": "new.lecturer@uom.example",
+  "email": "new.lecturer@uom.lk",
   "fullName": "New Lecturer",
   "password": "Lecturer123",
-  "role": "Lecturer",
+  "roles": ["Lecturer"],
   "lecturerId": "{{lecturerId}}"
 }
 

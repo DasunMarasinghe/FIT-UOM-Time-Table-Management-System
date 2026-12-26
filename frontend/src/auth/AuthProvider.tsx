@@ -4,6 +4,8 @@ import type Keycloak from 'keycloak-js'
 import { AuthContext } from './AuthContext'
 import type { AuthMode } from './AuthContext'
 import { startKeycloak } from './keycloak'
+import { viewsFor } from './roles'
+import type { Role } from './roles'
 import {
   fetchCurrentUser,
   getAuthConfig,
@@ -16,6 +18,8 @@ const STORAGE_KEY = 'timetable.auth'
 const MODE_KEY = 'timetable.authMode'
 /** Set while someone is signed in with Keycloak, so a reload asks Keycloak to restore it. */
 const KEYCLOAK_SIGNED_IN_KEY = 'timetable.keycloakSignedIn'
+/** The role last chosen in "View as". Ignored when the person does not have it. */
+const VIEW_KEY = 'timetable.viewAs'
 /** Renew the Keycloak token when it has less than this many seconds left. */
 const TOKEN_MIN_VALIDITY_SECONDS = 30
 
@@ -53,6 +57,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     initialMode() === 'local' ? loadSession() : null,
   )
   const [noAccount, setNoAccount] = useState(false)
+  const [chosenView, setChosenView] = useState(() => localStorage.getItem(VIEW_KEY))
   const keycloakRef = useRef<Keycloak | null>(null)
 
   // Ask the API how people sign in. With Keycloak, finish or restore the Keycloak sign-in.
@@ -148,6 +153,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const viewAs = useCallback((role: Role) => {
+    localStorage.setItem(VIEW_KEY, role)
+    setChosenView(role)
+  }, [])
+
   const token = session?.token ?? null
   const expiresAt = session?.expiresAt
 
@@ -186,17 +196,27 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, [expiresAt, mode, signOut])
 
   const value = useMemo(
-    () => ({
-      user: session?.user ?? null,
-      token,
-      mode,
-      noAccount,
-      signIn,
-      signInWithKeycloak,
-      changePasswordWithKeycloak,
-      signOut,
-    }),
-    [session, token, mode, noAccount, signIn, signInWithKeycloak, changePasswordWithKeycloak, signOut],
+    () => {
+      const account = session?.user ?? null
+      const accountRoles = account?.roles ?? []
+      const views = viewsFor(accountRoles)
+      const view = views.find((r) => r === chosenView) ?? views[0]
+
+      return {
+        user: account && view ? { ...account, roles: [view] } : account,
+        accountRoles,
+        views,
+        viewAs,
+        token,
+        mode,
+        noAccount,
+        signIn,
+        signInWithKeycloak,
+        changePasswordWithKeycloak,
+        signOut,
+      }
+    },
+    [session, chosenView, viewAs, token, mode, noAccount, signIn, signInWithKeycloak, changePasswordWithKeycloak, signOut],
   )
 
   // While Keycloak starts, show nothing: the routes would otherwise send people to /login.

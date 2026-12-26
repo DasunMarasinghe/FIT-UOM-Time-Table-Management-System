@@ -83,10 +83,11 @@ interface Paged<T> {
 }
 
 /** Every request the signed-in person may see, newest first. */
-export async function listClassRequests(token: string, status?: RequestStatus) {
+/** mine: only the person's own requests; coordinators and admins otherwise get everyone's. */
+export async function listClassRequests(token: string, status?: RequestStatus, mine = false) {
   const items: ClassRequest[] = []
   for (let page = 1; ; page++) {
-    const query = new URLSearchParams({ page: String(page), pageSize: '100', ...(status ? { status } : {}) })
+    const query = new URLSearchParams({ page: String(page), pageSize: '100', ...(status ? { status } : {}), ...(mine ? { mine: 'true' } : {}) })
     const result = await apiCall<Paged<ClassRequest>>(`/api/v1/class-requests?${query}`, token)
     items.push(...result.items)
     if (items.length >= result.total || result.items.length === 0) return items

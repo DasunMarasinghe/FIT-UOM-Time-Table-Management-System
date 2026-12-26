@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
-import { primaryRoleLabel } from '../../auth/roles'
+import { primaryRoleLabel, roleLabel } from '../../auth/roles'
+import type { Role } from '../../auth/roles'
 import { navItemsFor } from './navigation'
 import './AppLayout.css'
 
@@ -17,8 +18,14 @@ function NavIcon({ name }: { name: string }) {
 }
 
 export default function AppLayout() {
-  const { user, signOut } = useAuth()
+  const { user, views, viewAs, signOut } = useAuth()
   const navigate = useNavigate()
+
+  function handleViewAs(role: Role) {
+    viewAs(role)
+    // The open page may not be in the new menu.
+    navigate('/dashboard')
+  }
 
   function handleSignOut() {
     signOut()
@@ -40,7 +47,20 @@ export default function AppLayout() {
         </div>
 
         <p className="sidebar-system-name">Timetable Management System</p>
-        <p className="sidebar-role">{primaryRoleLabel(user)}</p>
+        {views.length > 0 ? (
+          <label className="sidebar-view">
+            <span>View as</span>
+            <select value={user?.roles[0]} onChange={(e) => handleViewAs(e.target.value as Role)}>
+              {views.map((role) => (
+                <option key={role} value={role}>
+                  {roleLabel(role)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="sidebar-role">{primaryRoleLabel(user)}</p>
+        )}
 
         <nav aria-label="Main navigation" className="sidebar-nav">
           {navItemsFor(user).map((item) => (

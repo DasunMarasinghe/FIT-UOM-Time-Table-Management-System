@@ -64,7 +64,7 @@ public class MyTimetableApiTests(PostgresApiFactory factory) : IClassFixture<Pos
 
         var created = await (await admin.PostAsJsonAsync("/api/v1/users", new
         {
-            email, fullName = "Tharindu Silva", password = Password, role = Roles.Lecturer,
+            email, fullName = "Tharindu Silva", password = Password, roles = new[] { Roles.Lecturer },
         })).Content.ReadFromJsonAsync<JsonElement>();
         var lecturer = await factory.ClientAsync(email, Password);
 
@@ -284,5 +284,32 @@ public class MyTimetableApiTests(PostgresApiFactory factory) : IClassFixture<Pos
         Assert.True(learning.GetProperty("unreadNotifications").GetInt32() >= 1);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await student.GetAsync("/api/v1/dashboard/lecturer")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_lecturer_who_also_manages_halls_can_open_both_timetables()
+    {
+        var s = await factory.CreateScenarioAsync();
+        var (id, _, client) = await LecturerAsync(s.LecturerB);
+        var hall = s.NextHall();
+        await WeeklyClassAsync(s, hall); // taught by lecturer A
+        await PublishAsync(s);
+        await factory.WithDbAsync(async db =>
+        {
+            var role = await db.Roles.SingleAsync(r => r.Name == Roles.HallManager);
+            db.UserRoles.Add(new IdentityUserRole<string> { UserId = id, RoleId = role.Id });
+            await db.SaveChangesAsync();
+            await db.Buildings.Where(b => db.Halls.Any(h => h.Id == hall && h.BuildingId == b.Id))
+                .ExecuteUpdateAsync(b => b.SetProperty(x => x.ManagerId, id));
+        });
+        var week = s.FirstMonday.AddDays(14).ToString("yyyy-MM-dd");
+
+        var own = await Ok(await client.GetAsync($"/api/v1/me/timetable?week={week}"));
+        var halls = await Ok(await client.GetAsync($"/api/v1/me/timetable?week={week}&halls=true"));
+
+        Assert.Equal("LECTURER", Text(own, "view"));
+        Assert.Empty(Classes(own));
+        Assert.Equal("HALLS", Text(halls, "view"));
+        Assert.NotEmpty(Classes(halls));
     }
 }
