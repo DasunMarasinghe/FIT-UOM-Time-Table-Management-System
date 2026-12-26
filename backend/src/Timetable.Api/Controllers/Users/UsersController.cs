@@ -10,11 +10,12 @@ using Timetable.Api.Contracts.Users;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Identity;
 using Timetable.Api.Services.Auth;
+using Timetable.Api.Services.Users;
 
 namespace Timetable.Api.Controllers.Users;
 
 /// <summary>
-/// Users &amp; Access (Member 1): the admin lists accounts and creates new ones, e.g. students.
+/// Users &amp; Access (Member 1): the admin lists, creates, edits, deactivates and deletes accounts.
 /// Passwords are hashed by ASP.NET Identity; they are never stored or returned as text. With Keycloak
 /// enabled the password goes to Keycloak instead, as a temporary one the user changes at first sign-in.
 /// </summary>
@@ -25,6 +26,7 @@ namespace Timetable.Api.Controllers.Users;
 public sealed class UsersController(
     ApplicationDbContext db,
     UserManager<ApplicationUser> userManager,
+    UserAccountService accounts,
     IKeycloakAdminClient keycloakAdmin,
     IOptions<KeycloakOptions> keycloakOptions) : ControllerBase
 {
@@ -44,21 +46,31 @@ public sealed class UsersController(
         {
             var upper = search.Trim().ToUpperInvariant();
             users = users.Where(u =>
-                u.NormalizedEmail!.Contains(upper) || u.FullName.ToUpper().Contains(upper));
+                u.NormalizedEmail!.Contains(upper) || u.FullName.ToUpper().Contains(upper) ||
+                u.IndexNumber!.Contains(upper));
         }
 
         var total = await users.CountAsync(ct);
 
-        var page = await users
+        var items = await ToItemsAsync(users
             .OrderBy(u => u.FullName).ThenBy(u => u.Email)
             .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
+            .Take(query.PageSize), ct);
+
+        return new PagedResult<UserListItemDto>(items, query.Page, query.PageSize, total);
+    }
+
+    private async Task<List<UserListItemDto>> ToItemsAsync(IQueryable<ApplicationUser> users, CancellationToken ct)
+    {
+        var rows = await users
             .Select(u => new
             {
                 u.Id,
                 u.Email,
                 u.FullName,
                 u.BatchId,
+                u.IndexNumber,
+                u.DeactivatedAt,
                 BatchName = db.Batches.Where(b => b.Id == u.BatchId).Select(b => b.Name).FirstOrDefault(),
                 Roles = db.UserRoles.Where(ur => ur.UserId == u.Id)
                     .Join(db.Roles, ur => ur.RoleId, r => r.Id, (_, r) => r.Name!)
@@ -68,14 +80,15 @@ public sealed class UsersController(
             })
             .ToListAsync(ct);
 
-        var items = page
+        return rows
             .Select(u => new UserListItemDto(
                 u.Id, u.Email ?? string.Empty, u.FullName, u.Roles.Order().ToList(), u.BatchId, u.BatchName,
-                u.Lecturer?.Id, u.Lecturer?.FullName))
+                u.Lecturer?.Id, u.Lecturer?.FullName, u.IndexNumber, u.DeactivatedAt is null))
             .ToList();
-
-        return new PagedResult<UserListItemDto>(items, query.Page, query.PageSize, total);
     }
+
+    private async Task<UserListItemDto> ItemAsync(string id, CancellationToken ct) =>
+        (await ToItemsAsync(db.Users.AsNoTracking().Where(u => u.Id == id), ct)).Single();
 
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
@@ -91,7 +104,10 @@ public sealed class UsersController(
                 $"An account with the email {email} already exists.");
         }
 
-        var batchId = request.Role == Roles.Student ? request.BatchId : null;
+        var student = Roles.IsStudent(request.Role);
+        var batchId = student ? request.BatchId : null;
+        var indexNumber = student ? UserAccountService.CleanIndexNumber(request.IndexNumber) : null;
+        await accounts.EnsureIndexNumberFreeAsync(indexNumber, exceptUserId: null, ct);
 
         var user = new ApplicationUser
         {
@@ -100,6 +116,7 @@ public sealed class UsersController(
             EmailConfirmed = true,
             FullName = request.FullName.Trim(),
             BatchId = batchId,
+            IndexNumber = indexNumber,
         };
 
         IdentityResult created;
@@ -159,8 +176,45 @@ public sealed class UsersController(
 
         return StatusCode(StatusCodes.Status201Created,
             new UserListItemDto(user.Id, email, user.FullName, [request.Role], batchId, batchName,
-                lecturerName is null ? null : request.LecturerId, lecturerName));
+                lecturerName is null ? null : request.LecturerId, lecturerName, indexNumber));
     }
+
+    /// <summary>Changes the name, role, batch and index number. The email stays the same.</summary>
+    [HttpPut("{id}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<UserListItemDto> Update(string id, UpdateUserRequest request, CancellationToken ct)
+    {
+        await accounts.UpdateAsync(ActorId, id, request, ct);
+        return await ItemAsync(id, ct);
+    }
+
+    /// <summary>Stops the person signing in, or lets them in again. Works at once, even if they are signed in.</summary>
+    [HttpPut("{id}/active")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<UserListItemDto> SetActive(string id, SetUserActiveRequest request, CancellationToken ct)
+    {
+        await accounts.SetActiveAsync(ActorId, id, request.Active, ct);
+        return await ItemAsync(id, ct);
+    }
+
+    /// <summary>Deletes an account with no history. 409 IN_USE otherwise: deactivate it instead.</summary>
+    [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(string id, CancellationToken ct)
+    {
+        await accounts.DeleteAsync(ActorId, id, ct);
+        return NoContent();
+    }
+
+    private string ActorId =>
+        userManager.GetUserId(User) ?? throw new UnauthorizedAccessException("The token has no user id.");
 
     /// <summary>
     /// Links a lecturer's account to their lecturer record, so they see their own timetable and
@@ -190,18 +244,12 @@ public sealed class UsersController(
         }
         await db.SaveChangesAsync(ct);
 
-        string? lecturerName = null;
         if (request.LecturerId is { } lecturerId)
         {
-            lecturerName = await LinkAsync(user.Id, lecturerId, ct);
+            await LinkAsync(user.Id, lecturerId, ct);
         }
 
-        var batchName = user.BatchId is null
-            ? null
-            : await db.Batches.Where(b => b.Id == user.BatchId).Select(b => b.Name).FirstOrDefaultAsync(ct);
-
-        return new UserListItemDto(user.Id, user.Email ?? string.Empty, user.FullName, roles.Order().ToList(),
-            user.BatchId, batchName, request.LecturerId, lecturerName);
+        return await ItemAsync(id, ct);
     }
 
     /// <summary>Sets the lecturer record's account. 404 if the record is missing, 409 if another account has it.</summary>

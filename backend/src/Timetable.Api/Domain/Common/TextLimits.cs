@@ -12,6 +12,9 @@ public static class TextLimits
     /// <summary>A short note, e.g. why a lecturer is unavailable.</summary>
     public const int Note = 300;
 
+    /// <summary>The text of a notification.</summary>
+    public const int NoticeBody = 2000;
+
     /// <summary>A link stored with a notification.</summary>
     public const int Link = 500;
 

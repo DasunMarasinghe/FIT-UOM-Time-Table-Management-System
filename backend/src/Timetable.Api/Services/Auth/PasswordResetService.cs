@@ -24,7 +24,7 @@ public sealed class PasswordResetService(
     public async Task SendResetLinkAsync(string email, CancellationToken ct)
     {
         var user = await userManager.FindByEmailAsync(email.Trim());
-        if (user?.Email is null)
+        if (user?.Email is null || !user.IsActive)
         {
             return;
         }

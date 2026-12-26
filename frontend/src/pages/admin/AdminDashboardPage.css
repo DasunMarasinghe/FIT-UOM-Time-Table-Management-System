@@ -124,6 +124,32 @@
   font-size: 13px;
 }
 
+.admin-activity-list {
+  margin: 13px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-activity-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  font-size: 13px;
+}
+
+.admin-activity-list .admin-activity-by {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.admin-activity .admin-table-link {
+  font-size: 13px;
+}
+
 .admin-dashboard .admin-data-note {
   margin-top: 20px;
   color: #64748b;

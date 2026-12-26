@@ -7,6 +7,10 @@ export interface UserListItem {
   roles: string[]
   batchId: string | null
   batchName: string | null
+  /** A student's university index number, e.g. "244122X". */
+  indexNumber: string | null
+  /** False when an admin has deactivated the account. */
+  isActive: boolean
 }
 
 export interface Batch {
@@ -22,7 +26,11 @@ export interface NewUser {
   password: string
   role: string
   batchId: string | null
+  indexNumber: string | null
 }
+
+/** The email and password cannot be changed here. */
+export type UserChanges = Omit<NewUser, 'email' | 'password'>
 
 interface Paged<T> {
   items: T[]
@@ -86,29 +94,54 @@ function toFieldErrors(errors: Record<string, string[]> | undefined) {
   return result
 }
 
-export async function createUser(token: string, user: NewUser): Promise<UserListItem> {
-  const response = await send('/api/v1/users', token, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(user),
-  })
-
-  if (response.ok) return (await response.json()) as UserListItem
-
+/** Reads a failed save into messages for the form. */
+async function saveFailure(response: Response, fallback: string): Promise<UsersApiError> {
   const body = (await response.json().catch(() => ({}))) as {
+    code?: string
     detail?: string
     errors?: Record<string, string[]>
   }
 
   if (response.status === 409) {
-    throw new UsersApiError(409, body.detail ?? 'This email is already used.', {
-      email: [body.detail ?? 'This email is already used.'],
-    })
+    const message = body.detail ?? 'This email is already used.'
+    const field = body.code === 'INDEX_NUMBER_USED' ? 'indexNumber' : body.code === 'DUPLICATE' ? 'email' : null
+    return new UsersApiError(409, message, field ? { [field]: [message] } : {})
   }
 
   if (response.status === 400) {
-    throw new UsersApiError(400, 'Please fix the highlighted fields.', toFieldErrors(body.errors))
+    return new UsersApiError(400, 'Please fix the highlighted fields.', toFieldErrors(body.errors))
   }
 
-  throw new UsersApiError(response.status, 'Could not create the account. Please try again later.')
+  return new UsersApiError(response.status, body.detail ?? fallback)
+}
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+export async function createUser(token: string, user: NewUser): Promise<UserListItem> {
+  const response = await send('/api/v1/users', token, json('POST', user))
+  if (response.ok) return (await response.json()) as UserListItem
+  throw await saveFailure(response, 'Could not create the account. Please try again later.')
+}
+
+export async function updateUser(token: string, id: string, changes: UserChanges): Promise<UserListItem> {
+  const response = await send(`/api/v1/users/${id}`, token, json('PUT', changes))
+  if (response.ok) return (await response.json()) as UserListItem
+  throw await saveFailure(response, 'Could not save the account. Please try again later.')
+}
+
+/** Stops the person signing in, or lets them in again. */
+export async function setUserActive(token: string, id: string, active: boolean): Promise<UserListItem> {
+  const response = await send(`/api/v1/users/${id}/active`, token, json('PUT', { active }))
+  if (response.ok) return (await response.json()) as UserListItem
+  throw await saveFailure(response, 'Could not change the account. Please try again later.')
+}
+
+/** Refused (409) when requests or timetable changes carry the person's name. */
+export async function deleteUser(token: string, id: string): Promise<void> {
+  const response = await send(`/api/v1/users/${id}`, token, { method: 'DELETE' })
+  if (!response.ok) throw await saveFailure(response, 'Could not delete the account. Please try again later.')
 }

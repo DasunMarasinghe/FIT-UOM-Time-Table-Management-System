@@ -51,9 +51,9 @@ public class AuthController(
             request.Password,
             lockoutOnFailure: true);
 
-        // Same response for every failure (wrong password, locked out, ...)
+        // Same response for every failure (wrong password, locked out, deactivated, ...)
         // so callers cannot discover which emails are registered.
-        if (!result.Succeeded)
+        if (!result.Succeeded || !user.IsActive)
         {
             return Unauthorized(new { message = InvalidCredentialsMessage });
         }

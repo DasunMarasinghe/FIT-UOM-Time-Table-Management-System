@@ -275,4 +275,166 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
             new { lecturerId = Guid.NewGuid() });
         await Problem(noRecord, HttpStatusCode.NotFound, "NOT_FOUND");
     }
+
+    // ---------- Student representatives, index numbers, editing, deactivating and deleting ----------
+
+    private static int _nextIndex = Random.Shared.Next(1000, 8000);
+
+    private static string NewIndexNumber() => $"24{Interlocked.Increment(ref _nextIndex):0000}K";
+
+    private static async Task<JsonElement> CreateAsync(HttpClient admin, object user)
+    {
+        var response = await admin.PostAsJsonAsync(Users, user);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(response.StatusCode == HttpStatusCode.Created, $"{response.StatusCode}: {body}");
+        return body;
+    }
+
+    private static string IdOf(JsonElement user) => user.GetProperty("id").GetString()!;
+
+    [Fact]
+    public async Task A_student_representative_gets_a_batch_and_sees_its_timetable()
+    {
+        var admin = await AdminAsync();
+        var email = NewEmail();
+        object Rep(Guid? batchId) => new { email, fullName = "Nimali Rep", password = "Student123", role = Roles.StudentRep, batchId };
+
+        var missing = await Problem(await admin.PostAsJsonAsync(Users, Rep(null)), HttpStatusCode.BadRequest, "VALIDATION");
+        Assert.Equal("Choose the student's batch.", missing.GetProperty("errors").GetProperty("BatchId")[0].GetString());
+
+        var created = await CreateAsync(admin, Rep(ItBatch2024));
+        Assert.Equal("IT 2024 Batch", created.GetProperty("batchName").GetString());
+
+        var rep = await SignedInAsync(email, "Student123");
+        var profile = await rep.GetFromJsonAsync<JsonElement>("/api/v1/student/profile");
+        Assert.Equal(ItBatch2024, profile.GetProperty("batchId").GetGuid());
+    }
+
+    [Fact]
+    public async Task An_index_number_is_checked_stored_in_capitals_and_used_once()
+    {
+        var admin = await AdminAsync();
+        var index = NewIndexNumber();
+        object With(string indexNumber) => new
+        {
+            email = NewEmail(), fullName = "Kamal Perera", password = "Student123", role = Roles.Student,
+            batchId = ItBatch2024, indexNumber,
+        };
+
+        var created = await CreateAsync(admin, With($" {index.ToLowerInvariant()} "));
+        Assert.Equal(index, created.GetProperty("indexNumber").GetString());
+
+        await Problem(await admin.PostAsJsonAsync(Users, With(index)), HttpStatusCode.Conflict, "INDEX_NUMBER_USED");
+        var bad = await Problem(await admin.PostAsJsonAsync(Users, With("12345")), HttpStatusCode.BadRequest, "VALIDATION");
+        Assert.True(bad.GetProperty("errors").TryGetProperty("IndexNumber", out _));
+
+        var search = await admin.GetFromJsonAsync<JsonElement>($"{Users}?search={index}");
+        Assert.Equal(IdOf(created), IdOf(Assert.Single(search.GetProperty("items").EnumerateArray())));
+    }
+
+    [Fact]
+    public async Task An_admin_edits_a_student_and_can_save_without_changing_the_index_number()
+    {
+        var admin = await AdminAsync();
+        var email = NewEmail();
+        var id = IdOf(await CreateAsync(admin, Student(email)));
+        var index = NewIndexNumber();
+        var aiBatch = SeedIds.For("batch:ITM:2024");
+        var edit = new { fullName = "Kamal R. Perera", role = Roles.Student, batchId = aiBatch, indexNumber = index };
+
+        for (var i = 0; i < 2; i++)
+        {
+            var saved = await admin.PutAsJsonAsync($"{Users}/{id}", edit);
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        }
+
+        var listed = await ListedAsync(admin, email);
+        Assert.Equal("Kamal R. Perera", listed.GetProperty("fullName").GetString());
+        Assert.Equal(aiBatch, listed.GetProperty("batchId").GetGuid());
+        Assert.Equal(index, listed.GetProperty("indexNumber").GetString());
+
+        await Problem(await admin.PutAsJsonAsync($"{Users}/no-such-user", edit with { indexNumber = NewIndexNumber() }),
+            HttpStatusCode.NotFound, "NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task A_new_role_works_at_once_and_unlinks_the_lecturer_record()
+    {
+        var admin = await AdminAsync();
+        var email = NewEmail();
+        var lecturerId = SeededLecturer("Tharindu Silva");
+        var id = IdOf(await CreateAsync(admin, Lecturer(email, lecturerId)));
+        var person = await SignedInAsync(email, "Lecturer123");
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.GetAsync(Users)).StatusCode);
+
+        var saved = await admin.PutAsJsonAsync($"{Users}/{id}", new { fullName = "Now Admin", role = Roles.Admin });
+
+        var body = await saved.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal([Roles.Admin], body.GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("lecturerId").ValueKind);
+        // The same token now carries the new role.
+        Assert.Equal(HttpStatusCode.OK, (await person.GetAsync(Users)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_deactivated_account_is_signed_out_at_once_and_can_be_reactivated()
+    {
+        var admin = await AdminAsync();
+        var email = NewEmail();
+        var id = IdOf(await CreateAsync(admin, Student(email)));
+        var student = await SignedInAsync(email, "Student123");
+        Assert.Equal(HttpStatusCode.OK, (await student.GetAsync("/api/auth/me")).StatusCode);
+        Task<HttpResponseMessage> SignInAsync() =>
+            factory.CreateClient().PostAsJsonAsync("/api/auth/login", new { email, password = "Student123" });
+
+        var off = await admin.PutAsJsonAsync($"{Users}/{id}/active", new { active = false });
+        Assert.False((await off.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("isActive").GetBoolean());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await student.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync()).StatusCode);
+
+        var on = await admin.PutAsJsonAsync($"{Users}/{id}/active", new { active = true });
+        Assert.True((await on.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("isActive").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync()).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_unused_account_can_be_deleted_and_its_email_used_again()
+    {
+        var admin = await AdminAsync();
+        var email = NewEmail();
+        var id = IdOf(await CreateAsync(admin, Student(email)));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"{Users}/{id}")).StatusCode);
+
+        await Problem(await admin.DeleteAsync($"{Users}/{id}"), HttpStatusCode.NotFound, "NOT_FOUND");
+        await CreateAsync(admin, Student(email));
+    }
+
+    [Fact]
+    public async Task Admins_cannot_take_away_their_own_access()
+    {
+        var admin = await AdminAsync();
+        var me = IdOf(await admin.GetFromJsonAsync<JsonElement>("/api/auth/me"));
+
+        await Problem(await admin.PutAsJsonAsync($"{Users}/{me}", new { fullName = "Me", role = Roles.Lecturer }),
+            HttpStatusCode.Conflict, "OWN_ACCOUNT");
+        await Problem(await admin.PutAsJsonAsync($"{Users}/{me}/active", new { active = false }),
+            HttpStatusCode.Conflict, "OWN_ACCOUNT");
+        await Problem(await admin.DeleteAsync($"{Users}/{me}"), HttpStatusCode.Conflict, "OWN_ACCOUNT");
+    }
+
+    [Fact]
+    public async Task Only_admins_can_change_accounts()
+    {
+        var admin = await AdminAsync();
+        var email = NewEmail();
+        var id = IdOf(await CreateAsync(admin, Student(email)));
+        var student = await SignedInAsync(email, "Student123");
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await student.PutAsJsonAsync($"{Users}/{id}", new { fullName = "X", role = Roles.Admin })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await student.PutAsJsonAsync($"{Users}/{id}/active", new { active = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await student.DeleteAsync($"{Users}/{id}")).StatusCode);
+    }
 }

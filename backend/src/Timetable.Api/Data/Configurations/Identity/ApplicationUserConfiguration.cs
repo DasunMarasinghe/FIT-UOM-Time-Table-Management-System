@@ -21,6 +21,9 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         b.Property(u => u.IndexNumber).HasMaxLength(16);
         b.HasIndex(u => u.IndexNumber).IsUnique().HasFilter("\"IndexNumber\" IS NOT NULL");
 
+        // Worked out from DeactivatedAt, not a column.
+        b.Ignore(u => u.IsActive);
+
         // One timetable account per Keycloak account. Keycloak ids are UUIDs (36 characters).
         b.Property(u => u.KeycloakId).HasMaxLength(KeycloakIdLength);
         b.HasIndex(u => u.KeycloakId).IsUnique().HasFilter("\"KeycloakId\" IS NOT NULL");

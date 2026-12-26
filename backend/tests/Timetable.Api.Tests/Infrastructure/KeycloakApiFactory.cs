@@ -95,7 +95,7 @@ public sealed class KeycloakApiFactory : ApiFactory
 /// <summary>Keycloak's admin API in memory. Set <see cref="NextError"/> to make the next create fail.</summary>
 public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 {
-    public sealed record CreatedUser(string Id, string Email, string FullName, string Password, bool Temporary);
+    public sealed record CreatedUser(string Id, string Email, string FullName, string Password, bool Temporary, bool Enabled = true);
 
     private readonly ConcurrentDictionary<string, CreatedUser> _users = new(StringComparer.OrdinalIgnoreCase);
 
@@ -127,6 +127,24 @@ public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 
     public Task<string?> FindUserIdByEmailAsync(string email, CancellationToken ct = default) =>
         Task.FromResult(_users.GetValueOrDefault(email)?.Id);
+
+    public Task SetEnabledAsync(string keycloakId, bool enabled, CancellationToken ct = default)
+    {
+        if (NextError is { } error)
+        {
+            NextError = null;
+            throw new KeycloakUserException(error, "Could not reach Keycloak.");
+        }
+
+        foreach (var (email, user) in _users)
+        {
+            if (user.Id == keycloakId)
+            {
+                _users[email] = user with { Enabled = enabled };
+            }
+        }
+        return Task.CompletedTask;
+    }
 
     public Task DeleteUserAsync(string keycloakId, CancellationToken ct = default)
     {

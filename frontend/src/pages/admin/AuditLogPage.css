@@ -1,0 +1,48 @@
+/* Audit Log: the shared table and card styles, plus the filters and the list of changed fields. */
+
+.audit-filters {
+  display: grid;
+  grid-template-columns: 2fr repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.audit-table {
+  min-width: 820px;
+}
+
+.audit-table .audit-when {
+  white-space: nowrap;
+}
+
+.audit-type {
+  display: block;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.audit-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.audit-table summary {
+  color: #2563eb;
+  cursor: pointer;
+}
+
+.audit-pages {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .audit-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}

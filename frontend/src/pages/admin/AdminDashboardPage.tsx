@@ -4,12 +4,19 @@ import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
 import { fetchAdminDashboard } from '../../services/meService'
 import type { AdminDashboard } from '../../services/meService'
+import { listAuditEntries } from '../../services/auditService'
+import type { AuditEntry } from '../../services/auditService'
+import { auditSummary, auditTime } from './auditText'
 import { setupAreas, statCards } from './adminDashboardData'
 import './AdminDashboardPage.css'
+
+/** How many recent changes the dashboard lists. */
+const RECENT_CHANGES = 5
 
 export default function AdminDashboardPage() {
   const { token } = useAuth()
   const [data, setData] = useState<AdminDashboard | null>(null)
+  const [recent, setRecent] = useState<AuditEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -18,6 +25,13 @@ export default function AdminDashboardPage() {
     fetchAdminDashboard(token)
       .then((found) => {
         if (!stopped) setData(found)
+      })
+      .catch((e: Error) => {
+        if (!stopped) setError(e.message)
+      })
+    listAuditEntries(token, {}, 1, RECENT_CHANGES)
+      .then(({ items }) => {
+        if (!stopped) setRecent(items)
       })
       .catch((e: Error) => {
         if (!stopped) setError(e.message)
@@ -87,7 +101,22 @@ export default function AdminDashboardPage() {
           <h2 id="admin-activity-title" className="admin-card-title-small">
             Recent administrative activity
           </h2>
-          <p>Administrative changes are not recorded yet. They will appear here with the audit log.</p>
+          {recent?.length === 0 && <p>No changes recorded yet.</p>}
+          {recent && recent.length > 0 && (
+            <ul className="admin-activity-list">
+              {recent.map((entry) => (
+                <li key={entry.id}>
+                  <span>{auditSummary(entry)}</span>
+                  <span className="admin-activity-by">
+                    {entry.actorName}, {auditTime(entry.occurredAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link to="/admin/audit-log" className="admin-table-link">
+            Open the audit log
+          </Link>
         </section>
 
         {data && (

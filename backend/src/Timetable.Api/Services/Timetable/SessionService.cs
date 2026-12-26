@@ -179,6 +179,10 @@ public sealed class SessionService(
 
         Apply(session, request);
 
+        // An approved extra, makeup or revision class keeps its type when it is edited. Only when
+        // it is made to repeat does it become part of the normal timetable.
+        if (request.Recurrence != Recurrence.Once) session.Source = SessionSource.Timetable;
+
         var rows = session.Occurrences.ToDictionary(o => o.Id);
         foreach (var updated in plan.ToUpdate) ToRow(updated, rows[updated.Id]);
         foreach (var removed in plan.ToRemove) db.Occurrences.Remove(rows[removed.Id]);
@@ -344,7 +348,6 @@ public sealed class SessionService(
         session.SessionType = request.SessionType;
         session.Recurrence = request.Recurrence;
         session.OnceDate = request.OnceDate;
-        session.Source = SessionSource.Timetable;
         session.IsOnline = request.IsOnline;
         session.GroupNumber = request.GroupNumber;
     }

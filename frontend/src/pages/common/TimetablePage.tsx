@@ -6,8 +6,8 @@ import PageHeader from '../../components/layout/PageHeader'
 export default function TimetablePage() {
   const { user } = useAuth()
 
-  // Students have their own batch timetable.
-  if (hasRole(user, Roles.Student)) {
+  // Students and their representatives have their own batch timetable.
+  if (hasRole(user, Roles.Student) || hasRole(user, Roles.StudentRep)) {
     return <Navigate to="/student/timetable" replace />
   }
 
@@ -19,6 +19,11 @@ export default function TimetablePage() {
   // Coordinators and admins plan the timetable.
   if (hasRole(user, Roles.Coordinator) || hasRole(user, Roles.Admin)) {
     return <Navigate to="/coordinator/timetable" replace />
+  }
+
+  // Notices about a hall's classes link here.
+  if (hasRole(user, Roles.HallManager)) {
+    return <Navigate to="/hall/timetable" replace />
   }
 
   return (

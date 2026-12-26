@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Timetable.Api.Common.Errors;
@@ -6,9 +7,12 @@ using Timetable.Api.Contracts.Exams;
 using Timetable.Api.Contracts.Timetable;
 using Timetable.Api.Data;
 using Timetable.Api.Domain.Academic;
+using Timetable.Api.Domain.Common;
 using Timetable.Api.Domain.Exams;
 using Timetable.Api.Domain.Halls;
 using Timetable.Api.Domain.Identity;
+using Timetable.Api.Domain.Notifications;
+using Timetable.Api.Services.Notifications;
 using Timetable.Api.Services.Timetable;
 using Timetable.Application.Exams;
 using Timetable.Domain.Timetable;
@@ -39,12 +43,14 @@ public sealed class ExamException(int status, string code, string title, string 
 /// still keeps every room to one booking (migration ExamRoomsAsClasses). Bookings take a
 /// transaction-level lock, so two exams cannot take the same room at the same moment.
 ///
-/// Notifications to the batch, the lecturer and the hall managers are Member 5's part.
+/// Booking, moving and cancelling tells the batch, the lecturer, the managers of the rooms and
+/// the coordinators.
 /// </summary>
 public sealed class ExamService(
     ApplicationDbContext db,
     ExamTimeFinder finder,
     SessionService sessions,
+    INotificationService notifications,
     TimeProvider clock)
 {
     /// <summary>Any fixed number: the key of the lock that makes exam bookings take turns.</summary>
@@ -105,7 +111,10 @@ public sealed class ExamService(
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        return new ExamBookedDto(await GetDtoAsync(exam.Id, ct), unseated);
+        var dto = await GetDtoAsync(exam.Id, ct);
+        await NotifyAsync(caller, dto, lecturerId, [], $"CA exam scheduled: {dto.SubjectCode}",
+            $"{dto.SubjectCode} CA exam for {dto.BatchName}: {When(dto)}. {Rooms(dto)}", ct);
+        return new ExamBookedDto(dto, unseated);
     }
 
     // ---------- Move ----------
@@ -124,6 +133,8 @@ public sealed class ExamService(
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await LockBookingsAsync(ct);
 
+        var before = await GetDtoAsync(id, ct);
+
         // Release the old rooms first, so the exam may keep some of them at its new time.
         await ReleaseAsync(exam, ct);
 
@@ -131,7 +142,10 @@ public sealed class ExamService(
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        return new ExamBookedDto(await GetDtoAsync(exam.Id, ct), unseated);
+        var dto = await GetDtoAsync(exam.Id, ct);
+        await NotifyAsync(caller, dto, lecturerId, before.Rooms, $"CA exam moved: {dto.SubjectCode}",
+            $"{dto.SubjectCode} CA exam for {dto.BatchName} moved from {When(before)} to {When(dto)}. {Rooms(dto)}", ct);
+        return new ExamBookedDto(dto, unseated);
     }
 
     // ---------- Cancel ----------
@@ -141,7 +155,7 @@ public sealed class ExamService(
         var exam = await db.ExamBookings.Include(e => e.Rooms).SingleOrDefaultAsync(e => e.Id == id, ct)
                    ?? throw new NotFoundException("CA exam", id);
         var offering = await LoadOfferingAsync(exam.OfferingId, ct);
-        await ResolveInvigilatorAsync(caller, offering, ct);
+        var lecturerId = await ResolveInvigilatorAsync(caller, offering, ct);
         EnsureChangeable(exam, "cancelled");
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -157,8 +171,45 @@ public sealed class ExamService(
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        return await GetDtoAsync(exam.Id, ct);
+        var dto = await GetDtoAsync(exam.Id, ct);
+        await NotifyAsync(caller, dto, lecturerId, [], $"CA exam cancelled: {dto.SubjectCode}",
+            $"{dto.SubjectCode} CA exam for {dto.BatchName} on {When(dto)} is cancelled. Reason: {exam.CancelReason}", ct);
+        return dto;
     }
+
+    // ---------- Notices ----------
+
+    /// <summary>Students open their timetable; staff open the exam. The person who made the change is not told.</summary>
+    /// <param name="oldRooms">Rooms the exam no longer uses, whose managers should know too.</param>
+    private async Task NotifyAsync(
+        ExamCaller caller, ExamDto exam, Guid lecturerId, IReadOnlyList<ExamRoomDto> oldRooms,
+        string title, string body, CancellationToken ct)
+    {
+        var students = await db.Users.Where(u => u.BatchId == exam.BatchId).Select(u => u.Id).ToListAsync(ct);
+
+        var hallIds = exam.Rooms.Concat(oldRooms).Select(r => r.HallId).Distinct().ToList();
+        var staff = await db.Halls
+            .Where(h => hallIds.Contains(h.Id) && h.Building.ManagerId != null)
+            .Select(h => h.Building.ManagerId!).ToListAsync(ct);
+        staff.AddRange(await db.Lecturers
+            .Where(l => l.Id == lecturerId && l.UserId != null).Select(l => l.UserId!).ToListAsync(ct));
+        staff.AddRange(await db.UserRoles
+            .Where(ur => db.Roles.Any(r => r.Id == ur.RoleId && r.Name == Roles.Coordinator))
+            .Select(ur => ur.UserId).ToListAsync(ct));
+
+        body = body.Length <= TextLimits.NoticeBody ? body : body[..(TextLimits.NoticeBody - 1)] + "…";
+        await notifications.NotifyAsync(
+            students, NotificationType.TimetableChange, title, body, "/timetable", caller.UserId, ct);
+        await notifications.NotifyAsync(
+            staff.Except(students), NotificationType.TimetableChange, title, body, $"/exams/{exam.Id}", caller.UserId, ct);
+    }
+
+    private static string When(ExamDto exam) => string.Create(CultureInfo.InvariantCulture,
+        $"{exam.Date:ddd d MMM}, {exam.StartTime:HH:mm}–{exam.EndTime:HH:mm}");
+
+    /// <summary>For example "Rooms by index number: Lab 01 (244001A–244040N), Lab 02 (244041O–244080B)."</summary>
+    private static string Rooms(ExamDto exam) =>
+        $"Rooms by index number: {string.Join(", ", exam.Rooms.Select(r => $"{r.HallName} ({r.FirstIndex}–{r.LastIndex})"))}.";
 
     // ---------- Read ----------
 
@@ -504,10 +555,10 @@ public sealed class ExamService(
             .FirstOrDefaultAsync(ct)
         ?? throw new NotFoundException("Offering", offeringId);
 
-    /// <summary>Everyone placed in the batch: students and student representatives.</summary>
+    /// <summary>Everyone placed in the batch who can still sign in: students and student representatives.</summary>
     private Task<List<ExamStudent>> StudentsAsync(Guid batchId, CancellationToken ct) =>
         db.Users.AsNoTracking()
-            .Where(u => u.BatchId == batchId)
+            .Where(u => u.BatchId == batchId && u.DeactivatedAt == null)
             .Select(u => new ExamStudent(u.Id, u.FullName, u.IndexNumber))
             .ToListAsync(ct);
 
@@ -562,7 +613,7 @@ public sealed class ExamService(
             })
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("CA exam", id);
 
-        var missing = await db.Users.CountAsync(u => u.BatchId == e.BatchId && u.IndexNumber == null, ct);
+        var missing = await db.Users.CountAsync(u => u.BatchId == e.BatchId && u.IndexNumber == null && u.DeactivatedAt == null, ct);
 
         var rooms = e.Rooms
             .OrderBy(r => r.FirstIndex, StringComparer.Ordinal)

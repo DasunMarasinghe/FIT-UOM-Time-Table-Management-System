@@ -12,7 +12,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
     {
         b.Property(x => x.UserId).HasMaxLength(450).IsRequired();
         b.Property(x => x.Title).HasMaxLength(200).IsRequired();
-        b.Property(x => x.Body).HasMaxLength(2000).IsRequired();
+        b.Property(x => x.Body).HasMaxLength(TextLimits.NoticeBody).IsRequired();
         b.Property(x => x.Link).HasMaxLength(TextLimits.Link);
 
         // The bell icon asks "how many unread for me?" on every page.

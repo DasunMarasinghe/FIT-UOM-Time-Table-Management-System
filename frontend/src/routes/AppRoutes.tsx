@@ -3,7 +3,6 @@ import AppLayout from '../components/layout/AppLayout'
 import PageHeader from '../components/layout/PageHeader'
 import ProtectedRoute from '../auth/ProtectedRoute'
 import { Roles } from '../auth/roles'
-import ComingSoonPage from '../pages/common/ComingSoonPage'
 import DashboardPage from '../pages/common/DashboardPage'
 import TimetablePage from '../pages/common/TimetablePage'
 import LoginPage from '../pages/auth/LoginPage'
@@ -25,6 +24,7 @@ import HallTimetablePage from '../pages/hallManager/HallTimetablePage'
 import ReportsPage from '../pages/reports/ReportsPage'
 import UtilisationReportPage from '../pages/reports/UtilisationReportPage'
 import UsersPage from '../pages/admin/UsersPage'
+import AuditLogPage from '../pages/admin/AuditLogPage'
 import AcademicDataPage from '../pages/academic/AcademicDataPage'
 import LecturersPage from '../pages/academic/LecturersPage'
 import CalendarPage from '../pages/academic/CalendarPage'
@@ -41,10 +41,6 @@ import ExamDetailsPage from '../pages/exams/ExamDetailsPage'
 import StudentChangesPage from '../pages/student/StudentChangesPage'
 import StudentNotificationsPage from '../pages/student/StudentNotificationsPage'
 import StudentTimetablePage from '../pages/student/StudentTimetablePage'
-
-const adminPages = [
-  { path: 'audit-log', title: 'Audit Log' },
-]
 
 export default function AppRoutes() {
   return (
@@ -104,13 +100,7 @@ export default function AppRoutes() {
             <Route path="academic-data" element={<AcademicDataPage />} />
             <Route path="lecturers" element={<LecturersPage />} />
             <Route path="calendar" element={<CalendarPage />} />
-            {adminPages.map((page) => (
-              <Route
-                key={page.path}
-                path={page.path}
-                element={<ComingSoonPage title={page.title} />}
-              />
-            ))}
+            <Route path="audit-log" element={<AuditLogPage />} />
           </Route>
 
           <Route path="/halls" element={<ProtectedRoute anyOf={[Roles.Admin, Roles.HallManager]} />}>
