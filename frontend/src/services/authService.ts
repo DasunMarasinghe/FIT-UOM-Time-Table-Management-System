@@ -106,6 +106,7 @@ export async function getAuthConfig(): Promise<AuthConfig> {
     const body = (await response.json()) as Partial<{
       mode: string
       keycloakUrl: string
+      devTunnelOrigin?: string
       realm: string
       clientId: string
     }>
@@ -113,7 +114,9 @@ export async function getAuthConfig(): Promise<AuthConfig> {
     if (body.mode === 'keycloak' && body.keycloakUrl && body.realm && body.clientId) {
       return {
         mode: 'keycloak',
-        keycloakUrl: body.keycloakUrl,
+        keycloakUrl: body.devTunnelOrigin === window.location.origin
+          ? window.location.origin
+          : body.keycloakUrl,
         realm: body.realm,
         clientId: body.clientId,
       }

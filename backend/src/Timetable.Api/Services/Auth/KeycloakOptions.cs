@@ -11,6 +11,8 @@ public sealed class KeycloakOptions
 
     public bool Enabled { get; set; }
 
+    public string? DevTunnelOrigin { get; set; }
+
     /// <summary>Keycloak's address as the browser sees it, e.g. http://localhost:8180. Tokens name it as issuer.</summary>
     public string Url { get; set; } = string.Empty;
 

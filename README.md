@@ -125,6 +125,22 @@ Useful commands: `docker compose logs -f api`, `docker compose down` (stop), `do
 - In the same console, *Clients > timetable-web*, remove the two `http://localhost` redirect
   addresses. They are only for development.
 
+### Optional private VS Code Dev Tunnel
+
+Forward only the web port (8080) and keep it private. In the root `.env`, set
+`DEV_TUNNEL_HOST` to the exact forwarded hostname without a scheme or path.
+On Windows set `COMPOSE_FILE=docker-compose.yml;docker-compose.tunnel.yml`
+(use `:` between filenames on Linux and macOS). Run `docker compose up -d --build`.
+Use this overlay only with the Development API. It proxies the timetable realm and
+login assets through the web port and keeps the Keycloak console on loopback.
+
+New realms import the tunnel redirect automatically. For an existing realm, open the
+local Keycloak console, choose **fit-timetable → Clients → timetable-web**, and add
+`https://<forwarded-hostname>/*` to **Valid redirect URIs**. Keep the localhost
+entries and the existing `+` web origins setting. Remove obsolete tunnel redirects
+when the hostname changes or before relinquishing the tunnel. To return to local-only
+sign-in, remove the tunnel redirect and both environment settings, then rerun Compose.
+
 ## Security
 
 - **SQL:** all queries go through EF Core LINQ, which sends values as parameters, so SQL injection is

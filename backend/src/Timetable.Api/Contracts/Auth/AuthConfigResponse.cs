@@ -8,4 +8,5 @@ public sealed record AuthConfigResponse(
     string Mode,
     string? KeycloakUrl,
     string? Realm,
-    string? ClientId);
+    string? ClientId,
+    string? DevTunnelOrigin = null);
