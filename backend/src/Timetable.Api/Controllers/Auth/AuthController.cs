@@ -29,7 +29,8 @@ public class AuthController(
     {
         var keycloak = keycloakOptions.Value;
         return keycloak.Enabled
-            ? new AuthConfigResponse("keycloak", keycloak.Url.TrimEnd('/'), keycloak.Realm, keycloak.WebClientId)
+            ? new AuthConfigResponse("keycloak", keycloak.Url.TrimEnd('/'), keycloak.Realm, keycloak.WebClientId,
+                keycloak.DevTunnelOrigin)
             : new AuthConfigResponse("local", null, null, null);
     }
 

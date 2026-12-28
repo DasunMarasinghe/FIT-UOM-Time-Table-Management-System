@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { AuthError, fetchCurrentUser, signIn } from './authService'
+import { describe, expect, it, vi } from 'vitest'
+import { AuthError, fetchCurrentUser, getAuthConfig, signIn } from './authService'
 import { jsonResponse, makeSession, mockFetch, testUser } from '../test/helpers'
 
 async function captureError(promise: Promise<unknown>) {
@@ -10,6 +10,19 @@ async function captureError(promise: Promise<unknown>) {
   }
   throw new Error('Expected the promise to reject.')
 }
+
+describe('getAuthConfig', () => {
+  it.each([true, false])('uses the tunnel only on its exact origin (match %s)', async (match) => {
+    const keycloakUrl = 'http://localhost:8181'
+    vi.stubGlobal('fetch', async () => jsonResponse({
+      mode: 'keycloak', keycloakUrl, realm: 'fit-timetable', clientId: 'timetable-web',
+      devTunnelOrigin: match ? window.location.origin : 'https://other.devtunnels.ms',
+    }))
+    await expect(getAuthConfig()).resolves.toMatchObject({
+      keycloakUrl: match ? window.location.origin : keycloakUrl,
+    })
+  })
+})
 
 describe('signIn', () => {
   it('posts the credentials as JSON and returns the session', async () => {

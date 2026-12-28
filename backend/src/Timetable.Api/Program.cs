@@ -85,6 +85,15 @@ if (keycloak.Enabled)
 
     authentication.AddJwtBearer(options =>
     {
+        var tunnel = keycloak.DevTunnelOrigin;
+        if (!string.IsNullOrEmpty(tunnel) &&
+            (!builder.Environment.IsDevelopment() ||
+             !Uri.TryCreate(tunnel, UriKind.Absolute, out var uri) ||
+             uri.Scheme != "https" || !uri.Host.EndsWith(".devtunnels.ms", StringComparison.Ordinal) ||
+             tunnel != $"https://{uri.Host}"))
+        {
+            throw new InvalidOperationException("Use an exact HTTPS dev tunnel origin only in Development.");
+        }
         options.Authority = keycloak.Authority;
         options.MetadataAddress = $"{keycloak.BackchannelUrl}/realms/{keycloak.Realm}/.well-known/openid-configuration";
         options.RequireHttpsMetadata = keycloak.RequireHttpsMetadata;
@@ -94,6 +103,7 @@ if (keycloak.Enabled)
         {
             ValidateIssuer = true,
             ValidIssuer = keycloak.Authority,
+            ValidIssuers = string.IsNullOrEmpty(tunnel) ? null : [$"{tunnel}/realms/{keycloak.Realm}"],
             ValidateAudience = true,
             ValidAudience = keycloak.ApiClientId,
             ValidateLifetime = true,

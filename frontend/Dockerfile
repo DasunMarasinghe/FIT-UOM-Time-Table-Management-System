@@ -21,6 +21,7 @@ COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 
 ENV API_UPSTREAM=http://api:8080
+ENV DEV_TUNNEL_HOST=""
 # Keycloak's address as the browser sees it; the page may call it to sign in. 'self' = none.
 ENV KEYCLOAK_URL='self'
 EXPOSE 80

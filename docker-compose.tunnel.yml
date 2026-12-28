@@ -1,0 +1,17 @@
+# Local development only. Keep the tunnel private and forward just the web port.
+services:
+  keycloak:
+    environment:
+      KC_HOSTNAME: !reset null
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "false"
+      KC_PROXY_HEADERS: xforwarded
+      KC_WEB_URL: https://${DEV_TUNNEL_HOST:?Set DEV_TUNNEL_HOST}
+    ports: !override
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+  api:
+    environment:
+      Keycloak__DevTunnelOrigin: https://${DEV_TUNNEL_HOST}
+  web:
+    environment:
+      DEV_TUNNEL_HOST: ${DEV_TUNNEL_HOST}
