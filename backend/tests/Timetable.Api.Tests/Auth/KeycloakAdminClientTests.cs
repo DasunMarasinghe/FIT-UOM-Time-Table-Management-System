@@ -63,9 +63,41 @@ public class KeycloakAdminClientTests
         Assert.Equal($"{Base}/admin/realms/fit-timetable/users", create.RequestUri!.ToString());
         Assert.Equal("Bearer service-token", create.Headers.Authorization!.ToString());
         var body = keycloak.LastBody!;
+        Assert.Contains("\"emailVerified\":false", body);
         Assert.Contains("\"firstName\":\"Kamal\"", body);
         Assert.Contains("\"lastName\":\"Perera\"", body);
         Assert.Contains("\"temporary\":true", body);
+    }
+
+    [Fact]
+    public async Task Otp_enrollment_preserves_existing_actions()
+    {
+        var (client, fake) = Create(request => request.Method == HttpMethod.Get
+            ? Json(HttpStatusCode.OK, """{"totp":false,"requiredActions":["UPDATE_PASSWORD"]}""")
+            : new HttpResponseMessage(HttpStatusCode.NoContent));
+        Assert.False(await client.EnsureAdminOtpAsync("a", default));
+        Assert.Contains("CONFIGURE_TOTP", fake.LastBody!);
+        Assert.Contains("UPDATE_PASSWORD", fake.LastBody!);
+    }
+
+    [Fact]
+    public async Task Enrolled_admin_is_not_prompted_to_enroll_again()
+    {
+        var (client, fake) = Create(_ => Json(HttpStatusCode.OK, """{"totp":true}"""));
+        Assert.True(await client.EnsureAdminOtpAsync("a", default));
+        Assert.DoesNotContain(fake.Requests, request => request.Method == HttpMethod.Put);
+    }
+
+    [Fact]
+    public async Task Only_timetable_sessions_can_be_ended()
+    {
+        var id = Guid.NewGuid();
+        var (client, fake) = Create(request => request.Method == HttpMethod.Get
+            ? Json(HttpStatusCode.OK, $$$"""[{"id":"{{{id}}}","clients":{"web":"timetable-web"}}]""")
+            : new HttpResponseMessage(HttpStatusCode.NoContent));
+        Assert.False(await client.EndSessionAsync(Guid.NewGuid(), Guid.NewGuid(), default));
+        Assert.True(await client.EndSessionAsync(Guid.NewGuid(), id, default));
+        Assert.Single(fake.Requests, request => request.Method == HttpMethod.Delete);
     }
 
     [Fact]

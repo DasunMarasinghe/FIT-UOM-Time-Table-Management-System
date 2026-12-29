@@ -142,7 +142,7 @@ export default function LecturerDialog({ token, departments, lecturer, onDone, o
         )}
 
         <div className="acad-form-name">
-          <Field label="Title" error={errors.title}>
+          <Field required label="Title" error={errors.title}>
             {(input) => (
               <select {...input} value={form.title} onChange={(e) => set('title', e.target.value)}>
                 {!titles.includes(form.title) && <option value={form.title}>{form.title}</option>}
@@ -154,7 +154,7 @@ export default function LecturerDialog({ token, departments, lecturer, onDone, o
               </select>
             )}
           </Field>
-          <Field label="Name" error={errors.fullName}>
+          <Field required label="Name" error={errors.fullName}>
             {(input) => (
               <input
                 {...input}
@@ -179,7 +179,7 @@ export default function LecturerDialog({ token, departments, lecturer, onDone, o
         </Field>
 
         <div className="coord-form-grid">
-          <Field label="Department" error={errors.departmentId}>
+          <Field required label="Department" error={errors.departmentId}>
             {(input) => (
               <select {...input} value={form.departmentId} onChange={(e) => set('departmentId', e.target.value)}>
                 <option value="">Choose a department</option>
@@ -191,7 +191,7 @@ export default function LecturerDialog({ token, departments, lecturer, onDone, o
               </select>
             )}
           </Field>
-          <Field label="Max weekly hours" error={errors.maxWeeklyHours}>
+          <Field required label="Max weekly hours" error={errors.maxWeeklyHours}>
             {(input) => (
               <input
                 {...input}

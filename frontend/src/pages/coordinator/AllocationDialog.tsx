@@ -160,7 +160,7 @@ export default function AllocationDialog({
           </p>
         )}
 
-        <Field label="Subject" error={errors.offering}>
+        <Field required label="Subject" error={errors.offering}>
           {(input) => (
             <select
               {...input}
@@ -178,7 +178,7 @@ export default function AllocationDialog({
           )}
         </Field>
 
-        <Field label="Batch">
+        <Field required label="Batch">
           {(input) => (
             <input
               {...input}
@@ -188,7 +188,7 @@ export default function AllocationDialog({
           )}
         </Field>
 
-        <Field label="Lecturer" error={errors.lecturer}>
+        <Field required label="Lecturer" error={errors.lecturer}>
           {(input) => (
             <select
               {...input}
@@ -222,7 +222,7 @@ export default function AllocationDialog({
         )}
 
         <div className="coord-form-grid">
-          <Field label="Weekly load (hours)" error={errors.weeklyHours}>
+          <Field required label="Weekly load (hours)" error={errors.weeklyHours}>
             {(input) => (
               <input
                 {...input}
@@ -234,7 +234,7 @@ export default function AllocationDialog({
               />
             )}
           </Field>
-          <Field label="Role">
+          <Field required label="Role">
             {(input) => (
               <select {...input} value={role} onChange={(e) => setRole(e.target.value as AllocationRole)}>
                 <option value="MAIN">Main lecturer</option>

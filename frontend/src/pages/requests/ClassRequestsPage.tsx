@@ -1,3 +1,5 @@
+import Pagination from '../../components/common/Pagination'
+import { usePagedRows } from '../../components/common/usePagedRows'
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../auth/useAuth'
 import { Roles, hasRole } from '../../auth/roles'
@@ -119,6 +121,8 @@ export default function ClassRequestsPage() {
   /** Nobody decides their own request, e.g. a coordinator who also teaches. */
   const canDecide = (r: ClassRequest) => mode === 'review' && r.requestedById !== user?.id
 
+  const shownPage = usePagedRows(shown, (row) => row.id)
+
   return (
     <>
       <PageHeader title={page.title} subtitle={page.subtitle} />
@@ -236,7 +240,7 @@ export default function ClassRequestsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((r) => (
+                  {shownPage.rows.map((r) => (
                     <tr key={r.id}>
                       <td>
                         {mode === 'review' ? r.subjectCode : `${r.subjectCode} · ${shortTypeLabels[r.type]}`}
@@ -270,6 +274,7 @@ export default function ClassRequestsPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination label="Class request pages" {...shownPage.pagination} />
             </div>
           )}
         </section>

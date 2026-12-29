@@ -17,6 +17,7 @@ public sealed record UserListItemDto(
 
 public sealed class UserQuery : PageQuery
 {
+    public string? Sort { get; set; }
     /// <summary>Only users with this role, e.g. "Student".</summary>
     public string? Role { get; set; }
 }
@@ -31,7 +32,7 @@ public sealed class UserQuery : PageQuery
 /// For lecturers: the lecturer record (from Academic Data) this account belongs to. Optional; it can
 /// also be linked later with PUT /users/{id}/lecturer. Ignored for other roles.
 /// </param>
-/// <param name="IndexNumber">For students, e.g. 244122X. Optional; ignored for other roles.</param>
+/// <param name="IndexNumber">For students. Optional; ignored for other roles.</param>
 public sealed record CreateUserRequest(
     string Email,
     string FullName,
@@ -46,7 +47,7 @@ public sealed record CreateUserRequest(
 /// replace the old ones, and losing the Lecturer or HallManager role unlinks the lecturer record or buildings.
 /// </summary>
 /// <param name="BatchId">Required for students and student representatives; cleared for other roles.</param>
-/// <param name="IndexNumber">For students, e.g. 244122X; optional, but a CA exam cannot seat them without it.</param>
+/// <param name="IndexNumber">For students; optional, but a CA exam cannot seat them without it.</param>
 public sealed record UpdateUserRequest(
     string FullName,
     IReadOnlyList<string> Roles,

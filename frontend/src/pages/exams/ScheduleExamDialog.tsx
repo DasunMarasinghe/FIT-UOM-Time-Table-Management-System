@@ -247,7 +247,7 @@ export default function ScheduleExamDialog({
               offerings &&
               offerings.length > 0 && (
                 <>
-                  <Field label="Subject and batch">
+                  <Field required label="Subject and batch">
                     {(input) => (
                       <select {...input} value={offeringId} onChange={(e) => setOfferingId(e.target.value)}>
                         {offerings.map((o) => (
@@ -301,7 +301,7 @@ export default function ScheduleExamDialog({
             {weeks.length > 0 && (
               <>
                 <div className="exam-row">
-                  <Field label="Search from">
+                  <Field required label="Search from">
                     {(input) => (
                       <select {...input} value={fromWeek} onChange={(e) => setFromWeek(Number(e.target.value))}>
                         {weeks.map((w, i) => (
@@ -312,7 +312,7 @@ export default function ScheduleExamDialog({
                       </select>
                     )}
                   </Field>
-                  <Field
+                  <Field required
                     label="To"
                     error={
                       weeksBackwards

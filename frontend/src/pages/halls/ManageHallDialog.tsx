@@ -146,11 +146,11 @@ export default function ManageHallDialog({ token, buildings, hall, onDone, onClo
           </p>
         )}
 
-        <Field label="Hall" error={errors.name}>
+        <Field required label="Hall" error={errors.name}>
           {(input) => <input {...input} value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
 
-        <Field label="Building" error={errors.building}>
+        <Field required label="Building" error={errors.building}>
           {(input) => (
             <select {...input} value={buildingId} onChange={(e) => setBuildingId(e.target.value)}>
               <option value="">Choose a building</option>
@@ -169,7 +169,7 @@ export default function ManageHallDialog({ token, buildings, hall, onDone, onClo
         )}
 
         <div className="coord-form-grid">
-          <Field label="Capacity" error={errors.capacity}>
+          <Field required label="Capacity" error={errors.capacity}>
             {(input) => (
               <input
                 {...input}
@@ -181,7 +181,7 @@ export default function ManageHallDialog({ token, buildings, hall, onDone, onClo
               />
             )}
           </Field>
-          <Field label="Hall type">
+          <Field required label="Hall type">
             {(input) => (
               <select {...input} value={hallType} onChange={(e) => setHallType(e.target.value as HallType)}>
                 <option value="LECTURE_HALL">Lecture hall</option>

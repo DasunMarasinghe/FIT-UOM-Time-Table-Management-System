@@ -62,7 +62,7 @@ public sealed class UpdateUserRequestValidator : AbstractValidator<UpdateUserReq
 /// <summary>The rules that creating and editing an account share.</summary>
 internal static class UserRules
 {
-    /// <summary>Two-digit intake year, four digits and a letter, e.g. 244122X.</summary>
+    /// <summary>Two-digit intake year, four digits and a letter.</summary>
     private const string IndexNumberPattern = "^[0-9]{6}[A-Za-z]$";
 
     /// <summary>At least one known role, and never student and staff roles together.</summary>
@@ -81,5 +81,5 @@ internal static class UserRules
 
     public static void MustBeAnIndexNumber<T>(this IRuleBuilder<T, string?> rule) =>
         rule.Must(value => string.IsNullOrWhiteSpace(value) || Regex.IsMatch(value.Trim(), IndexNumberPattern))
-            .WithMessage("An index number has six digits and a letter, e.g. 244122X.");
+            .WithMessage("An index number has six digits and a letter.");
 }

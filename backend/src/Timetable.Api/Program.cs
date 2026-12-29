@@ -379,6 +379,26 @@ if (app.Environment.IsDevelopment())
     await scope.ServiceProvider.GetRequiredService<SampleStudentsSeeder>().SeedAsync();
 }
 
+// Queue native authenticator enrollment before the next interactive sign-in.
+if (keycloak.Enabled && (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:MigrateOnStartup")))
+{
+    using var scope = app.Services.CreateScope();
+    var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var admin = scope.ServiceProvider.GetRequiredService<IKeycloakAdminClient>();
+    foreach (var user in await users.GetUsersInRoleAsync(Roles.Admin))
+    {
+        if (user.KeycloakId is not { } id) continue;
+        try
+        {
+            await admin.EnsureAdminOtpAsync(id, CancellationToken.None);
+        }
+        catch (KeycloakUserException ex)
+        {
+            app.Logger.LogWarning(ex, "Admin enrollment will be retried on sign-in.");
+        }
+    }
+}
+
 app.UseHttpsRedirection();
 
 app.UseRateLimiter();

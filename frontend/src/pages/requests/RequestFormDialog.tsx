@@ -190,7 +190,7 @@ export default function RequestFormDialog({ token, who, semester, onDone, onClos
 
         {lists && !noSubjects && (
           <>
-            <Field label="Type" error={errors.type}>
+            <Field required label="Type" error={errors.type}>
               {(input) => (
                 <select
                   {...input}
@@ -207,7 +207,7 @@ export default function RequestFormDialog({ token, who, semester, onDone, onClos
               )}
             </Field>
 
-            <Field label="Subject" error={errors.offering}>
+            <Field required label="Subject" error={errors.offering}>
               {(input) => (
                 <select {...input} value={offeringId} onChange={(e) => setOfferingId(e.target.value)}>
                   {lists.offerings.map((o) => (
@@ -220,7 +220,7 @@ export default function RequestFormDialog({ token, who, semester, onDone, onClos
             </Field>
 
             {type === 'MAKEUP' && (
-              <Field label="Replaces cancelled class" error={errors.replaces}>
+              <Field required label="Replaces cancelled class" error={errors.replaces}>
                 {(input) => (
                   <select {...input} value={replacesId} onChange={(e) => setReplacesId(e.target.value)}>
                     {!cancelledClasses && <option value="">Loading…</option>}
@@ -235,7 +235,7 @@ export default function RequestFormDialog({ token, who, semester, onDone, onClos
               </Field>
             )}
 
-            <Field label="Date" error={errors.date}>
+            <Field required label="Date" error={errors.date}>
               {(input) => (
                 <input
                   {...input}
@@ -247,14 +247,14 @@ export default function RequestFormDialog({ token, who, semester, onDone, onClos
                 />
               )}
             </Field>
-            <Field label="Start time" error={errors.startTime}>
+            <Field required label="Start time" error={errors.startTime}>
               {(input) => <input {...input} type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />}
             </Field>
-            <Field label="End time" error={errors.endTime}>
+            <Field required label="End time" error={errors.endTime}>
               {(input) => <input {...input} type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />}
             </Field>
 
-            <Field label="Hall" error={errors.hall}>
+            <Field required label="Hall" error={errors.hall}>
               {(input) => (
                 <select {...input} value={hallId} onChange={(e) => setHallId(e.target.value)}>
                   {lists.halls.map((h) => (
@@ -284,7 +284,7 @@ export default function RequestFormDialog({ token, who, semester, onDone, onClos
               )}
             </Field>
 
-            <Field label="Purpose" error={errors.purpose}>
+            <Field required label="Purpose" error={errors.purpose}>
               {(input) => (
                 <input
                   {...input}

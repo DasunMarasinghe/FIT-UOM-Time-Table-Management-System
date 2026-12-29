@@ -48,7 +48,7 @@ function LocalForgotPasswordPage() {
           </p>
         ) : (
           <form className="auth-simple-form" onSubmit={submit} noValidate>
-            <Field
+            <Field required
               label="Email"
               error={fieldError || undefined}
               className="auth-simple-field"

@@ -33,6 +33,14 @@ function mockApi(meStatus: number) {
     const url = String(input)
     calls.push(url)
     if (url === '/api/auth/config') return jsonResponse(keycloakConfig)
+    if (url.startsWith('/api/v1/security/sessions?')) {
+      return jsonResponse({ items: [{
+        username: 'demo@example.invalid', start: 1, lastAccess: 2, userId: 'account', id: 'session',
+      }], hasNext: false })
+    }
+    if (url.startsWith('/api/v1/security/logins?')) {
+      return jsonResponse({ items: [{ username: 'demo@example.invalid', time: 3, success: false, error: 'invalid_credentials' }], hasNext: false })
+    }
     if (url === '/api/auth/me') {
       return meStatus === 200 ? jsonResponse(testUser) : new Response(null, { status: meStatus })
     }
@@ -56,6 +64,22 @@ describe('Sign-in with Keycloak', () => {
     keycloak.tokenParsed = undefined
     keycloak.login.mockReset()
     keycloak.logout.mockReset()
+  })
+
+  it('shows admin security activity and only ends a session after confirmation', async () => {
+    signInAtKeycloak()
+    const calls = mockApi(200)
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    renderApp('/admin/security')
+    const button = await screen.findByRole('button', { name: 'End session' })
+    await user.click(button)
+    expect(calls).not.toContain('/api/v1/security/sessions/account/session')
+    await user.click(button)
+    expect(calls).toContain('/api/v1/security/sessions/account/session')
+    await user.click(screen.getByRole('button', { name: 'Login history' }))
+    expect(await screen.findByText('invalid credentials')).toBeInTheDocument()
+    confirm.mockRestore()
   })
 
   afterEach(() => {

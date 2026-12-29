@@ -15,7 +15,8 @@ namespace Timetable.Api.Services.Auth;
 public sealed class KeycloakUserLinker(
     ApplicationDbContext db,
     UserManager<ApplicationUser> userManager,
-    TimetablePrincipal principals)
+    TimetablePrincipal principals,
+    IKeycloakAdminClient admin)
 {
     /// <summary>The claims Keycloak puts in its access tokens.</summary>
     public const string SubjectClaim = "sub";
@@ -48,6 +49,12 @@ public sealed class KeycloakUserLinker(
             return null;
         }
 
-        return await principals.CreateAsync(user, "Keycloak");
+        var principal = await principals.CreateAsync(user, "Keycloak");
+        if (principal?.IsInRole(Domain.Identity.Roles.Admin) == true &&
+            !await admin.EnsureAdminOtpAsync(subject, ct))
+        {
+            return null;
+        }
+        return principal;
     }
 }

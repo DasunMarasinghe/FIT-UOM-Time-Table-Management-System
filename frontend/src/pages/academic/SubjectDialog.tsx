@@ -123,7 +123,7 @@ export default function SubjectDialog({ token, departments, subject, onDone, onC
           </p>
         )}
 
-        <Field label="Subject code" error={errors.code}>
+        <Field required label="Subject code" error={errors.code}>
           {(input) => (
             <input
               {...input}
@@ -135,13 +135,13 @@ export default function SubjectDialog({ token, departments, subject, onDone, onC
           )}
         </Field>
 
-        <Field label="Subject name" error={errors.name}>
+        <Field required label="Subject name" error={errors.name}>
           {(input) => (
             <input {...input} value={form.name} autoComplete="off" onChange={(e) => set('name', e.target.value)} />
           )}
         </Field>
 
-        <Field label="Department" error={errors.departmentId}>
+        <Field required label="Department" error={errors.departmentId}>
           {(input) => (
             <select {...input} value={form.departmentId} onChange={(e) => set('departmentId', e.target.value)}>
               <option value="">Choose a department</option>
@@ -155,7 +155,7 @@ export default function SubjectDialog({ token, departments, subject, onDone, onC
         </Field>
 
         <div className="coord-form-grid">
-          <Field label="Credits" error={errors.credits}>
+          <Field required label="Credits" error={errors.credits}>
             {(input) => (
               <input
                 {...input}
@@ -168,7 +168,7 @@ export default function SubjectDialog({ token, departments, subject, onDone, onC
               />
             )}
           </Field>
-          <Field label="Weekly hours" error={errors.weeklyHours}>
+          <Field required label="Weekly hours" error={errors.weeklyHours}>
             {(input) => (
               <input
                 {...input}

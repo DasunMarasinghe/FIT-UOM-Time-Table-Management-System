@@ -154,7 +154,7 @@ export default function SemesterDialog({ token, semester, onDone, onClose }: Sem
 
         <fieldset className="acad-fieldset" disabled={closed}>
           <div className="coord-form-grid">
-            <Field label="Academic year" error={errors.academicYear}>
+            <Field required label="Academic year" error={errors.academicYear}>
               {(input) => (
                 <input
                   {...input}
@@ -165,7 +165,7 @@ export default function SemesterDialog({ token, semester, onDone, onClose }: Sem
                 />
               )}
             </Field>
-            <Field label="Semester" error={errors.number}>
+            <Field required label="Semester" error={errors.number}>
               {(input) => (
                 <select {...input} value={form.number} onChange={(e) => set('number', e.target.value)}>
                   {[1, 2, 3].map((n) => (
@@ -179,7 +179,7 @@ export default function SemesterDialog({ token, semester, onDone, onClose }: Sem
           </div>
 
           <div className="coord-form-grid">
-            <Field label="Start date" error={errors.startDate}>
+            <Field required label="Start date" error={errors.startDate}>
               {(input) => (
                 <input
                   {...input}
@@ -189,7 +189,7 @@ export default function SemesterDialog({ token, semester, onDone, onClose }: Sem
                 />
               )}
             </Field>
-            <Field label="End date" error={errors.endDate}>
+            <Field required label="End date" error={errors.endDate}>
               {(input) => (
                 <input
                   {...input}
@@ -203,7 +203,7 @@ export default function SemesterDialog({ token, semester, onDone, onClose }: Sem
           </div>
 
           <div className="coord-form-grid">
-            <Field label="Week pattern">
+            <Field required label="Week pattern">
               {(input) => (
                 <select
                   {...input}
@@ -218,7 +218,7 @@ export default function SemesterDialog({ token, semester, onDone, onClose }: Sem
                 </select>
               )}
             </Field>
-            <Field label="Status">
+            <Field required label="Status">
               {(input) => (
                 <select
                   {...input}

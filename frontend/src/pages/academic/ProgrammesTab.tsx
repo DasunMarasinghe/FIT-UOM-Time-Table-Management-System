@@ -1,3 +1,5 @@
+import Pagination from '../../components/common/Pagination'
+import { usePagedRows } from '../../components/common/usePagedRows'
 import { useEffect, useMemo, useState } from 'react'
 import { listDepartments, listProgrammes } from '../../services/academicService'
 import type { Department, Programme, ProgrammeStatus } from '../../services/academicService'
@@ -58,6 +60,8 @@ export default function ProgrammesTab({ token }: { token: string }) {
     setSaved(result)
     setReload((n) => n + 1)
   }
+
+  const programmesPage = usePagedRows(programmes, (row) => row.id)
 
   return (
     <section className="coord-card" aria-labelledby="programmes-title">
@@ -130,7 +134,7 @@ export default function ProgrammesTab({ token }: { token: string }) {
               </tr>
             </thead>
             <tbody>
-              {programmes.map((p) => (
+              {programmesPage.rows.map((p) => (
                 <tr key={p.id}>
                   <td>{p.code}</td>
                   <td>{p.name}</td>
@@ -154,6 +158,7 @@ export default function ProgrammesTab({ token }: { token: string }) {
               ))}
             </tbody>
           </table>
+          <Pagination label="Degree programmes pages" {...programmesPage.pagination} />
         </div>
       )}
 

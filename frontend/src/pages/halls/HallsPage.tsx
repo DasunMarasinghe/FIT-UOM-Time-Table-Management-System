@@ -1,3 +1,5 @@
+import Pagination from '../../components/common/Pagination'
+import { usePagedRows } from '../../components/common/usePagedRows'
 import { useEffect, useMemo, useState } from 'react'
 import { Roles, hasRole } from '../../auth/roles'
 import { useAuth } from '../../auth/useAuth'
@@ -118,6 +120,12 @@ export default function HallsPage() {
       ]
     : []
 
+  const buildingsPage = usePagedRows(
+    [...(data?.buildings ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    (building) => building.id,
+  )
+  const shownPage = usePagedRows(shown, (row) => row.hallId)
+
   return (
     <>
       <PageHeader title="Halls & Buildings" subtitle="Maintain hall capacity, type, equipment and availability" />
@@ -221,7 +229,7 @@ export default function HallsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {shown.map((h) => (
+                      {shownPage.rows.map((h) => (
                         <tr key={h.hallId}>
                           <td>
                             {h.name} · {h.buildingName}
@@ -256,6 +264,7 @@ export default function HallsPage() {
                       ))}
                     </tbody>
                   </table>
+                  <Pagination label="Hall pages" {...shownPage.pagination} />
                 </div>
               )}
             </section>
@@ -293,9 +302,7 @@ export default function HallsPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {[...data.buildings]
-                          .sort((a, b) => a.name.localeCompare(b.name))
-                          .map((b) => (
+                        {buildingsPage.rows.map((b) => (
                             <tr key={b.id}>
                               <td>{b.name}</td>
                               <td>{b.location ?? '—'}</td>
@@ -322,6 +329,7 @@ export default function HallsPage() {
                           ))}
                       </tbody>
                     </table>
+                    <Pagination label="Building pages" {...buildingsPage.pagination} />
                   </div>
                 )}
               </section>

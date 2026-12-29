@@ -1,3 +1,5 @@
+import Pagination from '../../components/common/Pagination'
+import { usePagedRows } from '../../components/common/usePagedRows'
 import { useEffect, useMemo, useState } from 'react'
 import { listDepartments, listSubjects } from '../../services/academicService'
 import type { Department, Subject } from '../../services/academicService'
@@ -112,6 +114,8 @@ export default function SubjectsTab({ token }: { token: string }) {
     return total === undefined ? 'Not offered' : `${total} students`
   }
 
+  const listPage = usePagedRows(list, (row) => row.id)
+
   return (
     <section className="coord-card" aria-labelledby="subjects-title">
       <div className="coord-card-head">
@@ -175,7 +179,7 @@ export default function SubjectsTab({ token }: { token: string }) {
               </tr>
             </thead>
             <tbody>
-              {list.map((s) => (
+              {listPage.rows.map((s) => (
                 <tr key={s.id}>
                   <td>{s.code}</td>
                   <td>{s.name}</td>
@@ -195,6 +199,7 @@ export default function SubjectsTab({ token }: { token: string }) {
               ))}
             </tbody>
           </table>
+          <Pagination label="Subjects pages" {...listPage.pagination} />
         </div>
       )}
 

@@ -94,7 +94,7 @@ export default function ManageEquipmentDialog({
 
         <Field label="Hall">{(input) => <input {...input} readOnly value={hall.name} />}</Field>
 
-        <Field label="Equipment" error={errors.equipment}>
+        <Field required label="Equipment" error={errors.equipment}>
           {(input) => (
             <select
               {...input}
@@ -116,7 +116,7 @@ export default function ManageEquipmentDialog({
         )}
 
         <div className="coord-form-grid">
-          <Field label="Quantity" error={errors.quantity}>
+          <Field required label="Quantity" error={errors.quantity}>
             {(input) => (
               <input
                 {...input}
@@ -128,7 +128,7 @@ export default function ManageEquipmentDialog({
               />
             )}
           </Field>
-          <Field label="Condition">
+          <Field required label="Condition">
             {(input) => (
               <select
                 {...input}

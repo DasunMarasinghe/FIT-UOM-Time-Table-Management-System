@@ -1,3 +1,5 @@
+import Pagination from '../../components/common/Pagination'
+import { usePagedRows } from '../../components/common/usePagedRows'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
@@ -90,6 +92,8 @@ export default function CaExamsPage() {
   const subjects = [...new Set(exams.map((e) => e.subjectCode))].sort()
   const shown = exams.filter((e) => (!subject || e.subjectCode === subject) && (!state || e.state === state))
   const notLinked = schedulesAsLecturer && lecturerId === ''
+
+  const shownPage = usePagedRows(shown, (row) => row.id)
 
   return (
     <>
@@ -198,7 +202,7 @@ export default function CaExamsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((e) => (
+                  {shownPage.rows.map((e) => (
                     <tr key={e.id}>
                       <td>
                         {e.subjectCode} · {e.batchName}
@@ -225,6 +229,7 @@ export default function CaExamsPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination label="Exam pages" {...shownPage.pagination} />
             </div>
           )}
         </section>

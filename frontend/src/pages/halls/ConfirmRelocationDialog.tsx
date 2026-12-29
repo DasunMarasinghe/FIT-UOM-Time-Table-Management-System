@@ -129,7 +129,7 @@ export default function ConfirmRelocationDialog({ token, cls, onDone, onClose }:
           )}
         </Field>
 
-        <Field label="New hall" error={errors.hall}>
+        <Field required label="New hall" error={errors.hall}>
           {(input) => (
             <select {...input} value={hallId} disabled={!current || halls.length === 0} onChange={(e) => setHallId(e.target.value)}>
               {!current && <option value="">Looking for free halls…</option>}
@@ -161,7 +161,7 @@ export default function ConfirmRelocationDialog({ token, cls, onDone, onClose }:
           )}
         </Field>
 
-        <Field label="Reason" error={errors.reason}>
+        <Field required label="Reason" error={errors.reason}>
           {(input) => (
             <input
               {...input}

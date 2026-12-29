@@ -16,3 +16,44 @@ body {
   color: #64748b;
   text-align: center;
 }
+
+.required-label::after,
+.users-field > label:has(+ [aria-required="true"])::after {
+  content: " *";
+  color: #b42318;
+  font-weight: 700;
+}
+
+.list-pagination {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 4px;
+  font-size: 14px;
+  color: #334155;
+}
+
+.list-pagination span { margin-right: auto; }
+
+.list-pagination button,
+.list-pagination select {
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: white;
+  color: #164677;
+  font: inherit;
+  cursor: pointer;
+}
+
+.list-pagination button:disabled {
+  color: #64748b;
+  background: #f1f5f9;
+  cursor: default;
+}
+
+.list-pagination button:enabled:hover { background: #eaf3ff; }

@@ -143,11 +143,39 @@ sign-in, remove the tunnel redirect and both environment settings, then rerun Co
 
 ## Security
 
+### Timetable administrator sign-in
+
+For an existing local realm, run `node keycloak/configure-security.mjs` with Node 24
+from the repository root while Keycloak is running. This updates the local realm
+in place, replaces its recorded event types and sets retention to 30 days. New
+realms get these settings from the import. The API service account needs
+`view-events` and `view-clients` in its role mappings and scope mappings alongside
+its existing user permissions. Keep the default browser flow with conditional OTP.
+
+Timetable administrators enroll a personal authenticator on their next sign-in.
+Scan the QR code and enter the current code. If prompted after a role change,
+sign out and back in. A Keycloak administrator can reset a lost authenticator
+after confirming the account owner's identity. This applies to the timetable
+Admin role. The separate master realm has its own access policy.
+
+Open **Security** in the administrator sidebar for active website sessions and
+login history. Event recording starts when enabled. Ending a session prevents
+renewal, but existing access tokens can last up to five minutes.
+
+New accounts must verify their email. Existing verified accounts retain their
+status. To recover a password, select **Sign In** and **Forgot password?**.
+The Docker development setup uses Mailpit on port 1025. Open the local inbox at
+`http://localhost:8025` and keep it private. For external delivery configure
+**Realm settings ? Email** with the university SMTP settings and test delivery
+before onboarding users. The API mail configuration alone does not update a
+previously imported realm.
+
+
 - **SQL:** all queries go through EF Core LINQ, which sends values as parameters, so SQL injection is
   not possible. Do not add `FromSqlRaw`/`ExecuteSqlRaw` with values joined into the SQL text; if raw
   SQL is ever needed, use `FromSql($"... {value}")`, which still sends `value` as a parameter.
 - **Sign-in (Keycloak):** people sign in on Keycloak's page (OpenID Connect, authorization code with
-  PKCE), so no password ever reaches the website or this API. Keycloak keeps the passwords (hashed),
+  PKCE). The sign-in password goes directly to Keycloak. Keycloak keeps the passwords (hashed),
   enforces the password rules (8+ characters, upper and lower case, a digit, not the email, not one
   of the last 3), locks an account for 5 minutes after 5 wrong passwords, and sends the password
   reset emails. A password the admin sets on the Users page is temporary: Keycloak asks for a new one
@@ -156,7 +184,7 @@ sign-in, remove the tunnel redirect and both environment settings, then rerun Co
   `Keycloak:Url`, for the audience `timetable-api` and not expired. Keycloak tokens last 5 minutes;
   the website renews them in the background and keeps them in memory only.
 - **Email addresses:** new accounts need an `@uom.lk` address (`Accounts:EmailDomain`; empty allows any).
-  For students the form suggests surname + initials + batch year, e.g. `marasinghemmdi24@uom.lk`. The
+  For students the form suggests surname + initials + batch year. The
   role is never worked out from the address: the admin always chooses it.
 - **Several roles:** one person has one account. Staff roles can be combined, e.g. Lecturer and
   Administrator, and a student can also be a student representative; student and staff roles cannot be

@@ -6,12 +6,12 @@ const yearDigits = (intakeYear: number) => String(intakeYear % 100).padStart(2, 
 
 /**
  * The usual student address: surname, initials, intake year, e.g.
- * "M.M.D.I. Marasinghe" in a 2024 batch -> marasinghemmdi24@uom.lk.
+ * "A.B. Example" in a 2024 batch -> exampleab24@uom.lk.
  * Only a suggestion: the university may give people with the same name another address.
  * Staff addresses follow no fixed pattern, so there is none for them.
  */
 export function suggestStudentEmail(fullName: string, intakeYear: number): string | null {
-  // "M.M.D.I. Marasinghe", "M M D I Marasinghe" and "MMDI Marasinghe" mean the same.
+  // "A.B. Example", "A B Example" and "AB Example" mean the same.
   const words = fullName.split(/[\s.]+/).filter(Boolean)
   const surname = words.pop()
   if (!surname || surname.length < 2 || words.length === 0) return null

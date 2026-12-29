@@ -40,11 +40,12 @@ type ChangeHandler = (method: string, path: string, body: Record<string, unknown
 
 function setup({
   user = testUser,
+  accounts = existing,
   onCreate,
   onChange,
-}: { user?: User; onCreate?: CreateHandler; onChange?: ChangeHandler } = {}) {
+}: { accounts?: UserListItem[]; user?: User; onCreate?: CreateHandler; onChange?: ChangeHandler } = {}) {
   storeSession({ ...makeSession(), user })
-  let users = [...existing]
+  let users = [...accounts]
 
   const fetchMock = mockFetch((url, init) => {
     const { pathname, searchParams } = new URL(url, 'http://localhost')
@@ -86,7 +87,10 @@ function setup({
     if (pathname === '/api/v1/users') {
       const role = searchParams.get('role')
       const items = users.filter((u) => !role || u.roles.includes(role))
-      return jsonResponse({ items, page: 1, pageSize: 100, total: items.length })
+      const page = Number(searchParams.get('page') ?? 1)
+      const pageSize = Number(searchParams.get('pageSize') ?? 100)
+      const start = (page - 1) * pageSize
+      return jsonResponse({ items: items.slice(start, start + pageSize), page, pageSize, total: items.length })
     }
     return jsonResponse({}, 404)
   })
@@ -107,6 +111,32 @@ async function fillStudentForm(user: ReturnType<typeof userEvent.setup>, passwor
 }
 
 describe('Users & Access', () => {
+  it('pages accounts and returns to the first page for a new sort', async () => {
+    const accounts = Array.from({ length: 11 }, (_, i) => ({
+      ...existing[1], id: String(i), fullName: 'Student ' + (i + 1),
+    }))
+    const requests = setup({ accounts })
+    const user = userEvent.setup()
+    renderApp('/admin/users')
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('Student 11')).toBeInTheDocument()
+    expect(screen.queryByText('Student 1')).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Sort by'), 'index')
+    expect(await screen.findByText('Student 1')).toBeInTheDocument()
+    expect(requests.mock.calls.at(-1)?.[0]).toContain('page=1&sort=index')
+  })
+
+  it('distinguishes required student details from the optional index number', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderApp('/admin/users')
+    await user.click(await screen.findByRole('button', { name: 'Add student' }))
+    for (const label of ['Full name', 'Email', 'Batch', 'Password', 'Confirm password']) {
+      expect(await screen.findByLabelText(label)).toBeRequired()
+    }
+    expect(screen.getByLabelText('Index number')).not.toBeRequired()
+  })
+
   it('lists the accounts with their role and batch', async () => {
     setup()
     renderApp('/admin/users')
@@ -263,16 +293,16 @@ describe('Users & Access', () => {
     await user.selectOptions(within(form).getByLabelText('Batch'), 'IT 2024 Batch')
     await user.type(within(form).getByLabelText('Index number'), '12')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(screen.getByText('Use six digits and a letter, e.g. 244122X.')).toBeInTheDocument()
+    expect(screen.getByText('Use six digits and a letter.')).toBeInTheDocument()
 
     await user.clear(within(form).getByLabelText('Index number'))
-    await user.type(within(form).getByLabelText('Index number'), '244122x')
+    await user.type(within(form).getByLabelText('Index number'), '240000z')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
     expect(await screen.findByText(/Nimali Rep can now sign in/)).toBeInTheDocument()
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(JSON.parse(String(post[1]!.body))).toMatchObject({
-      roles: ['Student', 'StudentRep'], batchId: 'b-it-2024', indexNumber: '244122X',
+      roles: ['Student', 'StudentRep'], batchId: 'b-it-2024', indexNumber: '240000Z',
     })
   })
 
@@ -407,14 +437,14 @@ describe('Users & Access', () => {
     await user.click(screen.getByRole('button', { name: 'Add student' }))
     const email = screen.getByLabelText('Email')
 
-    await user.type(screen.getByLabelText('Full name'), 'M.M.D.I. Marasinghe')
+    await user.type(screen.getByLabelText('Full name'), 'A.B. Example')
     await screen.findByRole('option', { name: 'IT 2024 Batch' })
     await user.selectOptions(screen.getByLabelText('Batch'), 'IT 2024 Batch')
-    await user.click(screen.getByRole('button', { name: 'Use marasinghemmdi24@uom.lk' }))
-    expect(email).toHaveValue('marasinghemmdi24@uom.lk')
+    await user.click(screen.getByRole('button', { name: 'Use exampleab24@uom.lk' }))
+    expect(email).toHaveValue('exampleab24@uom.lk')
 
     await user.clear(email)
-    await user.type(email, 'marasinghemmdi23@uom.lk')
+    await user.type(email, 'exampleab23@uom.lk')
     expect(screen.getByText(/usually end with the batch year \(2024\)/)).toBeInTheDocument()
 
     await user.clear(email)

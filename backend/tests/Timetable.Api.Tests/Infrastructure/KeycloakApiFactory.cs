@@ -95,6 +95,11 @@ public sealed class KeycloakApiFactory : ApiFactory
 /// <summary>Keycloak's admin API in memory. Set <see cref="NextError"/> to make the next create fail.</summary>
 public sealed class FakeKeycloakAdminClient : IKeycloakAdminClient
 {
+    public bool AdminOtpEnrolled { get; set; } = true;
+    public Task<bool> EnsureAdminOtpAsync(string id, CancellationToken ct) => Task.FromResult(AdminOtpEnrolled);
+    public Task<LoginEntry[]> LoginsAsync(int offset, CancellationToken ct) => Task.FromResult(Array.Empty<LoginEntry>());
+    public Task<ActiveLogin[]> SessionsAsync(int offset, CancellationToken ct) => Task.FromResult(Array.Empty<ActiveLogin>());
+    public Task<bool> EndSessionAsync(Guid userId, Guid sessionId, CancellationToken ct) => Task.FromResult(false);
     public sealed record CreatedUser(string Id, string Email, string FullName, string Password, bool Temporary, bool Enabled = true);
 
     private readonly ConcurrentDictionary<string, CreatedUser> _users = new(StringComparer.OrdinalIgnoreCase);

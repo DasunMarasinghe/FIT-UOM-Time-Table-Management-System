@@ -1,3 +1,5 @@
+import Pagination from '../../components/common/Pagination'
+import { usePagedRows } from '../../components/common/usePagedRows'
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../auth/useAuth'
 import PageHeader from '../../components/layout/PageHeader'
@@ -98,6 +100,8 @@ export default function LecturersPage() {
     setReload((n) => n + 1)
   }
 
+  const shownPage = usePagedRows(shown, (row) => row.id)
+
   return (
     <>
       <PageHeader
@@ -191,7 +195,7 @@ export default function LecturersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((l) => {
+                  {shownPage.rows.map((l) => {
                     const load = data!.workload.get(l.id)
                     return (
                       <tr key={l.id}>
@@ -224,6 +228,7 @@ export default function LecturersPage() {
                   })}
                 </tbody>
               </table>
+              <Pagination label="Lecturer directory pages" {...shownPage.pagination} />
             </div>
           )}
         </section>

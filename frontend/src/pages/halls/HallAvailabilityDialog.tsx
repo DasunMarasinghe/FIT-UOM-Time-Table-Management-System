@@ -89,7 +89,7 @@ export default function HallAvailabilityDialog({ token, hall, record, onDone, on
         <Field label="Hall">{(input) => <input {...input} readOnly value={hall.name} />}</Field>
 
         <div className="coord-form-grid">
-          <Field label="Day" error={errors.day}>
+          <Field required label="Day" error={errors.day}>
             {(input) => (
               <select {...input} value={day} onChange={(e) => setDay(e.target.value as Day)}>
                 {dayOrder.map((d) => (
@@ -100,7 +100,7 @@ export default function HallAvailabilityDialog({ token, hall, record, onDone, on
               </select>
             )}
           </Field>
-          <Field label="Availability">
+          <Field required label="Availability">
             {(input) => (
               <select
                 {...input}
@@ -115,12 +115,12 @@ export default function HallAvailabilityDialog({ token, hall, record, onDone, on
         </div>
 
         <div className="coord-form-grid">
-          <Field label="From" error={errors.start}>
+          <Field required label="From" error={errors.start}>
             {(input) => (
               <input {...input} type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} />
             )}
           </Field>
-          <Field label="Until" error={errors.end}>
+          <Field required label="Until" error={errors.end}>
             {(input) => (
               <input {...input} type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} />
             )}

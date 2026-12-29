@@ -1,3 +1,5 @@
+import Pagination from '../../components/common/Pagination'
+import { usePagedRows } from '../../components/common/usePagedRows'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
@@ -99,6 +101,9 @@ export default function CalendarPage() {
     setReload((n) => n + 1)
   }
 
+  const semestersPage = usePagedRows(semesters, (row) => row.id)
+  const shownEventsPage = usePagedRows(shownEvents, (row) => row.id)
+
   return (
     <>
       <PageHeader title="Academic Calendar" subtitle="Manage semesters, academic weeks and teaching dates" />
@@ -163,7 +168,7 @@ export default function CalendarPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {semesters.map((s) => (
+                  {semestersPage.rows.map((s) => (
                     <tr key={s.id}>
                       <td>{semesterName(s)}</td>
                       <td>{formatDate(s.startDate)}</td>
@@ -188,6 +193,7 @@ export default function CalendarPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination label="Semesters pages" {...semestersPage.pagination} />
             </div>
           )}
         </section>
@@ -246,7 +252,7 @@ export default function CalendarPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shownEvents.map((ev) => (
+                  {shownEventsPage.rows.map((ev) => (
                     <tr key={ev.id}>
                       <td>{ev.name}</td>
                       <td>{eventTypeLabels[ev.type]}</td>
@@ -268,6 +274,7 @@ export default function CalendarPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination label="Non-teaching dates pages" {...shownEventsPage.pagination} />
             </div>
           )}
         </section>
