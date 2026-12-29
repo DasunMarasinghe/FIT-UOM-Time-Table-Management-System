@@ -100,7 +100,7 @@ export default function ManageBuildingDialog({ token, building, onDone, onClose 
           </p>
         )}
 
-        <Field label="Building" error={errors.name}>
+        <Field required label="Building" error={errors.name}>
           {(input) => <input {...input} value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
 

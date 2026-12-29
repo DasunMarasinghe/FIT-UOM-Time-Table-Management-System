@@ -62,7 +62,7 @@ function LocalResetPasswordPage() {
           <>
             <p>For {email}. At least 8 characters, with an upper-case letter, a lower-case letter and a number.</p>
             <form className="auth-simple-form" onSubmit={submit} noValidate>
-              <Field
+              <Field required
                 label="New password"
                 error={errors.password}
                 className="auth-simple-field"
@@ -78,7 +78,7 @@ function LocalResetPasswordPage() {
                   />
                 )}
               </Field>
-              <Field
+              <Field required
                 label="Confirm new password"
                 error={errors.confirm}
                 className="auth-simple-field"

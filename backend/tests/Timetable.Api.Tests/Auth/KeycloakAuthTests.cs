@@ -49,6 +49,38 @@ public class KeycloakAuthTests(KeycloakApiFactory factory) : IClassFixture<Keycl
     }
 
     [Fact]
+    public async Task Admin_access_waits_for_authenticator_enrollment()
+    {
+        factory.KeycloakAdmin.AdminOtpEnrolled = false;
+        try
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Admin().GetAsync(MeUrl)).StatusCode);
+        }
+        finally
+        {
+            factory.KeycloakAdmin.AdminOtpEnrolled = true;
+        }
+    }
+
+    [Fact]
+    public async Task Security_views_require_an_authenticated_admin()
+    {
+        var email = NewEmail();
+        await factory.CreateUserAsync(email, "Student123", Roles.Student);
+        var student = factory.ClientFor(Guid.NewGuid().ToString(), email);
+        Assert.Equal(HttpStatusCode.Forbidden, (await student.DeleteAsync(
+            $"/api/v1/security/sessions/{Guid.NewGuid()}/{Guid.NewGuid()}")).StatusCode);
+        foreach (var view in new[] { "sessions", "logins" })
+        {
+            var url = $"/api/v1/security/{view}";
+            Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(url)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await student.GetAsync(url)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Admin().GetAsync(url)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await Admin().GetAsync(url + "?page=0")).StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task The_config_tells_the_website_to_use_Keycloak()
     {
         var config = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/auth/config");

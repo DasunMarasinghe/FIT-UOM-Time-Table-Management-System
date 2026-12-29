@@ -327,7 +327,7 @@ export default function SessionForm({
           </p>
         )}
 
-        <Field label="Subject / Batch" error={errorFor('OfferingId')}>
+        <Field required label="Subject / Batch" error={errorFor('OfferingId')}>
           {(input) => (
             <select
               {...input}
@@ -344,7 +344,7 @@ export default function SessionForm({
           )}
         </Field>
 
-        <Field label="Lecturer" error={errorFor('LecturerId')}>
+        <Field required label="Lecturer" error={errorFor('LecturerId')}>
           {(input) => (
             <select {...input} value={values.lecturerId} onChange={(e) => set('lecturerId', e.target.value)}>
               {lecturers.length === 0 && <option value="">No lecturer allocated</option>}
@@ -358,7 +358,7 @@ export default function SessionForm({
           )}
         </Field>
 
-        <Field label="Hall" error={errorFor('HallId')}>
+        <Field required label="Hall" error={errorFor('HallId')}>
           {(input) => (
             <select {...input} value={values.hallId} onChange={(e) => set('hallId', e.target.value)}>
               <option value="">Choose a hall</option>
@@ -379,7 +379,7 @@ export default function SessionForm({
             Day and time
           </span>
           <div className="coord-dialog-row">
-            <Field label="Day" error={errorFor('DayOfWeek')}>
+            <Field required label="Day" error={errorFor('DayOfWeek')}>
               {(input) => (
                 <select
                   {...input}
@@ -394,7 +394,7 @@ export default function SessionForm({
                 </select>
               )}
             </Field>
-            <Field label="Starts" error={errorFor('StartTime')}>
+            <Field required label="Starts" error={errorFor('StartTime')}>
               {(input) => (
                 <input
                   {...input}
@@ -405,7 +405,7 @@ export default function SessionForm({
                 />
               )}
             </Field>
-            <Field label="Ends" error={errorFor('EndTime')}>
+            <Field required label="Ends" error={errorFor('EndTime')}>
               {(input) => (
                 <input
                   {...input}
@@ -419,7 +419,7 @@ export default function SessionForm({
           </div>
         </div>
 
-        <Field label="Recurrence">
+        <Field required label="Recurrence">
           {(input) => (
             <select
               {...input}
@@ -436,7 +436,7 @@ export default function SessionForm({
         </Field>
 
         {values.recurrence === 'ONCE' && (
-          <Field label="Date" error={errorFor('OnceDate')}>
+          <Field required label="Date" error={errorFor('OnceDate')}>
             {(input) => (
               <input
                 {...input}
@@ -455,7 +455,7 @@ export default function SessionForm({
         >
           <summary>More options: type, group, online</summary>
           <div className="coord-dialog-body">
-            <Field label="Type">
+            <Field required label="Type">
               {(input) => (
                 <select
                   {...input}

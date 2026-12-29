@@ -1,3 +1,5 @@
+import Pagination from '../../components/common/Pagination'
+import { usePagedRows } from '../../components/common/usePagedRows'
 import { useEffect, useMemo, useState } from 'react'
 import { listBatches, listProgrammes, yearOfStudy } from '../../services/academicService'
 import type { Batch, Programme } from '../../services/academicService'
@@ -68,6 +70,8 @@ export default function BatchesTab({ token }: { token: string }) {
     setSaved(result)
     setReload((n) => n + 1)
   }
+
+  const shownPage = usePagedRows(shown, (row) => row.id)
 
   return (
     <section className="coord-card" aria-labelledby="batches-title">
@@ -140,7 +144,7 @@ export default function BatchesTab({ token }: { token: string }) {
               </tr>
             </thead>
             <tbody>
-              {shown.map((b) => {
+              {shownPage.rows.map((b) => {
                 const y = studyYear(b)
                 return (
                   <tr key={b.id}>
@@ -163,6 +167,7 @@ export default function BatchesTab({ token }: { token: string }) {
               })}
             </tbody>
           </table>
+          <Pagination label="Student batches pages" {...shownPage.pagination} />
         </div>
       )}
 

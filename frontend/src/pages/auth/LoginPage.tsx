@@ -149,10 +149,10 @@ export default function LoginPage() {
             ) : (
             <form onSubmit={handleSubmit} noValidate aria-busy={loading}>
               <div className="login-field">
-                <label htmlFor="login-email">Email Address</label>
+                <label className="required-label" htmlFor="login-email">Email Address</label>
 
                 <input
-                  id="login-email"
+                  id="login-email" aria-required="true"
                   type="email"
                   autoComplete="username"
                   placeholder="Enter your university email"
@@ -183,12 +183,12 @@ export default function LoginPage() {
               </div>
 
               <div className="login-field">
-                <label htmlFor="login-password">Enter Password</label>
+                <label className="required-label" htmlFor="login-password">Enter Password</label>
 
                 <div className="login-password-wrapper">
                   <input
                     ref={passwordInput}
-                    id="login-password"
+                    id="login-password" aria-required="true"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     placeholder="Enter Your Password"
@@ -310,6 +310,7 @@ function KeycloakSignIn({
         Sign In
       </button>
 
+      <p className="login-authorized">To reset your password, select Sign In and then Forgot password?</p>
       <p className="login-authorized">Authorized faculty users only</p>
     </div>
   )

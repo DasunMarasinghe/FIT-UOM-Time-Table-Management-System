@@ -24,6 +24,7 @@ import HallTimetablePage from '../pages/hallManager/HallTimetablePage'
 import ReportsPage from '../pages/reports/ReportsPage'
 import UtilisationReportPage from '../pages/reports/UtilisationReportPage'
 import UsersPage from '../pages/admin/UsersPage'
+import SecurityPage from '../pages/admin/SecurityPage'
 import AuditLogPage from '../pages/admin/AuditLogPage'
 import AcademicDataPage from '../pages/academic/AcademicDataPage'
 import LecturersPage from '../pages/academic/LecturersPage'
@@ -100,6 +101,7 @@ export default function AppRoutes() {
             <Route path="academic-data" element={<AcademicDataPage />} />
             <Route path="lecturers" element={<LecturersPage />} />
             <Route path="calendar" element={<CalendarPage />} />
+            <Route path="security" element={<SecurityPage />} />
             <Route path="audit-log" element={<AuditLogPage />} />
           </Route>
 

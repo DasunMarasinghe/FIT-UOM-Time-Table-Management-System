@@ -1,3 +1,4 @@
+import Pagination, { PAGE_SIZE } from '../../components/common/Pagination'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useAuth } from '../../auth/useAuth'
@@ -63,6 +64,8 @@ type ListState =
 
 export default function UsersPage() {
   const { token, user: me } = useAuth()
+  const [page, setPage] = useState(1)
+  const [sort, setSort] = useState('name')
   const [roleFilter, setRoleFilter] = useState('')
   const [search, setSearch] = useState('')
   const [list, setList] = useState<ListState>({ status: 'loading' })
@@ -78,9 +81,12 @@ export default function UsersPage() {
 
     // Wait a moment while the admin is typing in the search box.
     const timer = setTimeout(() => {
-      listUsers(token, { role: roleFilter, search })
+      listUsers(token, { role: roleFilter, search, page, pageSize: PAGE_SIZE, sort })
         .then(({ items, total }) => {
-          if (!cancelled) setList({ status: 'ready', users: items, total })
+          if (cancelled) return
+          const last = Math.max(1, Math.ceil(total / PAGE_SIZE))
+          if (page > last) setPage(last)
+          else setList({ status: 'ready', users: items, total })
         })
         .catch((error: Error) => {
           if (!cancelled) setList({ status: 'error', message: error.message })
@@ -91,7 +97,12 @@ export default function UsersPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [token, roleFilter, search, reload])
+  }, [token, roleFilter, search, reload, page, sort])
+
+  function changePage(next: number) {
+    setList({ status: 'loading' })
+    setPage(next)
+  }
 
   function open(next: FormState) {
     setSuccess(null)
@@ -127,7 +138,7 @@ export default function UsersPage() {
           <div className="users-filters">
             <label>
               <span>Role</span>
-              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+              <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1) }}>
                 <option value="">All roles</option>
                 {roleOptions.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -137,12 +148,23 @@ export default function UsersPage() {
               </select>
             </label>
             <label>
+              <span>Sort by</span>
+              <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1) }}>
+                <option value="name">Name (A to Z)</option>
+                <option value="name-desc">Name (Z to A)</option>
+                <option value="index">Index number</option>
+                <option value="batch">Batch</option>
+                <option value="email">Email</option>
+                <option value="status">Active first</option>
+              </select>
+            </label>
+            <label>
               <span>Search</span>
               <input
                 type="search"
                 placeholder="Name, email or index no."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
               />
             </label>
           </div>
@@ -277,6 +299,7 @@ export default function UsersPage() {
                   </tbody>
                 </table>
               </div>
+              <Pagination label="Account pages" total={list.total} page={page} onChange={changePage} />
             </>
           )}
         </section>
@@ -455,7 +478,7 @@ function UserForm({
     if (roles.length === 0) local.roles = ['Choose at least one role.']
     if (isStudent && !form.batchId) local.batchId = ["Choose the student's batch."]
     if (isStudent && form.indexNumber.trim() && !indexNumberPattern.test(form.indexNumber.trim())) {
-      local.indexNumber = ['Use six digits and a letter, e.g. 244122X.']
+      local.indexNumber = ['Use six digits and a letter.']
     }
     if (!user) {
       if (!form.password) local.password = ['Enter a password.']
@@ -506,6 +529,7 @@ function UserForm({
 
   const invalid = (field: keyof typeof emptyForm) => ({
     id: `user-${field}`,
+    'aria-required': field !== 'indexNumber' && field !== 'lecturerId' && !(user && field === 'email'),
     'aria-invalid': errors[field]?.length ? true : undefined,
     'aria-describedby': errors[field]?.length
       ? `user-${field}-error`
@@ -524,6 +548,7 @@ function UserForm({
         </p>
       )}
 
+      <p className="users-muted">Fields marked * are required.</p>
       <form className="users-form" onSubmit={handleSubmit} noValidate>
         <Field id="fullName" label="Full name" error={errors.fullName}>
           <input
@@ -556,7 +581,7 @@ function UserForm({
         </Field>
 
         <fieldset className="users-roles" aria-describedby={errors.roles?.length ? 'user-roles-error' : 'user-roles-hint'}>
-          <legend>Roles</legend>
+          <legend className="required-label">Roles</legend>
           {roleGroups.map((group) => (
             <div key={group.label} className="users-role-group">
               <span className="users-role-group-title">{group.label}</span>
@@ -628,7 +653,7 @@ function UserForm({
             id="indexNumber"
             label="Index number"
             error={errors.indexNumber}
-            hint="For example 244122X. Needed to give the student a seat in CA exams."
+            hint="Optional. Use six digits followed by a letter for CA exam seating."
           >
             <input
               value={form.indexNumber}

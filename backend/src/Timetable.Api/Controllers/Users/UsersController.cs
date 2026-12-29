@@ -52,8 +52,19 @@ public sealed class UsersController(
 
         var total = await users.CountAsync(ct);
 
-        var items = await ToItemsAsync(users
-            .OrderBy(u => u.FullName).ThenBy(u => u.Email)
+        var ordered = query.Sort switch
+        {
+            "name-desc" => users.OrderByDescending(u => u.FullName.ToUpper()),
+            "email" => users.OrderBy(u => u.NormalizedEmail),
+            "index" => users.OrderBy(u => u.IndexNumber == null).ThenBy(u => u.IndexNumber),
+            "batch" => users.OrderBy(u => u.BatchId == null)
+                .ThenBy(u => db.Batches.Where(b => b.Id == u.BatchId).Select(b => b.Name).FirstOrDefault()),
+            "status" => users.OrderBy(u => u.DeactivatedAt != null),
+            _ => users.OrderBy(u => u.FullName.ToUpper()),
+        };
+
+        var items = await ToItemsAsync(ordered
+            .ThenBy(u => u.FullName).ThenBy(u => u.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize), ct);
 
@@ -114,7 +125,7 @@ public sealed class UsersController(
         {
             UserName = email,
             Email = email,
-            EmailConfirmed = true,
+            EmailConfirmed = !keycloakOptions.Value.Enabled,
             FullName = request.FullName.Trim(),
             BatchId = batchId,
             IndexNumber = indexNumber,
@@ -128,6 +139,15 @@ public sealed class UsersController(
             {
                 user.KeycloakId = await keycloakAdmin.CreateUserAsync(
                     email, user.FullName, request.Password, temporaryPassword: true, ct);
+                if (roles.Contains(Roles.Admin))
+                {
+                    try { await keycloakAdmin.EnsureAdminOtpAsync(user.KeycloakId, ct); }
+                    catch
+                    {
+                        await DeleteKeycloakAccountAsync(user);
+                        throw;
+                    }
+                }
             }
             catch (KeycloakUserException ex) when (ex.Error == KeycloakUserError.Duplicate)
             {

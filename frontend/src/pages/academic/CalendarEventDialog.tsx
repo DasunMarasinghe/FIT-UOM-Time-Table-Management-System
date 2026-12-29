@@ -109,7 +109,7 @@ export default function CalendarEventDialog({ token, semester, event, onDone, on
         )}
 
         <div className="coord-form-grid">
-          <Field label="Name" error={errors.name}>
+          <Field required label="Name" error={errors.name}>
             {(input) => (
               <input
                 {...input}
@@ -120,7 +120,7 @@ export default function CalendarEventDialog({ token, semester, event, onDone, on
               />
             )}
           </Field>
-          <Field label="Type">
+          <Field required label="Type">
             {(input) => (
               <select {...input} value={form.type} onChange={(e) => set('type', e.target.value as CalendarEventType)}>
                 {(Object.keys(eventTypeLabels) as CalendarEventType[]).map((t) => (
@@ -134,7 +134,7 @@ export default function CalendarEventDialog({ token, semester, event, onDone, on
         </div>
 
         <div className="coord-form-grid">
-          <Field label="First date" error={errors.startsOn}>
+          <Field required label="First date" error={errors.startsOn}>
             {(input) => (
               <input
                 {...input}

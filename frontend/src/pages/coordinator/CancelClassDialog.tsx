@@ -107,7 +107,7 @@ export default function CancelClassDialog({ token, semester, sessionId, onDone, 
 
         {sessionId ? (
           <>
-            <Field label="Class" error={errors.class}>
+            <Field required label="Class" error={errors.class}>
               {(input) => (
                 <select {...input} value={chosen?.id ?? ''} onChange={(e) => setClassId(e.target.value)}>
                   {sessionClasses.loading && <option value="">Loading classes…</option>}
@@ -126,7 +126,7 @@ export default function CancelClassDialog({ token, semester, sessionId, onDone, 
           </>
         ) : (
           <>
-            <Field label="Date">
+            <Field required label="Date">
               {(input) => (
                 <input
                   {...input}
@@ -139,7 +139,7 @@ export default function CancelClassDialog({ token, semester, sessionId, onDone, 
               )}
             </Field>
 
-            <Field label="Class" error={errors.class}>
+            <Field required label="Class" error={errors.class}>
               {(input) => (
                 <select {...input} value={classId} onChange={(e) => setClassId(e.target.value)}>
                   {!current && <option value="">Loading classes…</option>}
@@ -156,7 +156,7 @@ export default function CancelClassDialog({ token, semester, sessionId, onDone, 
           </>
         )}
 
-        <Field label="Reason" error={errors.reason}>
+        <Field required label="Reason" error={errors.reason}>
           {(input) => (
             <input
               {...input}

@@ -1,3 +1,5 @@
+import Pagination from '../../components/common/Pagination'
+import { usePagedRows } from '../../components/common/usePagedRows'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
@@ -124,6 +126,8 @@ export default function AllocationPage() {
     setReload((n) => n + 1)
   }
 
+  const shownPage = usePagedRows(shown, (row) => row.kind === 'assigned' ? row.allocation.id : row.offering.id)
+
   return (
     <>
       <PageHeader
@@ -229,7 +233,7 @@ export default function AllocationPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((row) => {
+                  {shownPage.rows.map((row) => {
                     const o = row.offering
                     const subject = `${o.subjectCode} — ${o.subjectName}`
                     return row.kind === 'assigned' ? (
@@ -291,6 +295,7 @@ export default function AllocationPage() {
                   })}
                 </tbody>
               </table>
+              <Pagination label="Allocation pages" {...shownPage.pagination} />
             </div>
           )}
         </section>

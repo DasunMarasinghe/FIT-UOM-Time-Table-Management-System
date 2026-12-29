@@ -117,7 +117,7 @@ export default function MoveClassDialog({ token, semester, session, halls, mode,
           </div>
         )}
 
-        <Field label="Class" error={errors.class}>
+        <Field required label="Class" error={errors.class}>
           {(input) => (
             <select {...input} value={chosen?.id ?? ''} onChange={(e) => setClassId(e.target.value)}>
               {loading && <option value="">Loading classes…</option>}
@@ -134,7 +134,7 @@ export default function MoveClassDialog({ token, semester, session, halls, mode,
 
         {mode === 'reschedule' && (
           <>
-            <Field label="New date" error={errors.date}>
+            <Field required label="New date" error={errors.date}>
               {(input) => (
                 <input
                   {...input}
@@ -147,7 +147,7 @@ export default function MoveClassDialog({ token, semester, session, halls, mode,
               )}
             </Field>
             <div className="coord-dialog-row">
-              <Field label="Starts" error={errors.startTime}>
+              <Field required label="Starts" error={errors.startTime}>
                 {(input) => (
                   <input
                     {...input}
@@ -158,7 +158,7 @@ export default function MoveClassDialog({ token, semester, session, halls, mode,
                   />
                 )}
               </Field>
-              <Field label="Ends" error={errors.endTime}>
+              <Field required label="Ends" error={errors.endTime}>
                 {(input) => (
                   <input
                     {...input}
@@ -173,7 +173,7 @@ export default function MoveClassDialog({ token, semester, session, halls, mode,
           </>
         )}
 
-        <Field label={mode === 'reschedule' ? 'Hall' : 'New hall'} error={errors.hallId}>
+        <Field required label={mode === 'reschedule' ? 'Hall' : 'New hall'} error={errors.hallId}>
           {(input) => (
             <select {...input} value={hallId} onChange={(e) => setHallId(e.target.value)}>
               <option value="">
@@ -188,7 +188,7 @@ export default function MoveClassDialog({ token, semester, session, halls, mode,
           )}
         </Field>
 
-        <Field label="Reason" error={errors.reason}>
+        <Field required label="Reason" error={errors.reason}>
           {(input) => (
             <input
               {...input}

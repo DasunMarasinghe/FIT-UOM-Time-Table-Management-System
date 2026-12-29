@@ -11,7 +11,10 @@
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
   "rememberMe": false,
-  "verifyEmail": false,
+  "verifyEmail": true,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "LOGOUT", "VERIFY_EMAIL", "RESET_PASSWORD", "UPDATE_PASSWORD"],
   "editUsernameAllowed": false,
 
   "passwordPolicy": "length(8) and upperCase(1) and lowerCase(1) and digits(1) and notUsername and passwordHistory(3)",
@@ -93,7 +96,7 @@
 
   "clientScopeMappings": {
     "realm-management": [
-      { "client": "timetable-api", "roles": ["manage-users", "view-users", "query-users"] }
+      { "client": "timetable-api", "roles": ["manage-users", "view-users", "query-users", "view-events", "view-clients"] }
     ]
   },
 
@@ -103,7 +106,7 @@
       "enabled": true,
       "serviceAccountClientId": "timetable-api",
       "clientRoles": {
-        "realm-management": ["manage-users", "view-users", "query-users"]
+        "realm-management": ["manage-users", "view-users", "query-users", "view-events", "view-clients"]
       }
     }
   ]

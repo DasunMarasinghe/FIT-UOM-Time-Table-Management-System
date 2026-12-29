@@ -10,7 +10,7 @@ export interface UserListItem {
   /** The lecturer record (Lecturers page) this account signs in as. */
   lecturerId: string | null
   lecturerName: string | null
-  /** A student's university index number, e.g. "244122X". */
+  /** A student's university index number. */
   indexNumber: string | null
   /** False when an admin has deactivated the account. */
   isActive: boolean
@@ -77,9 +77,11 @@ async function getJson<T>(url: string, token: string): Promise<T> {
 
 export async function listUsers(
   token: string,
-  filters: { role?: string; search?: string } = {},
+  filters: { role?: string; search?: string; page?: number; pageSize?: number; sort?: string } = {},
 ) {
-  const query = new URLSearchParams({ pageSize: '100' })
+  const query = new URLSearchParams({ pageSize: String(filters.pageSize ?? 100) })
+  if (filters.page) query.set('page', String(filters.page))
+  if (filters.sort) query.set('sort', filters.sort)
   if (filters.role) query.set('role', filters.role)
   if (filters.search?.trim()) query.set('search', filters.search.trim())
 

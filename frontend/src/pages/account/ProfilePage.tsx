@@ -178,7 +178,7 @@ function ProfileDetails({
       ) : (
         <form className="coord-form" onSubmit={save} noValidate>
           <div className="page-grid-2">
-            <Field label="Name" error={fieldError('fullName')}>
+            <Field required label="Name" error={fieldError('fullName')}>
               {(input) => (
                 <input
                   {...input}
@@ -417,7 +417,7 @@ function PasswordForm({ token }: { token: string }) {
 
       <form className="coord-form" onSubmit={submit} noValidate aria-label="Change password">
         <div className="coord-form-grid">
-          <Field label="Current password" error={errors.current}>
+          <Field required label="Current password" error={errors.current}>
             {(input) => (
               <input
                 {...input}
@@ -428,7 +428,7 @@ function PasswordForm({ token }: { token: string }) {
               />
             )}
           </Field>
-          <Field label="New password" error={errors.next}>
+          <Field required label="New password" error={errors.next}>
             {(input) => (
               <input
                 {...input}
@@ -439,7 +439,7 @@ function PasswordForm({ token }: { token: string }) {
               />
             )}
           </Field>
-          <Field label="Confirm new password" error={errors.confirm}>
+          <Field required label="Confirm new password" error={errors.confirm}>
             {(input) => (
               <input
                 {...input}

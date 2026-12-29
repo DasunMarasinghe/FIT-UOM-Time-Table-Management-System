@@ -101,7 +101,7 @@ export default function ProgrammeDialog({ token, departments, programme, onDone,
           </p>
         )}
 
-        <Field label="Programme code" error={errors.code}>
+        <Field required label="Programme code" error={errors.code}>
           {(input) => (
             <input
               {...input}
@@ -113,13 +113,13 @@ export default function ProgrammeDialog({ token, departments, programme, onDone,
           )}
         </Field>
 
-        <Field label="Programme name" error={errors.name}>
+        <Field required label="Programme name" error={errors.name}>
           {(input) => (
             <input {...input} value={form.name} autoComplete="off" onChange={(e) => set('name', e.target.value)} />
           )}
         </Field>
 
-        <Field label="Department" error={errors.departmentId}>
+        <Field required label="Department" error={errors.departmentId}>
           {(input) => (
             <select {...input} value={form.departmentId} onChange={(e) => set('departmentId', e.target.value)}>
               <option value="">Choose a department</option>
@@ -132,7 +132,7 @@ export default function ProgrammeDialog({ token, departments, programme, onDone,
           )}
         </Field>
 
-        <Field label="Status">
+        <Field required label="Status">
           {(input) => (
             <select
               {...input}

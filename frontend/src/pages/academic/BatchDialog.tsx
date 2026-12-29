@@ -104,7 +104,7 @@ export default function BatchDialog({ token, programmes, batch, onDone, onClose 
           </p>
         )}
 
-        <Field label="Batch" error={errors.name}>
+        <Field required label="Batch" error={errors.name}>
           {(input) => (
             <input
               {...input}
@@ -116,7 +116,7 @@ export default function BatchDialog({ token, programmes, batch, onDone, onClose 
           )}
         </Field>
 
-        <Field label="Degree programme" error={errors.degreeProgrammeId}>
+        <Field required label="Degree programme" error={errors.degreeProgrammeId}>
           {(input) => (
             <select {...input} value={form.degreeProgrammeId} onChange={(e) => set('degreeProgrammeId', e.target.value)}>
               <option value="">Choose a degree programme</option>
@@ -130,7 +130,7 @@ export default function BatchDialog({ token, programmes, batch, onDone, onClose 
         </Field>
 
         <div className="coord-form-grid">
-          <Field label="Intake year" error={errors.intakeYear}>
+          <Field required label="Intake year" error={errors.intakeYear}>
             {(input) => (
               <input
                 {...input}
@@ -142,7 +142,7 @@ export default function BatchDialog({ token, programmes, batch, onDone, onClose 
               />
             )}
           </Field>
-          <Field label="Batch size" error={errors.size}>
+          <Field required label="Batch size" error={errors.size}>
             {(input) => (
               <input
                 {...input}

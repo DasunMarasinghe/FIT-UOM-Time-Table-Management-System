@@ -1,0 +1,6 @@
+.security-panel { padding: 20px; }
+.security-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.security-tabs button[aria-pressed="true"] { color: white; background: #164677; }
+.security-tabs button:last-child { margin-left: auto; }
+.security-ok { color: #14683b; font-weight: 600; }
+.security-failed { color: #ac271c; font-weight: 600; }

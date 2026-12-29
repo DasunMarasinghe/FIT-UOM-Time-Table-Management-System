@@ -10,6 +10,10 @@ namespace Timetable.Api.Services.Auth;
 /// <summary>Creates and finds accounts in Keycloak, where passwords are kept when Keycloak is enabled.</summary>
 public interface IKeycloakAdminClient
 {
+    Task<bool> EnsureAdminOtpAsync(string id, CancellationToken ct);
+    Task<LoginEntry[]> LoginsAsync(int offset, CancellationToken ct);
+    Task<ActiveLogin[]> SessionsAsync(int offset, CancellationToken ct);
+    Task<bool> EndSessionAsync(Guid userId, Guid sessionId, CancellationToken ct);
     /// <summary>
     /// Creates an account and returns its Keycloak id. A temporary password must be changed at the
     /// first sign-in. Throws <see cref="KeycloakUserException"/> for a taken email or a weak password.
@@ -44,9 +48,9 @@ public sealed class KeycloakUserException(KeycloakUserError error, string messag
 
 /// <summary>
 /// Calls Keycloak's admin REST API with the API client's service account (client credentials).
-/// The service account may only manage users of this realm (see keycloak/realm/).
+/// The service account manages users and reads client sessions and sign-in events (see keycloak/realm/).
 /// </summary>
-public sealed class KeycloakAdminClient(
+public sealed partial class KeycloakAdminClient(
     HttpClient http,
     IOptions<KeycloakOptions> options,
     TimeProvider time,
@@ -73,7 +77,8 @@ public sealed class KeycloakAdminClient(
             firstName,
             lastName,
             enabled = true,
-            emailVerified = true,
+            // Only the built-in development fixtures have no mailbox.
+            emailVerified = !temporaryPassword && email.EndsWith("@uom.example", StringComparison.OrdinalIgnoreCase),
             credentials = new[] { new { type = "password", value = password, temporary = temporaryPassword } },
         };
 

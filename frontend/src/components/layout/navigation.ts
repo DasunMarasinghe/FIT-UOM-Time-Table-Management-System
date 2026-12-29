@@ -24,6 +24,7 @@ export const adminNavItems: NavItem[] = [
   { label: 'Free Slot Finder', to: '/free-slots', icon: 'hall' },
   { label: 'Reports', to: '/reports', icon: 'report' },
   { label: 'Notifications', to: '/notifications', icon: 'bell' },
+  { label: 'Security', to: '/admin/security', icon: 'users' },
   { label: 'Audit Log', to: '/admin/audit-log', icon: 'request' },
 ]
 

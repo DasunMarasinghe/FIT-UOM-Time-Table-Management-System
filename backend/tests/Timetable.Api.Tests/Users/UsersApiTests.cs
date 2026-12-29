@@ -57,6 +57,23 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
     }
 
     [Fact]
+    public async Task Email_sort_applies_before_paging()
+    {
+        var admin = await AdminAsync();
+        var prefix = $"paging{Guid.NewGuid():N}";
+        foreach (var suffix in new[] { "b", "a" })
+        {
+            var created = await admin.PostAsJsonAsync(Users, Student($"{prefix}{suffix}@test.local"));
+            created.EnsureSuccessStatusCode();
+        }
+
+        var result = await admin.GetFromJsonAsync<JsonElement>(
+            $"{Users}?search={prefix}&sort=email&pageSize=1&page=2");
+        Assert.Equal(2, result.GetProperty("total").GetInt32());
+        Assert.Equal($"{prefix}b@test.local", result.GetProperty("items")[0].GetProperty("email").GetString());
+    }
+
+    [Fact]
     public async Task An_admin_creates_a_student_who_can_then_sign_in_and_see_their_batch()
     {
         var admin = await AdminAsync();
@@ -488,7 +505,7 @@ public class UsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsy
     }
 
     [Theory]
-    [InlineData("marasinghemmdi24@uom.lk", true)]
+    [InlineData("exampleab24@uom.lk", true)]
     [InlineData("dean-it@UOM.lk", true)]
     [InlineData("someone@gmail.com", false)]
     [InlineData("someone@notuom.lk", false)]

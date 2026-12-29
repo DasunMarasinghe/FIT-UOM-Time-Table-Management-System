@@ -45,6 +45,13 @@ public sealed class UserAccountService(
             EnsureNotSelf(actorId, id, "remove your own Administrator role");
         }
 
+        if (keycloakOptions.Value.Enabled && after.Contains(Roles.Admin) && !before.Contains(Roles.Admin)
+            && user.KeycloakId is { } subject)
+        {
+            await WithKeycloakAsync(async () => { await keycloakAdmin.EnsureAdminOtpAsync(subject, ct); },
+                "Administrator enrollment could not be set up.");
+        }
+
         var student = after.Any(Roles.IsStudent);
         var indexNumber = student ? CleanIndexNumber(request.IndexNumber) : null;
         await EnsureIndexNumberFreeAsync(indexNumber, id, ct);

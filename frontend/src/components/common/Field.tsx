@@ -3,12 +3,14 @@ import type { ReactNode } from 'react'
 
 interface InputProps {
   id: string
+  'aria-required': boolean
   'aria-invalid': boolean
   'aria-describedby': string | undefined
 }
 
 interface FieldProps {
   label: string
+  required?: boolean
   error?: string
   /** Wrapper class: "coord-field" (app pages) or "auth-simple-field" (sign-in pages). */
   className?: string
@@ -24,6 +26,7 @@ interface FieldProps {
  */
 export default function Field({
   label,
+  required = false,
   error,
   className = 'coord-field',
   errorClassName = 'coord-field-error',
@@ -34,8 +37,8 @@ export default function Field({
 
   return (
     <div className={className}>
-      <label htmlFor={id}>{label}</label>
-      {children({ id, 'aria-invalid': Boolean(error), 'aria-describedby': error ? errorId : undefined })}
+      <label className={required ? 'required-label' : undefined} htmlFor={id}>{label}</label>
+      {children({ id, 'aria-required': required, 'aria-invalid': Boolean(error), 'aria-describedby': error ? errorId : undefined })}
       {error && (
         <span id={errorId} className={errorClassName}>
           {error}

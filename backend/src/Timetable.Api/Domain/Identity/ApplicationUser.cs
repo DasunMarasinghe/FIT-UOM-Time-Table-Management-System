@@ -13,7 +13,7 @@ public class ApplicationUser : IdentityUser
     public Guid? BatchId { get; set; }
 
     /// <summary>
-    /// A student's university index number, e.g. 244122X: two-digit intake year, four digits
+    /// A student's university index number: two-digit intake year, four digits
     /// and a capital letter. Unique where set; null for staff. CA exams seat students by it.
     /// The admin sets it on the Users &amp; Access page.
     /// </summary>

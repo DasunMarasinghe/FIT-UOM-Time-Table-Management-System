@@ -178,7 +178,7 @@ function EditAvailabilityDialog({ token, availability, onSaved, onClose }: EditP
           </p>
         )}
 
-        <Field label="Day">
+        <Field required label="Day">
           {(input) => (
             <select
               {...input}
@@ -199,7 +199,7 @@ function EditAvailabilityDialog({ token, availability, onSaved, onClose }: EditP
 
         {(['morning', 'afternoon'] as const).map((half) => (
           <div key={half} className="coord-dialog-body">
-            <Field
+            <Field required
               label={`${halves[half].label} (${halves[half].start}–${halves[half].end})`}
               error={errors[half]}
             >
@@ -222,7 +222,7 @@ function EditAvailabilityDialog({ token, availability, onSaved, onClose }: EditP
             </Field>
             {edit[half].mode === 'only' && (
               <div className="coord-form-grid">
-                <Field label={`${halves[half].label} from`}>
+                <Field required label={`${halves[half].label} from`}>
                   {(input) => (
                     <input
                       {...input}
@@ -235,7 +235,7 @@ function EditAvailabilityDialog({ token, availability, onSaved, onClose }: EditP
                     />
                   )}
                 </Field>
-                <Field label={`${halves[half].label} until`}>
+                <Field required label={`${halves[half].label} until`}>
                   {(input) => (
                     <input
                       {...input}

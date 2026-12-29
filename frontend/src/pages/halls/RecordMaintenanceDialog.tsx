@@ -86,7 +86,7 @@ export default function RecordMaintenanceDialog({
           </p>
         )}
 
-        <Field label="Hall" error={errors.hall}>
+        <Field required label="Hall" error={errors.hall}>
           {(input) => (
             <select {...input} value={hallId} onChange={(e) => setHallId(e.target.value)}>
               <option value="">Choose a hall</option>
@@ -100,19 +100,19 @@ export default function RecordMaintenanceDialog({
         </Field>
 
         <div className="coord-form-grid">
-          <Field label="From" error={errors.from}>
+          <Field required label="From" error={errors.from}>
             {(input) => (
               <input {...input} type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
             )}
           </Field>
-          <Field label="To" error={errors.to}>
+          <Field required label="To" error={errors.to}>
             {(input) => (
               <input {...input} type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
             )}
           </Field>
         </div>
 
-        <Field label="Reason" error={errors.reason}>
+        <Field required label="Reason" error={errors.reason}>
           {(input) => (
             <input
               {...input}

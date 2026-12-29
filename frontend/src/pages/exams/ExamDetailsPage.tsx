@@ -289,7 +289,7 @@ function CancelExamDialog({ token, exam, onCancelled, onClose }: CancelExamDialo
       onClose={onClose}
     >
       <form onSubmit={(e) => void submit(e)} noValidate aria-label="Cancel CA exam">
-        <Field label="Reason" error={error}>
+        <Field required label="Reason" error={error}>
           {(input) => (
             <input
               {...input}
